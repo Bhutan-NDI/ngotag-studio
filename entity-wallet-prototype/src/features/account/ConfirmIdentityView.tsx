@@ -151,9 +151,8 @@ export function AccountConfirmIdentityView() {
                   <ConfirmItsYouStep
                     task="confirm your account"
                     lead="One scan with your NDI wallet, once, for this account. You need it before you propose, approve, send or accept an invitation, an accreditation or a designation — or you can do it then, when you press the button."
-                    waiting="Your account is as it was."
+                    waiting=""
                     verifiedName={currentPerson.name}
-                    admin={currentPerson.platformRole === "admin"}
                     onConfirmed={() => {
                       setJustProved(true);
                       confirmIdentity(currentPerson.id);

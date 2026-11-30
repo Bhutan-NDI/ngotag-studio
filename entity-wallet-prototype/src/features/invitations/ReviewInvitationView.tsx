@@ -376,7 +376,7 @@ export function ReviewInvitationView({ id }: { id: string }) {
                 {confirmingAccept ? (
                   <ConfirmItsYouStep
                     task="accept this invitation"
-                    waiting="Your invitation is still waiting. Nothing has been accepted."
+                    waiting="Your invitation is still waiting."
                     verifiedName={account?.name || answeredAs}
                     onConfirmed={(name) => {
                       anchorSignup(name);

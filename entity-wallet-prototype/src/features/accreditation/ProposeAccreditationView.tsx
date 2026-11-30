@@ -238,7 +238,7 @@ export function ProposeAccreditationView() {
   /* ADR-001 Amendment 1, Decision 2: the proposing administrator confirms
      their identity first — every door, recognition included (developers'
      phase only). */
-  const gate = useIdentityGate("propose this accreditation", "Nothing has been proposed — the form is just as you left it.");
+  const gate = useIdentityGate("propose this accreditation", "Your proposal hasn't been sent.");
   const ready =
     (draft.kind === "EXISTING" ? Boolean(draft.orgId) : Boolean(draft.legalName.trim() && /\S+@\S+\.\S+/.test(draft.officerEmail))) &&
     Boolean(draft.purpose.trim()) &&

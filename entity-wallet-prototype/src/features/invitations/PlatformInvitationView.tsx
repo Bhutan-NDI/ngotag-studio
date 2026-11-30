@@ -336,10 +336,9 @@ function PlatformInvitationView({ id }: { id: string }) {
               ) : (
                 <ConfirmItsYouStep
                   task="accept this invitation"
-                  waiting="Your invitation is still waiting. Nothing has been accepted."
+                  waiting="Your invitation is still waiting."
                   verifiedName={invitee?.name ?? inv?.email.split("@")[0] ?? "you"}
-                  admin
-                  askWho={askWho}
+                  askWho={admin && !byRoot ? `${inviterName} or NDI support` : "NDI support"}
                   onConfirmed={(name) => setConfirmedName(name)}
                   onCancel={() => setLater(true)}
                 />
@@ -388,10 +387,9 @@ function PlatformInvitationView({ id }: { id: string }) {
                 {confirmingAccept ? (
                   <ConfirmItsYouStep
                     task="accept this invitation"
-                    waiting="Your invitation is still waiting. Nothing has been accepted."
+                    waiting="Your invitation is still waiting."
                     verifiedName={currentPerson.name}
-                    admin
-                    askWho={askWho}
+                    askWho={admin && !byRoot ? `${inviterName} or NDI support` : "NDI support"}
                     onConfirmed={() => {
                       confirmIdentity(currentPerson.id);
                       setConfirmingAccept(false);

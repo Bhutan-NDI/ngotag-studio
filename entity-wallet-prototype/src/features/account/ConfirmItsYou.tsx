@@ -73,8 +73,7 @@ export function ConfirmItsYouStep({
   onConfirmed,
   onCancel,
   waiting,
-  askWho = "the NDI platform team",
-  admin = false,
+  askWho = "NDI support",
   lead,
 }: {
   /** In place of "To <task>, NDI needs to know it's you…", where the step
@@ -90,10 +89,8 @@ export function ConfirmItsYouStep({
   onCancel: () => void;
   /** What stays where it was if this fails: "Your invitation is still waiting." */
   waiting: string;
-  /** Who to ask when there is no wallet, or the ID is already in use. */
+  /** Who to ask, by role, when there is no wallet (SCR-ONB-06). */
   askWho?: string;
-  /** An administrator: an ID already in use is told to NDI's security team. */
-  admin?: boolean;
 }) {
   /* Default first (SCR-ONB-06): why, what is kept, and the button. */
   const router = useRouter();
@@ -140,16 +137,16 @@ export function ConfirmItsYouStep({
   const failure: Partial<Record<ConfirmStage, { title: string; body: ReactNode; retry?: boolean }>> = {
     declined: { title: "You declined in your NDI wallet", body: "Nothing was saved.", retry: true },
     timed_out: {
-      title: "The request expired",
-      body: "It lasts 5 minutes, for your security. Nothing was saved.",
+      title: "Request expired",
+      body: "The request lasted 5 minutes and has expired. Nothing was saved.",
       retry: true,
     },
     no_wallet: {
-      title: "You'll need the NDI wallet app to confirm your identity",
+      title: "You need the NDI wallet app for this",
       body: (
         <>
-          Bhutan NDI Wallet is on the App Store and Google Play; setting it up adds your citizen ID. There&rsquo;s no way round this step — if
-          you can&rsquo;t get the app, ask {askWho}.
+          There&rsquo;s no other way to confirm your identity. If you need help, ask {askWho}. Bhutan NDI Wallet is on the App Store and
+          Google Play; setting it up adds your citizen ID.
         </>
       ),
     },
@@ -158,7 +155,7 @@ export function ConfirmItsYouStep({
       body: (
         <>
           One person can have only one account. Sign in to the account you already have, or contact support if you don&rsquo;t recognise
-          it.{admin ? " NDI's security team has been told, in case this wasn't you." : ""}
+          it.
         </>
       ),
     },
@@ -201,7 +198,7 @@ export function ConfirmItsYouStep({
           <p className="m-0 flex items-start gap-2 text-[13.5px] leading-[1.6] text-body">
             <Icon name="check" size={16} strokeWidth={2.4} className="mt-[3px] flex-none text-accent" />
             <span>
-              Your identity is confirmed, as <strong className="text-strong">{verifiedName}</strong>. Taking you back to {task}…
+              Confirmed as <strong className="text-strong">{verifiedName}</strong>.
             </span>
           </p>
           <HairlineButton onClick={() => confirmedRef.current(verifiedName)}>Continue</HairlineButton>
@@ -212,7 +209,7 @@ export function ConfirmItsYouStep({
         <div role="alert" className="flex flex-col gap-2 rounded-[12px] border border-grid bg-[var(--chrome-fill-strong)] px-4 py-3.5 text-[13px] leading-[1.6] text-muted">
           <p className="m-0 font-display text-[14.5px] font-semibold text-strong">{failed.title}</p>
           <p className="m-0">{failed.body}</p>
-          <p className="m-0 text-body">{waiting}</p>
+          {waiting ? <p className="m-0 text-body">{waiting}</p> : null}
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
             {failed.retry ? (
               <HairlineButton onClick={() => setStage("idle")}>
@@ -242,7 +239,7 @@ export function ConfirmItsYouStep({
           notSharing={["Your date of birth, gender or anything else on your citizen ID", "Anything else in your NDI wallet"]}
           status={status}
           statusDetail={
-            stage === "checking" ? "Checking the answer with Bhutan NDI…" : undefined
+            stage === "checking" ? "Checking…" : stage === "wallet" ? "Check your NDI wallet and approve the request." : undefined
           }
           onSimulateScan={scan}
           onCancel={stage === "checking" ? undefined : onCancel}
@@ -291,8 +288,7 @@ export function useIdentityGate(task: string, waiting: string) {
       task={task}
       waiting={waiting}
       verifiedName={currentPerson.name}
-      admin={currentPerson.platformRole === "admin"}
-      askWho={currentPerson.platformRole === "admin" ? "NDI's security team" : "the NDI platform team"}
+      askWho={currentPerson.platformRole === "admin" ? "another Platform Admin or NDI support" : "NDI support"}
       onConfirmed={() => {
         confirmIdentity(currentPerson.id);
         const run = pending;

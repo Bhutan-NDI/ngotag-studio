@@ -93,7 +93,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
   /* The review of ADR-001 Amendment 1, item 1: the authority's officer is
      already on the platform and accepts with no invitation, so they confirm
      it's them first (developers' phase only). */
-  const gate = useIdentityGate("accept this designation", "The designation is still waiting for you. Nothing has been accepted.");
+  const gate = useIdentityGate("accept this designation", "Nothing has been accepted.");
   const router = useRouter();
   const { designations, organizations, currentPerson, personById, acceptDesignation, grantNdiAccess, declineDesignation, hydrated } = useDemo();
   const forced = useScreenState("SCR-DSG-03", ["live", "default", "grant", "loading", "empty", "error", "success", "offline", "no_permission"]) as Face;

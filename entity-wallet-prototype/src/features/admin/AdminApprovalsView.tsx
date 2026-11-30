@@ -64,7 +64,7 @@ export function AdminApprovalsView() {
   const [done, setDone] = useState<string | null>(null);
   /* ADR-001 Amendment 1: the second administrator confirms it's them before
      approving (developers' phase only), beside the invitation they pressed. */
-  const gate = useIdentityGate("approve this invitation", "It's still waiting for approval. Nothing has been sent.");
+  const gate = useIdentityGate("approve this invitation", "Nothing has been approved.");
   const [gateFor, setGateFor] = useState<string | null>(null);
 
   const waiting = forced === "empty" ? [] : orgInvitations.filter((i) => i.state === "PENDING_APPROVAL");

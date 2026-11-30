@@ -76,7 +76,7 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
   const [purposeDetail, setPurposeDetail] = useState("");
   /* ADR-001 Amendment 1: an administrator confirms it's them before sending
      an agency invitation (developers' phase only). */
-  const gate = useIdentityGate("send this invitation", "Nothing has been sent — the form is just as you left it.");
+  const gate = useIdentityGate("send this invitation", "Your invitation hasn't been sent.");
   const selfService = harness.selfServiceSignup;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

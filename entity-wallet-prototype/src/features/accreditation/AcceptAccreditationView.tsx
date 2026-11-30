@@ -89,7 +89,7 @@ export function AcceptAccreditationView({ id }: { id: string }) {
   /* The review of ADR-001 Amendment 1, item 1: an officer already on the
      platform accepts with no invitation, so they confirm it's them here
      first (developers' phase only). Acceptance then checks against it. */
-  const gate = useIdentityGate("accept this approval", "The approval is still waiting for you. Nothing has been accepted.");
+  const gate = useIdentityGate("accept this approval", "Nothing has been accepted.");
   const router = useRouter();
   const {
     accreditations,

@@ -74,7 +74,7 @@ export function ApproveDesignationView({ id }: { id: string }) {
   const router = useRouter();
   /* ADR-001 Amendment 1, Decision 2: the approving administrator confirms
      their identity first (developers' phase only). */
-  const gate = useIdentityGate("approve this designation", "It's still waiting for your decision. Nothing has changed.");
+  const gate = useIdentityGate("approve this designation", "Nothing has been approved.");
   const {
     designations,
     organizations,

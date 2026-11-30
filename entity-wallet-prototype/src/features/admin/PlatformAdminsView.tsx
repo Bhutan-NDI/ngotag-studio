@@ -86,7 +86,7 @@ export function PlatformAdminsView() {
   const [resent, setResent] = useState<string | null>(null);
   /* ADR-001 Amendment 1: an administrator confirms it's them before inviting
      another (developers' phase only). Root is a role account and isn't asked. */
-  const gate = useIdentityGate("invite an administrator", "Nothing has been sent — the form is just as you left it.");
+  const gate = useIdentityGate("invite an administrator", "Your invitation hasn't been sent.");
   /* The confirmation, and the way on to the invitee's side, sit under the
      form — below the fold at laptop height once the list has rows — so the
      page brings them up when they appear. */

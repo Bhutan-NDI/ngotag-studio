@@ -65,7 +65,7 @@ export function ProposeDesignationView() {
   const forced = useScreenState("SCR-DSG-01", ["live", "default", "loading", "error", "success", "offline", "no_permission"]) as Face;
   /* ADR-001 Amendment 1, Decision 2: the proposing administrator confirms
      their identity first (developers' phase only). */
-  const gate = useIdentityGate("propose this designation", "Nothing has been proposed — the form is just as you left it.");
+  const gate = useIdentityGate("propose this designation", "Your proposal hasn't been sent.");
 
   const [draft, setDraft] = useState<Draft>(BLANK);
   const [errors, setErrors] = useState<Partial<Record<"org" | "kinds" | "basis" | "form", string>>>({});

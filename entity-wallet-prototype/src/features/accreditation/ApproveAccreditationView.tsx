@@ -92,7 +92,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
   const asksHidden = useAsksHidden();
   /* ADR-001 Amendment 1, Decision 2: the approving administrator confirms
      their identity first, whatever the door (developers' phase only). */
-  const gate = useIdentityGate("approve this accreditation", "It's still waiting for your decision. Nothing has changed.");
+  const gate = useIdentityGate("approve this accreditation", "Nothing has been approved.");
   const router = useRouter();
   const { accreditations, organizations, people, harness, currentPerson, personById, decideAccreditation, withdrawApproval, hydrated } =
     useDemo();
