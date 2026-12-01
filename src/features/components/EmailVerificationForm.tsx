@@ -74,6 +74,9 @@ export default function EmailVerificationForm({
       params.set('clientAlias', origin.clientAlias)
     } else if (origin.invitationId) {
       params.set('redirectTo', '/invitations')
+    } else if (origin.redirectTo) {
+      // e.g. back to an agency or admin invitation (FLOW-ONB-02 A1).
+      params.set('redirectTo', origin.redirectTo)
     }
     router.push(`/sign-in?${params.toString()}`)
   }

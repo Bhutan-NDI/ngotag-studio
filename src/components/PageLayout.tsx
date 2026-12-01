@@ -39,7 +39,12 @@ const PageLayout: React.FC<PageLayoutProps> = ({ children }) => {
     '/verify-email-success',
     '/reset-password',
   ]
-  const excludeLayoutPrefixes = ['/marketplace', '/legal']
+  const excludeLayoutPrefixes = [
+    '/marketplace',
+    '/legal',
+    // SCR-INV-04/05: an invitee may have no organisation, or no account yet.
+    '/organisation-invitations',
+  ]
   const shouldExcludeLayout =
     excludeLayoutRoutes.includes(pathname) ||
     excludeLayoutPrefixes.some((routePrefix) =>

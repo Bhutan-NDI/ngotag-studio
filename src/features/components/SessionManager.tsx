@@ -39,6 +39,8 @@ const preventRedirectOnPaths = [
   '/credentials',
   '/verification',
   '/mobile-verifier',
+  '/platform',
+  '/organisation-invitations',
 ]
 const excludeRouteForSessionCheck = [
   '/verify-email-success',
@@ -47,6 +49,9 @@ const excludeRouteForSessionCheck = [
   '/sign-in',
   '/marketplace',
   '/legal',
+  // A signed-out invitee is shown how to sign in or create an account and
+  // come back (FLOW-ONB-02 A1), rather than sent to sign-in without it.
+  '/organisation-invitations',
 ]
 
 export const SessionManager = ({

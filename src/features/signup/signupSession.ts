@@ -122,6 +122,10 @@ export function signInAfterSignUp(
     params.set('signup', 'true')
     params.set('redirectTo', origin.redirectTo)
     params.set('clientAlias', origin.clientAlias)
+  } else if (origin.redirectTo) {
+    // e.g. back to an agency or admin invitation (FLOW-ONB-02 A1). The
+    // session manager follows only same-origin paths (safeInternalRedirect).
+    params.set('redirectTo', origin.redirectTo)
   }
   return `/sign-in?${params.toString()}`
 }

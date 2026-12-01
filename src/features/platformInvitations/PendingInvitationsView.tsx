@@ -1,0 +1,390 @@
+'use client'
+
+import {
+  FIELD_BLOCK_CLASS,
+  FIELD_CLASS,
+  LABEL_CLASS,
+} from '@/components/bhutanndi/ui/formStyles'
+import {
+  type InvitationProblem,
+  type OrganisationInvitation,
+  classifyInvitationFailure,
+  daysLeft,
+} from './invitationContract'
+import React, { useState } from 'react'
+import {
+  invitationCopy,
+  kindLabel,
+  purposeLabel,
+  statusLabel,
+} from '@/config/copy/invitations'
+import {
+  replyAboutInvitation,
+  resendInvitation,
+  revokeInvitation,
+} from './invitationApi'
+
+import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
+import { DataTable } from '@/components/bhutanndi/ui/DataTable'
+import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
+import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
+import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
+import { Icon } from '@/components/bhutanndi/ui/icons'
+import Loader from '@/components/Loader'
+import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
+import { Panel } from '@/components/bhutanndi/ui/Panel'
+import { StatusPill } from '@/components/bhutanndi/ui/StatusPill'
+import { adminProblemMessage } from './invitationMessages'
+import { useInvitationList } from './useInvitationList'
+import { usePlatformAccount } from './usePlatformAccount'
+import { useRouter } from 'next/navigation'
+
+export const INVITE_ROUTE = '/platform/invitations/new'
+
+const copy = invitationCopy.pending
+
+const formatDate = (iso: string | null): string => {
+  if (!iso) {
+    return '—'
+  }
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+}
+
+/** The form fields a corrected invitation keeps; the address is re-entered. */
+const correctionQuery = (invitation: OrganisationInvitation): string => {
+  const params = new URLSearchParams({ kind: invitation.kind })
+  if (invitation.orgName) {
+    params.set('orgName', invitation.orgName)
+  }
+  if (invitation.registrationNumber) {
+    params.set('registrationNumber', invitation.registrationNumber)
+  }
+  if (invitation.purpose) {
+    params.set('purpose', invitation.purpose)
+  }
+  if (invitation.purposeNote) {
+    params.set('purposeNote', invitation.purposeNote)
+  }
+  return params.toString()
+}
+
+function InvitationRow({
+  invitation,
+  isMine,
+  actionsOff,
+  onDone,
+  onFailed,
+  onCorrect,
+}: {
+  invitation: OrganisationInvitation
+  isMine: boolean
+  actionsOff: boolean
+  onDone: (text: string) => void
+  onFailed: (problem: InvitationProblem) => void
+  onCorrect: () => void
+}): React.JSX.Element {
+  const [confirming, setConfirming] = useState<'revoke' | 'correct' | null>(
+    null,
+  )
+  const [replying, setReplying] = useState(false)
+  const [reply, setReply] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const live =
+    invitation.status === 'PENDING' || invitation.status === 'PENDING_APPROVAL'
+  const approver = invitation.infoRequestedByName || invitationCopy.anotherAdmin
+  const awaitingReply = Boolean(
+    invitation.infoRequest && !invitation.infoResponse,
+  )
+  const days = daysLeft(invitation.expiresAt)
+
+  const run = async (
+    action: () => Promise<{
+      ok: boolean
+      failure?: Parameters<typeof classifyInvitationFailure>[0]
+    }>,
+    successText: string,
+    after?: () => void,
+  ): Promise<void> => {
+    setBusy(true)
+    const result = await action()
+    setBusy(false)
+    if (result.ok) {
+      setConfirming(null)
+      setReplying(false)
+      if (after) {
+        after()
+      } else {
+        onDone(successText)
+      }
+    } else if (result.failure) {
+      onFailed(classifyInvitationFailure(result.failure))
+    }
+  }
+
+  return (
+    <tr>
+      <td>
+        <div className="flex flex-col gap-1">
+          <span className="text-bhutanndi-strong break-all">
+            {invitation.email}
+          </span>
+          {invitation.orgName ? (
+            <span className="text-bhutanndi-muted text-[12.5px]">
+              {invitation.orgName}
+            </span>
+          ) : null}
+          {invitation.status === 'PENDING_APPROVAL' ? (
+            <span className="text-bhutanndi-faint text-[12.5px]">
+              {copy.awaitingApproval}
+            </span>
+          ) : null}
+          {invitation.status === 'REJECTED' && invitation.rejectReason ? (
+            <span
+              className="text-[12.5px]"
+              style={{ color: 'var(--bhutanndi-text-danger)' }}
+            >
+              {copy.refused(
+                invitationCopy.anotherAdmin,
+                invitation.rejectReason,
+              )}
+            </span>
+          ) : null}
+          {invitation.infoRequest ? (
+            <span className="text-bhutanndi-body text-[12.5px]">
+              {copy.question(approver, invitation.infoRequest)}
+            </span>
+          ) : null}
+
+          {replying ? (
+            <div className="mt-2 flex flex-col gap-2">
+              <p className="text-bhutanndi-muted m-0 text-[12.5px]">
+                {copy.replyGuidance(approver)}
+              </p>
+              <label className={FIELD_BLOCK_CLASS}>
+                <span className={LABEL_CLASS}>{copy.replyLabel}</span>
+                <textarea
+                  rows={2}
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  className={`${FIELD_CLASS} py-2`}
+                />
+              </label>
+              <div className="flex gap-2">
+                <GradientButton
+                  type="button"
+                  disabled={busy || !reply.trim()}
+                  onClick={() =>
+                    void run(
+                      () => replyAboutInvitation(invitation.id, reply.trim()),
+                      copy.replySent,
+                    )
+                  }
+                >
+                  {copy.sendReply}
+                </GradientButton>
+                <HairlineButton
+                  type="button"
+                  onClick={() => setReplying(false)}
+                >
+                  {invitationCopy.invite.cancel}
+                </HairlineButton>
+              </div>
+            </div>
+          ) : null}
+
+          {confirming ? (
+            <div className="mt-2 flex flex-col gap-2">
+              <p className="text-bhutanndi-body m-0 text-[12.5px]">
+                {confirming === 'revoke'
+                  ? copy.revokeConfirm
+                  : copy.correctAddressConfirm}
+              </p>
+              <div className="flex gap-2">
+                <GradientButton
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      () => revokeInvitation(invitation.id),
+                      copy.revoked,
+                      confirming === 'correct' ? onCorrect : undefined,
+                    )
+                  }
+                >
+                  {confirming === 'revoke' ? copy.revoke : copy.correctAddress}
+                </GradientButton>
+                <HairlineButton
+                  type="button"
+                  onClick={() => setConfirming(null)}
+                >
+                  {invitationCopy.invite.cancel}
+                </HairlineButton>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </td>
+      <td>
+        {invitation.purpose
+          ? purposeLabel[invitation.purpose]
+          : kindLabel[invitation.kind]}
+      </td>
+      <td>
+        <StatusPill status={statusLabel[invitation.status]} />
+      </td>
+      <td>{formatDate(invitation.lastSentAt ?? invitation.sentAt)}</td>
+      <td>
+        {invitation.status === 'PENDING' && days !== null
+          ? copy.daysUnit(days)
+          : formatDate(invitation.expiresAt)}
+      </td>
+      <td>
+        {live && !actionsOff && !confirming && !replying ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            {isMine && awaitingReply ? (
+              <HairlineButton type="button" onClick={() => setReplying(true)}>
+                {copy.replyLabel}
+              </HairlineButton>
+            ) : null}
+            {invitation.status === 'PENDING' ? (
+              <HairlineButton
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(() => resendInvitation(invitation.id), copy.resent)
+                }
+              >
+                {copy.resend}
+              </HairlineButton>
+            ) : null}
+            <HairlineButton
+              type="button"
+              onClick={() => setConfirming('correct')}
+            >
+              {copy.correctAddress}
+            </HairlineButton>
+            <HairlineButton
+              type="button"
+              onClick={() => setConfirming('revoke')}
+            >
+              {copy.revoke}
+            </HairlineButton>
+          </div>
+        ) : null}
+      </td>
+    </tr>
+  )
+}
+
+/**
+ * SCR-INV-03 — Pending invitations (FLOW-ONB-02 step 4): what is outstanding,
+ * and where each stands. The admin list, resend and revoke routes this uses
+ * are proposed and not yet in §7.2; until they exist the page says so.
+ */
+export function PendingInvitationsView(): React.JSX.Element {
+  const router = useRouter()
+  const { state, reload } = useInvitationList({})
+  const myId = usePlatformAccount()?.id ?? null
+  const [notice, setNotice] = useState<{
+    tone: 'success' | 'danger'
+    text: string
+  } | null>(null)
+
+  const items =
+    state.kind === 'ready' || state.kind === 'error' ? state.items : []
+  const stale = state.kind === 'error'
+
+  const done = (text: string): void => {
+    setNotice({ tone: 'success', text })
+    reload()
+  }
+  const failed = (problem: InvitationProblem): void =>
+    setNotice({ tone: 'danger', text: adminProblemMessage(problem) })
+
+  return (
+    <div className="flex flex-col gap-6 p-6">
+      <PageHeader
+        crumbs={[{ label: copy.title }]}
+        title={copy.title}
+        actions={
+          <GradientButton
+            type="button"
+            onClick={() => router.push(INVITE_ROUTE)}
+          >
+            <Icon name="plus" size={16} strokeWidth={2} />
+            {copy.invite}
+          </GradientButton>
+        }
+      />
+      <p className="text-bhutanndi-muted m-0 max-w-[70ch] text-[14px] leading-[1.6]">
+        {copy.lead}
+      </p>
+
+      {notice ? (
+        <AuthAlert
+          variant={notice.tone}
+          message={notice.text}
+          onDismiss={() => setNotice(null)}
+        />
+      ) : null}
+      {stale ? (
+        <AuthAlert variant="danger" message={copy.stale} onDismiss={reload} />
+      ) : null}
+
+      {state.kind === 'loading' ? (
+        <div className="flex justify-center p-10">
+          <Loader />
+        </div>
+      ) : null}
+
+      {state.kind === 'unavailable' ? (
+        <Panel>
+          <EmptyState
+            icon="info"
+            title={copy.listUnavailableTitle}
+            message={copy.listUnavailableMessage}
+          />
+        </Panel>
+      ) : null}
+
+      {state.kind === 'ready' || state.kind === 'error' ? (
+        <Panel padded={false}>
+          <DataTable
+            columns={[...copy.columns]}
+            empty={{
+              icon: 'mail',
+              title: copy.emptyTitle,
+              message: copy.emptyMessage,
+            }}
+          >
+            {items.length > 0
+              ? items.map((invitation) => (
+                  <InvitationRow
+                    key={invitation.id}
+                    invitation={invitation}
+                    isMine={myId !== null && invitation.createdBy === myId}
+                    actionsOff={stale}
+                    onDone={done}
+                    onFailed={failed}
+                    onCorrect={() =>
+                      router.push(
+                        `${INVITE_ROUTE}?${correctionQuery(invitation)}`,
+                      )
+                    }
+                  />
+                ))
+              : null}
+          </DataTable>
+        </Panel>
+      ) : null}
+    </div>
+  )
+}

@@ -1,0 +1,107 @@
+import {
+  INVITATION_ERROR,
+  classifyInvitationFailure,
+  daysLeft,
+  inviteeStateOf,
+  readPlatformAccount,
+} from './invitationContract'
+import { describe, expect, it } from 'vitest'
+
+import type { ApiFailure } from '@/features/signup/signupContract'
+
+const http = (statusCode: number, ...codes: string[]): ApiFailure => ({
+  kind: 'http',
+  statusCode,
+  codes,
+})
+
+describe('classifyInvitationFailure', () => {
+  it('maps every platform code to its spec path', () => {
+    for (const [key, code] of Object.entries(INVITATION_ERROR)) {
+      expect(classifyInvitationFailure(http(400, code))).toBe(key)
+    }
+  })
+
+  it('finds the code whichever body field carries it', () => {
+    expect(
+      classifyInvitationFailure(http(403, 'Forbidden', INVITATION_ERROR.E15)),
+    ).toBe('E15')
+  })
+
+  it('separates offline, signed out and server failures', () => {
+    expect(classifyInvitationFailure({ kind: 'network' })).toBe('offline')
+    expect(classifyInvitationFailure(http(401))).toBe('signedOut')
+    expect(classifyInvitationFailure(http(503))).toBe('unavailable')
+    expect(classifyInvitationFailure(http(404))).toBe('NOT_FOUND')
+    expect(classifyInvitationFailure(http(418))).toBe('unknown')
+  })
+})
+
+describe('daysLeft', () => {
+  const now = new Date('2026-12-01T10:00:00Z')
+
+  it('rounds up part days', () => {
+    expect(daysLeft('2026-12-02T09:00:00Z', now)).toBe(1)
+    expect(daysLeft('2026-12-31T10:00:00Z', now)).toBe(30)
+  })
+
+  it('never goes below zero, and has no answer without a deadline', () => {
+    expect(daysLeft('2026-11-01T00:00:00Z', now)).toBe(0)
+    expect(daysLeft(null, now)).toBeNull()
+    expect(daysLeft('not a date', now)).toBeNull()
+  })
+})
+
+describe('inviteeStateOf', () => {
+  it('opens only a pending invitation', () => {
+    expect(inviteeStateOf('PENDING')).toBe('open')
+    expect(inviteeStateOf('ACCEPTED')).toBe('accepted')
+    expect(inviteeStateOf('DECLINED')).toBe('declined')
+    expect(inviteeStateOf('EXPIRED')).toBe('expired')
+    expect(inviteeStateOf('VOID')).toBe('void')
+  })
+
+  it('says only "no longer valid" for anything else', () => {
+    expect(inviteeStateOf('REVOKED')).toBe('revoked')
+    expect(inviteeStateOf('REJECTED')).toBe('revoked')
+    expect(inviteeStateOf('PENDING_APPROVAL')).toBe('revoked')
+  })
+})
+
+describe('readPlatformAccount (GET /users/profile, ngotag-platform #157)', () => {
+  it('reads the root account as root, admin and confirmed', () => {
+    expect(
+      readPlatformAccount({
+        id: 'root-1',
+        isRootAccount: true,
+        isPlatformAdmin: true,
+        isIdentityConfirmed: true,
+      }),
+    ).toEqual({
+      id: 'root-1',
+      isRootAccount: true,
+      isPlatformAdmin: true,
+      isIdentityConfirmed: true,
+    })
+  })
+
+  it('reads an unconfirmed admin as needing to confirm first', () => {
+    expect(
+      readPlatformAccount({
+        id: 'a',
+        isPlatformAdmin: true,
+        isIdentityConfirmed: false,
+      }).isIdentityConfirmed,
+    ).toBe(false)
+  })
+
+  it('treats a profile without the flags as an ordinary account', () => {
+    expect(readPlatformAccount({ id: 'u' })).toEqual({
+      id: 'u',
+      isRootAccount: false,
+      isPlatformAdmin: false,
+      isIdentityConfirmed: true,
+    })
+    expect(readPlatformAccount(null).id).toBeNull()
+  })
+})
