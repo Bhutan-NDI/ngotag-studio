@@ -12,12 +12,12 @@ import {
 } from '@/app/api/Invitation'
 import { useAppDispatch, useAppSelector } from '@/lib/hooks'
 
+import { AccountReadyCard } from '@/features/signup/AccountReadyCard'
 import { AlertComponent } from '@/components/AlertComponent'
 import { AxiosResponse } from 'axios'
 import { Tabs as BhutanndiTabs } from '@/components/bhutanndi/ui/Tabs'
 import { Button } from '@/components/ui/button'
 import { CreateWalletIcon } from '@/components/iconsSvg'
-import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { Icon } from '@/components/bhutanndi/ui/icons'
 import Loader from '@/components/Loader'
@@ -185,6 +185,10 @@ export default function Dashboard(): React.JSX.Element {
 
   const [currentWallet] = walletData || []
 
+  // SCR-ONB-05 — an account with no organisation can do nothing yet; say so
+  // and offer the one next step instead of an empty-looking dashboard.
+  const showAccountReady = !walletLoading && !hasOrganization
+
   let walletSection: React.ReactNode = null
 
   if (walletLoading) {
@@ -194,24 +198,8 @@ export default function Dashboard(): React.JSX.Element {
       </div>
     )
   } else if (!hasOrganization) {
-    walletSection = isBhutanndiTheme() ? (
-      <Panel className="mb-6">
-        <EmptyState
-          icon="building"
-          title="No organization found"
-          message="Please create an organization to get started."
-        />
-      </Panel>
-    ) : (
-      <div className="relative mb-6 flex min-h-[150px] flex-col justify-center overflow-hidden rounded-md bg-[url('/images/bg-lightwallet.png')] bg-cover bg-center bg-no-repeat p-6 shadow-sm dark:bg-[url('/images/bg-darkwallet.png')] dark:bg-cover">
-        <div className="flex flex-col items-start">
-          <h3 className="text-xl font-semibold">No Organization Found</h3>
-          <p className="mt-2 text-sm">
-            Please create an organization to get started.
-          </p>
-        </div>
-      </div>
-    )
+    // SCR-ONB-05: the account-ready card below replaces the whole dashboard.
+    walletSection = null
   } else if (walletData.length === 0) {
     walletSection = isBhutanndiTheme() ? (
       <Panel className="mb-6">
@@ -356,116 +344,125 @@ export default function Dashboard(): React.JSX.Element {
           </div>
         )}
 
-        {isBhutanndiTheme() ? (
-          <div className="mb-6">
-            <WaveBanner
-              eyebrow="— Dashboard"
-              title={
-                <>
-                  Welcome back,{' '}
-                  <span className="ndi-wave-text ndi-wave-tight">
-                    {firstName}
-                  </span>
-                </>
-              }
-              lead={
-                hasOrganization
-                  ? 'Issue and verify credentials for your organization.'
-                  : 'Create an organization to start issuing and verifying credentials.'
-              }
-              action={
-                hasOrganization ? (
-                  <GradientButton
-                    onClick={() =>
-                      hardNavigate(pathRoutes.organizations.Issuance.issue)
-                    }
-                  >
-                    <Icon name="issue" size={17} strokeWidth={1.8} />
-                    Issue credential
-                  </GradientButton>
-                ) : undefined
-              }
-            />
-          </div>
+        {showAccountReady ? (
+          <AccountReadyCard />
         ) : (
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-2xl font-bold tracking-tight">
-              Hi, Welcome {firstName} 👋
-            </h2>
-          </div>
-        )}
-        {walletSection}
+          <>
+            {isBhutanndiTheme() ? (
+              <div className="mb-6">
+                <WaveBanner
+                  eyebrow="— Dashboard"
+                  title={
+                    <>
+                      Welcome back,{' '}
+                      <span className="ndi-wave-text ndi-wave-tight">
+                        {firstName}
+                      </span>
+                    </>
+                  }
+                  lead={
+                    hasOrganization
+                      ? 'Issue and verify credentials for your organization.'
+                      : 'Create an organization to start issuing and verifying credentials.'
+                  }
+                  action={
+                    hasOrganization ? (
+                      <GradientButton
+                        onClick={() =>
+                          hardNavigate(pathRoutes.organizations.Issuance.issue)
+                        }
+                      >
+                        <Icon name="issue" size={17} strokeWidth={1.8} />
+                        Issue credential
+                      </GradientButton>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : (
+              <div className="mb-6 flex items-center justify-between">
+                <h2 className="text-2xl font-bold tracking-tight">
+                  Hi, Welcome {firstName} 👋
+                </h2>
+              </div>
+            )}
+            {walletSection}
 
-        {isBhutanndiTheme() ? (
-          // min-w-0 on both wrappers: without it, a flex item's default
-          // min-width:auto means it won't shrink below its content's natural
-          // width even when that content (the Wallet tab's wallet/DID
-          // DataTable) has its own overflow-x-auto scroller — so the wide
-          // table was forcing this whole flex-col wider, stretching the
-          // WaveBanner/wallet-status Panel siblings above it along with it
-          // (align-items: stretch) the moment the Wallet tab mounted.
-          <div className="w-full min-w-0">
-            <BhutanndiTabs
-              label="Dashboard sections"
-              active={activeTab}
-              onChange={(id) => {
-                if (id !== 'Wallet' || walletData.length !== 0) {
-                  setActiveTab(id)
-                }
-              }}
-              tabs={[
-                { id: 'Overview', label: 'Overview', icon: 'dashboard' },
-                { id: 'Wallet', label: 'Wallet', icon: 'wallet' },
-              ]}
-            />
-            <div className="mt-4 min-w-0">
-              {activeTab === 'Overview' && (
-                <OrganizationDashboard
-                  orgId={orgId}
-                  setOrgDataForDetails={setOrgData}
+            {isBhutanndiTheme() ? (
+              // min-w-0 on both wrappers: without it, a flex item's default
+              // min-width:auto means it won't shrink below its content's natural
+              // width even when that content (the Wallet tab's wallet/DID
+              // DataTable) has its own overflow-x-auto scroller — so the wide
+              // table was forcing this whole flex-col wider, stretching the
+              // WaveBanner/wallet-status Panel siblings above it along with it
+              // (align-items: stretch) the moment the Wallet tab mounted.
+              <div className="w-full min-w-0">
+                <BhutanndiTabs
+                  label="Dashboard sections"
+                  active={activeTab}
+                  onChange={(id) => {
+                    if (id !== 'Wallet' || walletData.length !== 0) {
+                      setActiveTab(id)
+                    }
+                  }}
+                  tabs={[
+                    { id: 'Overview', label: 'Overview', icon: 'dashboard' },
+                    { id: 'Wallet', label: 'Wallet', icon: 'wallet' },
+                  ]}
                 />
-              )}
-              {activeTab === 'Wallet' && (
-                <OrganizationDetails
-                  orgData={orgData}
-                  setActiveTab={setActiveTab}
-                />
-              )}
-            </div>
-          </div>
-        ) : (
-          <Tabs
-            value={activeTab}
-            onValueChange={setActiveTab}
-            className="w-full"
-          >
-            <TabsList>
-              <TabsTrigger value="Overview" className="relative">
-                Overview
-              </TabsTrigger>
-              <TabsTrigger value="Wallet" disabled={walletData.length === 0}>
-                Wallet
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent
-              value="Overview"
-              className="mt-2 space-y-4 rounded-md border"
-            >
-              <OrganizationDashboard
-                orgId={orgId}
-                setOrgDataForDetails={setOrgData}
-              />
-            </TabsContent>
-            <TabsContent
-              value="Wallet"
-              className="mt-2 space-y-4 rounded-md border p-4"
-            >
-              <OrganizationDetails
-                orgData={orgData}
-                setActiveTab={setActiveTab}
-              />
-            </TabsContent>
-          </Tabs>
+                <div className="mt-4 min-w-0">
+                  {activeTab === 'Overview' && (
+                    <OrganizationDashboard
+                      orgId={orgId}
+                      setOrgDataForDetails={setOrgData}
+                    />
+                  )}
+                  {activeTab === 'Wallet' && (
+                    <OrganizationDetails
+                      orgData={orgData}
+                      setActiveTab={setActiveTab}
+                    />
+                  )}
+                </div>
+              </div>
+            ) : (
+              <Tabs
+                value={activeTab}
+                onValueChange={setActiveTab}
+                className="w-full"
+              >
+                <TabsList>
+                  <TabsTrigger value="Overview" className="relative">
+                    Overview
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="Wallet"
+                    disabled={walletData.length === 0}
+                  >
+                    Wallet
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent
+                  value="Overview"
+                  className="mt-2 space-y-4 rounded-md border"
+                >
+                  <OrganizationDashboard
+                    orgId={orgId}
+                    setOrgDataForDetails={setOrgData}
+                  />
+                </TabsContent>
+                <TabsContent
+                  value="Wallet"
+                  className="mt-2 space-y-4 rounded-md border p-4"
+                >
+                  <OrganizationDetails
+                    orgData={orgData}
+                    setActiveTab={setActiveTab}
+                  />
+                </TabsContent>
+              </Tabs>
+            )}
+          </>
         )}
       </div>
     </PageContainer>

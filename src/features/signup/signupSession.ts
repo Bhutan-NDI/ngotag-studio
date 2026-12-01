@@ -1,0 +1,127 @@
+/**
+ * What the sign-up screens hand to each other across page loads, kept in
+ * sessionStorage so neither the address nor the set-password token rides in
+ * a URL, a browser history entry or a Referer header.
+ *
+ * Every read and write tolerates storage being unavailable (private windows,
+ * blocked site data): the screens then fall back to their "start again" or
+ * address-free states rather than failing.
+ */
+
+const PENDING_KEY = 'studio.signup.pending'
+const SET_PASSWORD_KEY = 'studio.signup.setPassword'
+
+/** Where a sign-up started from, carried to the post-signup redirect. */
+export interface SignUpOrigin {
+  redirectTo?: string
+  clientAlias?: string
+  invitationId?: string
+}
+
+/** SCR-ONB-02 — the address a link was just sent to. */
+export interface PendingSignUp extends SignUpOrigin {
+  email: string
+  /** The address is fixed (marketplace purchaser), so it can't be changed. */
+  locked: boolean
+}
+
+/** SCR-ONB-04 — what the set-password page needs. */
+export interface SetPasswordSession extends SignUpOrigin {
+  email: string | null
+  /** Null only until the platform issues set-password tokens. */
+  token: string | null
+}
+
+function read<T>(key: string): T | null {
+  try {
+    const raw = window.sessionStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage unavailable: the next screen shows its fallback state.
+  }
+}
+
+function remove(key: string): void {
+  try {
+    window.sessionStorage.removeItem(key)
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+export const signUpSession = {
+  readPending: (): PendingSignUp | null => read<PendingSignUp>(PENDING_KEY),
+  writePending: (value: PendingSignUp): void => write(PENDING_KEY, value),
+  clearPending: (): void => remove(PENDING_KEY),
+
+  readSetPassword: (): SetPasswordSession | null =>
+    read<SetPasswordSession>(SET_PASSWORD_KEY),
+  writeSetPassword: (value: SetPasswordSession): void =>
+    write(SET_PASSWORD_KEY, value),
+  clearSetPassword: (): void => remove(SET_PASSWORD_KEY),
+}
+
+/** Keep only the origin fields that are set. */
+export function pickOrigin(source: {
+  get: (key: string) => string | null
+}): SignUpOrigin {
+  const origin: SignUpOrigin = {}
+  const redirectTo = source.get('redirectTo')
+  const clientAlias = source.get('clientAlias')
+  const invitationId = source.get('invitationId')
+  if (redirectTo) {
+    origin.redirectTo = redirectTo
+  }
+  if (clientAlias) {
+    origin.clientAlias = clientAlias
+  }
+  if (invitationId) {
+    origin.invitationId = invitationId
+  }
+  return origin
+}
+
+/** The query string that carries an origin between sign-up pages. */
+export function originQuery(origin: SignUpOrigin): string {
+  const params = new URLSearchParams()
+  if (origin.redirectTo) {
+    params.set('redirectTo', origin.redirectTo)
+  }
+  if (origin.clientAlias) {
+    params.set('clientAlias', origin.clientAlias)
+  }
+  if (origin.invitationId) {
+    params.set('invitationId', origin.invitationId)
+  }
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+/** Where to go once the account exists — the same targets as before Flow 1. */
+export function signInAfterSignUp(
+  email: string | null,
+  origin: SignUpOrigin,
+): string {
+  const params = new URLSearchParams()
+  if (email) {
+    params.set('email', email)
+  }
+  params.set('fidoFlag', 'false')
+  params.set('method', 'password')
+  if (origin.invitationId) {
+    params.set('redirectTo', '/invitations')
+  } else if (origin.redirectTo && origin.clientAlias) {
+    params.set('signup', 'true')
+    params.set('redirectTo', origin.redirectTo)
+    params.set('clientAlias', origin.clientAlias)
+  }
+  return `/sign-in?${params.toString()}`
+}

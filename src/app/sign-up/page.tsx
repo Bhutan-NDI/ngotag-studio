@@ -3,8 +3,9 @@ import React from 'react'
 import SignUpViewPage from '@/features/components/SignUpViewPage'
 
 export const metadata: Metadata = {
-  title: 'Authentication | Sign In',
-  description: 'Sign In page for authentication.',
+  title: 'Create your account',
+  description:
+    'Create an account with the email address you will sign in with.',
 }
 
 export default function Page(): React.JSX.Element {
