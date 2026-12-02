@@ -36,6 +36,8 @@ export const apiRoutes = {
     update: '/users',
     recentActivity: '/users/activity',
     platformSettings: '/users/platform-settings',
+    // "Confirm your identity" (ADR-001). Proposed route: see src/features/identity/identityConfirmation.ts.
+    identityConfirmation: '/users/identity-confirmation',
   },
 
   Ecosystem: {

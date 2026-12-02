@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { Icon } from '@/components/bhutanndi/ui/icons'
+import { IdentityStatusLine } from '@/features/identity/components/IdentityStatusLine'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import RecentActivity from '@/features/dashboard/components/RecentActivity'
 import { getRandomAvatarColor } from '@/utils/avatarColors'
@@ -38,6 +39,9 @@ interface DisplayUserProfileInfo {
   username?: string
   email?: string
   userOrgRoles?: UserOrgRole[]
+  /** From GET /users/profile (ngotag-platform#157); absent until that ships. */
+  isIdentityConfirmed?: boolean
+  isRootAccount?: boolean
 }
 
 interface IDisplayUserProfileProps {
@@ -156,6 +160,9 @@ const DisplayUserProfile = ({
                 <Icon name="mail" size={14} strokeWidth={1.8} />
                 {userProfileInfo?.email}
               </p>
+              <div className="mt-2 flex justify-center">
+                <IdentityStatusLine flags={userProfileInfo} bhutanndi />
+              </div>
             </div>
 
             {/* Stats */}
@@ -242,6 +249,9 @@ const DisplayUserProfile = ({
               <Mail className="h-4 w-4" />
               {userProfileInfo?.email}
             </p>
+            <div className="mt-2 flex justify-center">
+              <IdentityStatusLine flags={userProfileInfo} bhutanndi={false} />
+            </div>
           </div>
 
           {/* Stats */}
