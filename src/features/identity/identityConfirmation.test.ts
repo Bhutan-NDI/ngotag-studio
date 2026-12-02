@@ -7,52 +7,85 @@ import {
   initialStateFor,
   isIdentityNotConfirmedError,
   parseBlockedAction,
-  parseTrip,
+  parseErrorHint,
+  parsePendingConfirmation,
+  returnStep,
+  safeHostedPageUrl,
   safeReturnTo,
   showsSettingsEntry,
   stateFromError,
-  stateFromReturnHint,
+  stateFromErrorHint,
+  stateFromStatus,
 } from './identityConfirmation'
 import { blockedActionLine, confirmIdentityText, safetyLine } from './strings'
 import { describe, expect, it } from 'vitest'
 
-describe('back from the hosted page', () => {
-  it('reads the returned reason as a hint, and an unknown one as unavailable', () => {
-    expect(stateFromReturnHint('declined')).toBe('declined')
-    expect(stateFromReturnHint('expired')).toBe('timed_out')
-    expect(stateFromReturnHint('cancelled')).toBe('cancelled')
-    expect(stateFromReturnHint('failed')).toBe('service_unavailable')
-    expect(stateFromReturnHint('unavailable')).toBe('service_unavailable')
-    expect(stateFromReturnHint('confirmed')).toBe('service_unavailable')
-    expect(stateFromReturnHint(undefined)).toBe('service_unavailable')
+describe('stateFromStatus', () => {
+  it('maps each status #161 reports to a SCR-ONB-06 state', () => {
+    expect(stateFromStatus('CONFIRMED')).toBe('success')
+    expect(stateFromStatus('DECLINED')).toBe('declined')
+    expect(stateFromStatus('TIMED_OUT')).toBe('timed_out')
+    expect(stateFromStatus('CANCELLED')).toBe('cancelled')
+    expect(stateFromStatus('ALREADY_USED')).toBe('already_used')
+    expect(stateFromStatus('NOT_CITIZENSHIP_ID')).toBe('not_citizenship_id')
+    expect(stateFromStatus('FAILED')).toBe('not_accepted')
+    expect(stateFromStatus('CHECKING')).toBe('checking')
   })
 
-  it('keeps only a trip it can trust', () => {
+  it('treats a status it does not know as unavailable, not as success', () => {
+    expect(stateFromStatus('surprise' as never)).toBe('service_unavailable')
+  })
+})
+
+describe('back from the hosted page', () => {
+  it('completes with a response_code, and asks for the status otherwise (DL-019)', () => {
+    expect(returnStep('abc')).toBe('complete')
+    expect(returnStep(undefined)).toBe('status')
+    expect(returnStep('')).toBe('status')
+  })
+
+  it('reads an unanswered request as timed out or cancelled from the hint', () => {
+    expect(stateFromErrorHint('expired')).toBe('timed_out')
+    expect(stateFromErrorHint('cancelled')).toBe('cancelled')
+    expect(stateFromErrorHint(undefined)).toBe('cancelled')
+  })
+
+  it('keeps only a plain reason from error=', () => {
+    expect(parseErrorHint('expired')).toBe('expired')
+    expect(parseErrorHint('<script>')).toBeUndefined()
+    expect(parseErrorHint('x'.repeat(40))).toBeUndefined()
+  })
+
+  it('restores the stored request, re-checking where it may go back to', () => {
     expect(
-      parseTrip(
+      parsePendingConfirmation(
         JSON.stringify({
-          requestId: 'r1',
-          returnTo: '/invitations/abc',
+          id: 'r1',
+          returnTo: '//evil.example',
           action: 'accept-invitation',
         }),
       ),
     ).toEqual({
-      requestId: 'r1',
-      returnTo: '/invitations/abc',
+      id: 'r1',
+      returnTo: undefined,
       action: 'accept-invitation',
+      mockScenario: undefined,
     })
+    expect(parsePendingConfirmation('{"returnTo":"/x"}')).toBeNull()
+    expect(parsePendingConfirmation('not json')).toBeNull()
+    expect(parsePendingConfirmation(null)).toBeNull()
+  })
+
+  it('follows only a web address to the hosted page', () => {
+    expect(safeHostedPageUrl('https://verify.example/h/1')).toBe(
+      'https://verify.example/h/1',
+    )
     expect(
-      parseTrip(
-        JSON.stringify({
-          requestId: 'r1',
-          returnTo: '//evil.example',
-          action: 'delete-everything',
-        }),
-      ),
-    ).toEqual({ requestId: 'r1', returnTo: undefined, action: undefined })
-    expect(parseTrip('{')).toBeUndefined()
-    expect(parseTrip(JSON.stringify({ returnTo: '/x' }))).toBeUndefined()
-    expect(parseTrip(null)).toBeUndefined()
+      safeHostedPageUrl('/profile/confirm-identity/return?error=expired'),
+    ).toBe('/profile/confirm-identity/return?error=expired')
+    expect(safeHostedPageUrl('javascript:alert(1)')).toBeUndefined()
+    expect(safeHostedPageUrl('//evil.example')).toBeUndefined()
+    expect(safeHostedPageUrl(undefined)).toBeUndefined()
   })
 })
 
@@ -70,7 +103,7 @@ describe('stateFromError', () => {
     expect(
       stateFromError({
         statusCode: 409,
-        errorCode: IDENTITY_ERROR_CODES.inUse,
+        errorCode: IDENTITY_ERROR_CODES.alreadyUsed,
       }),
     ).toBe('already_used')
     expect(
@@ -85,19 +118,26 @@ describe('stateFromError', () => {
         errorCode: IDENTITY_ERROR_CODES.unavailable,
       }),
     ).toBe('service_unavailable')
-    expect(
-      stateFromError({
-        statusCode: 422,
-        errorCode: IDENTITY_ERROR_CODES.notAccepted,
-      }),
-    ).toBe('not_accepted')
-    expect(
-      stateFromError({
-        statusCode: 422,
-        errorCode: IDENTITY_ERROR_CODES.notCitizenshipId,
-      }),
-    ).toBe('not_citizenship_id')
     expect(stateFromError({ statusCode: 500 })).toBe('service_unavailable')
+    expect(
+      stateFromError({
+        statusCode: 429,
+        errorCode: IDENTITY_ERROR_CODES.tooMany,
+      }),
+    ).toBe('too_many')
+    expect(
+      stateFromError({
+        statusCode: 403,
+        errorCode: IDENTITY_ERROR_CODES.roleAccount,
+      }),
+    ).toBe('role_account')
+    expect(
+      stateFromError({
+        statusCode: 401,
+        errorCode: IDENTITY_ERROR_CODES.sessionRequired,
+      }),
+    ).toBe('lost')
+    expect(stateFromError({ statusCode: 404 })).toBe('lost')
   })
 })
 
@@ -244,15 +284,6 @@ describe('SCR-ONB-06 copy', () => {
     )
     expect(confirmIdentityText.alreadyUsed).toBe(
       'This identity is already linked to another account.',
-    )
-  })
-
-  it('never gives the reason an answer was not accepted', () => {
-    expect(confirmIdentityText.notAccepted).toBe(
-      'We couldn’t confirm your identity from that answer. Nothing was saved.',
-    )
-    expect(confirmIdentityText.notCitizenshipId).toBe(
-      'This needs your citizenship ID. A passport or work permit can’t be used here. Nothing was saved.',
     )
   })
 })

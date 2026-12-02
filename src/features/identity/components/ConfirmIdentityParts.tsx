@@ -1,10 +1,5 @@
 'use client'
 
-import {
-  confirmIdentityText as t,
-  walletStoreLinks,
-} from '@/features/identity/strings'
-
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { Icon } from '@/components/bhutanndi/ui/icons'
@@ -62,7 +57,7 @@ export function SecondaryButton({
   )
 }
 
-/** A step in progress: preparing the request, or checking the answer. Announced to assistive technology. */
+/** A step in progress, announced as it changes: opening Bhutan NDI, checking the answer. */
 export function BusyStatus({
   heading,
   detail,
@@ -146,30 +141,5 @@ export function Outcome({
         <div className="flex flex-wrap items-center gap-3">{actions}</div>
       ) : null}
     </div>
-  )
-}
-
-/** Where to get the NDI wallet app (SCR-ONB-06 No wallet). */
-export function StoreLinks(): React.JSX.Element {
-  return (
-    <p className="text-bhutanndi-body m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span>{t.getTheApp}</span>
-      <a
-        className={PLAIN_LINK}
-        href={walletStoreLinks.googlePlay}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {t.googlePlay}
-      </a>
-      <a
-        className={PLAIN_LINK}
-        href={walletStoreLinks.appStore}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {t.appStore}
-      </a>
-    </p>
   )
 }

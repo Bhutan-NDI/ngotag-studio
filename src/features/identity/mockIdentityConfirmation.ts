@@ -1,33 +1,38 @@
 import {
-  CONFIRM_IDENTITY_PATH,
+  CONFIRM_IDENTITY_RETURN_PATH,
   IDENTITY_ERROR_CODES,
-  type IdentityConfirmationCompleted,
+  type IdentityConfirmationResult,
   type IdentityConfirmationStart,
-  type IdentityConfirmationStatus,
   type IdentityProfileFlags,
 } from './identityConfirmation'
 
 /**
- * MOCK DATA for "Confirm your identity" (SCR-ONB-06), until the platform adds
- * the start, complete, status and cancel endpoints (FLOW-ONB-02 v0.9 §7.2,
- * ngotag-platform#156) and the profile flags (#157). Nothing here calls the
- * platform or the hosted page, and the name is made up.
+ * MOCK DATA for "Confirm your identity" (SCR-ONB-06), until the platform's
+ * hosted-flow endpoints (ngotag-platform#161) and profile flags (#157) are
+ * deployed. Nothing here calls the platform or holds real data.
  *
  * Off unless NEXT_PUBLIC_IDENTITY_CONFIRMATION_MOCK is 'true' (set in
  * .env.sample for local development), so an environment that leaves it out
- * calls the platform. Remove this file, the mock-hosted route and the checks
- * for it once the endpoints exist.
+ * calls the platform. Remove this file, and the checks for it, once the
+ * endpoints exist.
  *
- * "Confirm with my NDI wallet" goes to a stand-in for the hosted page
- * (MOCK_HOSTED_PATH), whose buttons choose how the trip ends: approve, a
- * passport, an answer the platform refuses, an identity already in use,
- * approved but returned with error=failed (DL-019), declined, expired,
- * cancelled or failed.
+ * There is no hosted page in mock mode: "Confirm with my NDI wallet" goes
+ * straight to Studio's own return page, the way the hosted page would come
+ * back, with a mock `response_code` or an `error`.
  *
- * Add `?mock=<scenario>` to the Confirm your identity URL for the rest:
- *   admin              a Platform Admin (changes "who to ask")
+ * Add `?mock=<scenario>` to the page URL to see each state:
+ *   approve (default)  confirmed
+ *   admin              as approve, as a Platform Admin
+ *   checking           checking for a few seconds, then confirmed
+ *   decline            declined in the wallet
+ *   expire             the request ran out (error=expired)
+ *   cancel             left the hosted page without answering (error=cancelled)
+ *   not-accepted       the answer could not be accepted
+ *   not-citizen        a passport or work permit was shared
+ *   in-use             the identity is already linked to another account
  *   offline            the request can't be sent
  *   unavailable        NDI's verification service can't be reached
+ *   too-many           more than 10 requests this hour
  *   already-confirmed  this account is already confirmed
  *   root               the root (role) account
  * Combine with `&action=accept-invitation` (or invite, approve-invitation) and
@@ -36,52 +41,56 @@ import {
 export const isIdentityConfirmationMocked =
   process.env.NEXT_PUBLIC_IDENTITY_CONFIRMATION_MOCK === 'true'
 
-export const MOCK_HOSTED_PATH = `${CONFIRM_IDENTITY_PATH}/mock-hosted`
-
 export type MockScenario =
   | 'approve'
   | 'admin'
+  | 'checking'
+  | 'decline'
+  | 'expire'
+  | 'cancel'
+  | 'not-accepted'
+  | 'not-citizen'
+  | 'in-use'
   | 'offline'
   | 'unavailable'
+  | 'too-many'
   | 'already-confirmed'
   | 'root'
 
-const SCENARIOS: ReadonlySet<MockScenario> = new Set<MockScenario>([
+const SCENARIOS: ReadonlySet<string> = new Set<MockScenario>([
   'approve',
   'admin',
+  'checking',
+  'decline',
+  'expire',
+  'cancel',
+  'not-accepted',
+  'not-citizen',
+  'in-use',
   'offline',
   'unavailable',
+  'too-many',
   'already-confirmed',
   'root',
 ])
 
-/** How the stand-in for the hosted page ends the trip. */
-export type MockHostedEnding =
-  | 'approve'
-  | 'passport'
-  | 'refused'
-  | 'in-use'
-  | 'approved-but-failed'
-  | 'declined'
-  | 'expired'
-  | 'cancelled'
-  | 'failed'
-
 const MOCK_LATENCY_MS = 600
-const COMPLETED_KEY = 'ndi.identityConfirmation.mockCompleted'
-const PLACEHOLDER_ORIGIN = 'http://studio.invalid'
+/** How many status checks `?mock=checking` answers CHECKING to. */
+const MOCK_CHECKING_POLLS = 2
 
 export const MOCK_VERIFIED_NAME = 'Pema Choden'
+
+/** A known scenario, or 'approve'. */
+export function toMockScenario(value: string | null | undefined): MockScenario {
+  return value && SCENARIOS.has(value) ? (value as MockScenario) : 'approve'
+}
 
 /** The scenario from `?mock=` on the current page; 'approve' when absent or unknown. */
 export function currentMockScenario(): MockScenario {
   if (typeof window === 'undefined') {
     return 'approve'
   }
-  const value = new URLSearchParams(window.location.search).get('mock')
-  return value && SCENARIOS.has(value as MockScenario)
-    ? (value as MockScenario)
-    : 'approve'
+  return toMockScenario(new URLSearchParams(window.location.search).get('mock'))
 }
 
 /** Profile flags for the scenario, in place of what GET /users/profile would return (#157). */
@@ -103,30 +112,19 @@ function platformError(errorCode: string, statusCode: number): Error {
   return Object.assign(new Error(errorCode), { errorCode, statusCode })
 }
 
-/* A completed mock confirmation is remembered in this tab only, for the status check after a return. */
-function readCompleted(): string | null {
-  try {
-    return window.sessionStorage.getItem(COMPLETED_KEY)
-  } catch {
-    return null
+/** Where the hosted page would send the browser back for this scenario. */
+function mockReturnQuery(scenario: MockScenario, id: string): string {
+  switch (scenario) {
+    case 'expire':
+      return 'error=expired'
+    case 'cancel':
+      return 'error=cancelled'
+    default:
+      return `response_code=${encodeURIComponent(`code-${id}`)}`
   }
 }
 
-function writeCompleted(requestId: string | null): void {
-  try {
-    if (requestId) {
-      window.sessionStorage.setItem(COMPLETED_KEY, requestId)
-    } else {
-      window.sessionStorage.removeItem(COMPLETED_KEY)
-    }
-  } catch {
-    /* Storage blocked: the status check then reports not completed. */
-  }
-}
-
-export async function mockStartIdentityConfirmation(
-  redirectUri: string,
-): Promise<IdentityConfirmationStart> {
+export async function mockStartIdentityConfirmation(): Promise<IdentityConfirmationStart> {
   await wait(MOCK_LATENCY_MS)
   const scenario = currentMockScenario()
   if (scenario === 'offline') {
@@ -136,74 +134,74 @@ export async function mockStartIdentityConfirmation(
   if (scenario === 'unavailable') {
     throw platformError(IDENTITY_ERROR_CODES.unavailable, 503)
   }
+  if (scenario === 'too-many') {
+    throw platformError(IDENTITY_ERROR_CODES.tooMany, 429)
+  }
   if (scenario === 'already-confirmed') {
     throw platformError(IDENTITY_ERROR_CODES.alreadyConfirmed, 409)
   }
-  writeCompleted(null)
-  const requestId = `mock-${Date.now().toString(36)}`
-  const params = new URLSearchParams({ request: requestId, redirectUri })
+  const now = Date.now()
+  const id = `mock-${now.toString(36)}`
   return {
-    requestId,
-    hostedPageUrl: `${MOCK_HOSTED_PATH}?${params.toString()}`,
+    id,
+    hostedPageUrl: `${CONFIRM_IDENTITY_RETURN_PATH}?${mockReturnQuery(scenario, id)}`,
+    expiresAt: new Date(now + 300_000).toISOString(),
   }
 }
 
-/**
- * The address the stand-in for the hosted page sends the person back to:
- * `response_code` for an answer, `error` for anything else, as the real one
- * does. "Approved but failed" records the confirmation as completed first, to
- * show that a returned error is only a hint (DL-019).
- */
-export function mockReturnUrl(
-  redirectUri: string,
-  requestId: string,
-  ending: MockHostedEnding,
-): string {
-  const url = new URL(redirectUri, PLACEHOLDER_ORIGIN)
-  switch (ending) {
-    case 'approve':
-    case 'passport':
-    case 'refused':
+/** Status checks answered so far, per request, for `?mock=checking`. */
+const checkingPolls = new Map<string, number>()
+
+function mockOutcome(
+  id: string,
+  scenario: MockScenario,
+): IdentityConfirmationResult {
+  switch (scenario) {
+    case 'decline':
+      return { status: 'DECLINED' }
+    case 'expire':
+      return { status: 'TIMED_OUT' }
+    case 'cancel':
+      return { status: 'WAITING' }
+    case 'not-accepted':
+      return { status: 'FAILED' }
+    case 'not-citizen':
+      return { status: 'NOT_CITIZENSHIP_ID' }
     case 'in-use':
-      url.searchParams.set('response_code', `mock.${ending}.${requestId}`)
-      break
-    case 'approved-but-failed':
-      writeCompleted(requestId)
-      url.searchParams.set('error', 'failed')
-      break
+      return { status: 'ALREADY_USED' }
+    case 'checking': {
+      const polls = checkingPolls.get(id) ?? 0
+      checkingPolls.set(id, polls + 1)
+      if (polls < MOCK_CHECKING_POLLS) {
+        return { status: 'CHECKING' }
+      }
+      return { status: 'CONFIRMED', verifiedName: MOCK_VERIFIED_NAME }
+    }
     default:
-      url.searchParams.set('error', ending)
+      return { status: 'CONFIRMED', verifiedName: MOCK_VERIFIED_NAME }
   }
-  return url.origin === PLACEHOLDER_ORIGIN
-    ? `${url.pathname}${url.search}`
-    : url.toString()
 }
 
 export async function mockCompleteIdentityConfirmation(
-  responseCode: string,
-): Promise<IdentityConfirmationCompleted> {
+  id: string,
+  scenario?: string,
+): Promise<IdentityConfirmationResult> {
   await wait(MOCK_LATENCY_MS)
-  const [, ending, requestId] = responseCode.split('.')
-  switch (ending) {
-    case 'approve':
-      writeCompleted(requestId || 'mock')
-      return { verifiedName: MOCK_VERIFIED_NAME }
-    case 'passport':
-      throw platformError(IDENTITY_ERROR_CODES.notCitizenshipId, 422)
-    case 'in-use':
-      throw platformError(IDENTITY_ERROR_CODES.inUse, 409)
-    default:
-      throw platformError(IDENTITY_ERROR_CODES.notAccepted, 422)
-  }
+  return mockOutcome(id, toMockScenario(scenario))
 }
 
-export async function mockGetIdentityConfirmationStatus(): Promise<IdentityConfirmationStatus> {
+export async function mockGetIdentityConfirmation(
+  id: string,
+  scenario?: string,
+): Promise<IdentityConfirmationResult> {
   await wait(MOCK_LATENCY_MS)
-  return readCompleted()
-    ? { completed: true, verifiedName: MOCK_VERIFIED_NAME }
-    : { completed: false }
+  return mockOutcome(id, toMockScenario(scenario))
 }
 
-export async function mockCancelIdentityConfirmation(): Promise<void> {
+export async function mockCancelIdentityConfirmation(
+  id: string,
+): Promise<IdentityConfirmationResult> {
   await wait(MOCK_LATENCY_MS)
+  checkingPolls.delete(id)
+  return { status: 'CANCELLED' }
 }

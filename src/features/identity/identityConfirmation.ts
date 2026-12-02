@@ -1,50 +1,57 @@
 /**
  * "Confirm your identity", SCR-ONB-06 in UX-EW-01 v0.26 (ADR-001 Decision 5 and
- * Transparency, UXD-61, UXD-62): the rules the screen follows, kept free of
- * React so they can be unit tested.
+ * Transparency, UXD-61): the rules the screen follows, kept free of React so
+ * they can be unit tested.
  *
- * The account is tied to one citizen with one NDI wallet scan, shown on the NDI
- * Hosted Verification page (id.bhutanndi.com, HVP-DL DL-015). Studio explains
- * what is kept, sends the person to the hosted page, and shows the result when
- * they come back. The platform keeps the verified name and a protected
- * reference (the anchor) to the citizenship ID; neither the CID nor the anchor
- * ever reaches this app, so nothing here can show them.
+ * The account is tied to one citizen with one NDI wallet scan. The platform
+ * keeps the verified name and a protected reference (the anchor) to the
+ * citizenship ID; neither the CID nor the anchor ever reaches this app, so
+ * nothing here can show them.
  *
- * API CONTRACT: PROPOSED, NOT YET BUILT (FLOW-ONB-02 v0.9 §7.2)
+ * THROUGH THE NDI HOSTED VERIFICATION PAGE (2 Dec 2026, DL-015)
  *
- *   start    POST /users/identity-confirmation { redirectUri }
- *            → { requestId, hostedPageUrl }
- *   complete POST /users/identity-confirmation/complete { responseCode }
- *            → { verifiedName }, or an error code below
- *   status   GET  /users/identity-confirmation/status
- *            → { completed, verifiedName? } for the person's latest request
- *   cancel   POST /users/identity-confirmation/cancel
+ * Studio no longer draws a QR code. Confirm asks the platform to start a
+ * request as Bhutan NDI Studio, and sends the browser to the `hostedPageUrl`
+ * it returns. The hosted page shows the QR code or deep link and the waiting
+ * states, then sends the person back to CONFIRM_IDENTITY_RETURN_PATH with a
+ * `response_code`, or with `error=<reason>`. Studio then asks the platform to
+ * complete (exchange the code and anchor) or, for an error, for the status:
+ * an `error` is a hint only (DL-019).
  *
- * The routes and body shapes are the proposal to agree with the platform team;
- * everything the screen depends on is in this file and
- * `@/app/api/identityConfirmation`, so a different shape is a change in those
- * two places only.
+ * API CONTRACT: FLOW-ONB-02 0.9 §7.2, BEING BUILT IN ngotag-platform#161
+ *
+ * Start, complete, status and cancel. The status values and error codes are
+ * #161's own. The routes and bodies here are this screen's reading of §7.2;
+ * a different shape is a change in this file and `@/app/api/identityConfirmation`
+ * only.
  */
 
 /** Refusal from an action that needs a confirmed identity (#157, FLOW-ONB-02 E15). */
 export const IDENTITY_NOT_CONFIRMED_ERROR =
   'INVITATION_E15_IDENTITY_NOT_CONFIRMED'
 
-/** Error codes the identity confirmation endpoints answer with (#156; the last two proposed). */
+/** Error codes the identity confirmation endpoints answer with (#161; #156's older names kept). */
 export const IDENTITY_ERROR_CODES = {
-  alreadyConfirmed: 'ACCOUNT_ALREADY_CONFIRMED',
-  inUse: 'IDENTITY_IN_USE_BY_ANOTHER_ACCOUNT',
+  alreadyConfirmed: 'IDENTITY_ALREADY_CONFIRMED',
+  alreadyConfirmedOld: 'ACCOUNT_ALREADY_CONFIRMED',
+  alreadyUsed: 'IDENTITY_IN_USE_BY_ANOTHER_ACCOUNT',
+  roleAccount: 'IDENTITY_NOT_FOR_ROLE_ACCOUNT',
+  tooMany: 'IDENTITY_TOO_MANY_REQUESTS',
+  sessionRequired: 'IDENTITY_SESSION_REQUIRED',
   unavailable: 'IDENTITY_SERVICE_UNAVAILABLE',
-  /** ADR-001 items 8 and 11: wrong issuer, challenge mismatch or reuse, another session, no valid CID. */
-  notAccepted: 'IDENTITY_ANSWER_NOT_ACCEPTED',
-  /** The answer was a passport or a work permit. */
-  notCitizenshipId: 'IDENTITY_NOT_CITIZENSHIP_ID',
 } as const
 
 export const CONFIRM_IDENTITY_PATH = '/profile/confirm-identity'
 
+/** Where the hosted page sends the person back: the redirectUri the platform registers for Studio. */
+export const CONFIRM_IDENTITY_RETURN_PATH = '/profile/confirm-identity/return'
+
 /** "Returns to the blocked action by itself after a short pause" (SCR-ONB-06 Success). */
 export const RETURN_AFTER_SUCCESS_MS = 2500
+
+/** While the platform is still checking an answer: how often, and how many times, to ask again. */
+export const CHECKING_POLL_MS = 2000
+export const CHECKING_POLL_LIMIT = 15
 
 /**
  * The action that sent the person here, which decides the "To …, first confirm
@@ -75,68 +82,90 @@ export function parseBlockedAction(
     : undefined
 }
 
-/** A started confirmation: the hosted page to send the person to. */
+/** A started confirmation (§7.2 start): where to send the browser, and until when. */
 export interface IdentityConfirmationStart {
-  requestId: string
-  /** The NDI Hosted Verification page for this request (id.bhutanndi.com/v/…). */
+  id: string
+  /** The NDI Hosted Verification page for this request. */
   hostedPageUrl: string
+  /** ISO 8601: when the wallet stops accepting the request (5 minutes). */
+  expiresAt: string
 }
 
-/** A completed exchange: the name as it is on the citizenship ID. */
-export interface IdentityConfirmationCompleted {
+/** How a confirmation stands, as the platform reports it (#161). */
+export type IdentityConfirmationStatus =
+  /** Sent; not yet answered (waiting to be scanned, or for the answer). */
+  | 'WAITING'
+  /** The answer arrived and is being checked. */
+  | 'CHECKING'
+  | 'CONFIRMED'
+  | 'DECLINED'
+  | 'TIMED_OUT'
+  | 'ALREADY_USED'
+  /** The ID shared is a passport or work permit; only a citizen can be anchored. */
+  | 'NOT_CITIZENSHIP_ID'
+  /** The answer could not be accepted. The reason is never given. */
+  | 'FAILED'
+  | 'CANCELLED'
+
+export interface IdentityConfirmationResult {
+  status: IdentityConfirmationStatus
+  /** Only once confirmed: the name as it is on the citizen ID. */
   verifiedName?: string
 }
 
-/** Whether the person's latest confirmation completed, whatever the return said (DL-019). */
-export interface IdentityConfirmationStatus {
-  completed: boolean
-  verifiedName?: string
-}
-
-/** Every state of SCR-ONB-06 that Studio shows, plus the two a direct visit can land on. */
+/** Every state Studio shows. The QR code and waiting states are on the hosted page. */
 export type ConfirmIdentityState =
   /** Default: why, the privacy sentence, "Confirm with my NDI wallet". */
   | 'default'
-  /** The request is being created; next is the hosted page. */
+  /** The request is being created; next, the hosted page. */
   | 'starting'
-  /** Back from the hosted page; the platform is checking. */
+  /** Back from the hosted page; the platform is checking the answer. */
   | 'checking'
   | 'success'
   | 'declined'
   | 'timed_out'
   | 'cancelled'
-  /** The platform refused the answer; the reason is never shown. */
+  /** The answer could not be accepted; never says why. */
   | 'not_accepted'
-  /** The answer was a passport or a work permit. */
+  /** A passport or work permit, not a citizen's ID. */
   | 'not_citizenship_id'
-  | 'no_wallet'
   /** The identity is already anchored to another account. */
   | 'already_used'
-  /** The request could not be created. */
+  /** The request could not be sent. */
   | 'offline'
-  /** NDI's verification service cannot be reached, or the return said it failed. */
+  /** NDI's verification service cannot be reached. */
   | 'service_unavailable'
+  /** Too many requests this hour (#161: more than 10). */
+  | 'too_many'
+  /** Back in Studio, but this browser holds no request to finish. */
+  | 'lost'
   /** A direct visit by an account that is already anchored (SCR-ONB-06 Disabled). */
   | 'already_confirmed'
-  /** A direct visit by a role account, such as the NDI root account (ADR-001 Decision 6). */
+  /** A role account, such as the NDI root account (ADR-001 Decision 6). */
   | 'role_account'
 
-/**
- * The state for the `error` the hosted page returned with, once the platform
- * has said the confirmation did not complete. Only a hint (HVP-DL DL-019):
- * anyone can craft it, so it never decides success, and an unknown reason is
- * service unavailable.
- */
-export function stateFromReturnHint(
-  error: string | null | undefined,
+/** The screen state for a reported status. WAITING is decided by the caller (see onReturn). */
+export function stateFromStatus(
+  status: IdentityConfirmationStatus,
 ): ConfirmIdentityState {
-  switch (error) {
-    case 'declined':
+  switch (status) {
+    case 'CONFIRMED':
+      return 'success'
+    case 'DECLINED':
       return 'declined'
-    case 'expired':
+    case 'TIMED_OUT':
       return 'timed_out'
-    case 'cancelled':
+    case 'CANCELLED':
       return 'cancelled'
+    case 'ALREADY_USED':
+      return 'already_used'
+    case 'NOT_CITIZENSHIP_ID':
+      return 'not_citizenship_id'
+    case 'FAILED':
+      return 'not_accepted'
+    case 'CHECKING':
+    case 'WAITING':
+      return 'checking'
     default:
       return 'service_unavailable'
   }
@@ -152,17 +181,53 @@ export function stateFromError(error: unknown): ConfirmIdentityState {
     errorCode?: string
   }
   switch (errorCode) {
-    case IDENTITY_ERROR_CODES.inUse:
+    case IDENTITY_ERROR_CODES.alreadyUsed:
       return 'already_used'
     case IDENTITY_ERROR_CODES.alreadyConfirmed:
+    case IDENTITY_ERROR_CODES.alreadyConfirmedOld:
       return 'already_confirmed'
-    case IDENTITY_ERROR_CODES.notAccepted:
-      return 'not_accepted'
-    case IDENTITY_ERROR_CODES.notCitizenshipId:
-      return 'not_citizenship_id'
+    case IDENTITY_ERROR_CODES.roleAccount:
+      return 'role_account'
+    case IDENTITY_ERROR_CODES.tooMany:
+      return 'too_many'
+    /* The answer belongs to another sign-in (#161 binds it to the session): start again here. */
+    case IDENTITY_ERROR_CODES.sessionRequired:
+      return 'lost'
     default:
-      return statusCode === undefined ? 'offline' : 'service_unavailable'
+      break
   }
+  if (statusCode === undefined) {
+    return 'offline'
+  }
+  if (statusCode === 404 || statusCode === 410) {
+    return 'lost'
+  }
+  if (statusCode === 429) {
+    return 'too_many'
+  }
+  return 'service_unavailable'
+}
+
+/**
+ * The state for an `error=` the hosted page returned with, used only when the
+ * platform still reports the request as open: then it is cancelled
+ * server-side first, so the QR code still on screen can't be answered later.
+ */
+export function stateFromErrorHint(
+  hint: string | null | undefined,
+): ConfirmIdentityState {
+  return hint === 'expired' ? 'timed_out' : 'cancelled'
+}
+
+/**
+ * What to do on the return from the hosted page (DL-019): with a
+ * `response_code`, complete; otherwise ask for the status first, since the
+ * `error` is a hint only and the confirmation may have completed already.
+ */
+export function returnStep(
+  responseCode: string | null | undefined,
+): 'complete' | 'status' {
+  return responseCode ? 'complete' : 'status'
 }
 
 /**
@@ -315,41 +380,73 @@ export function confirmIdentityHref(
 }
 
 /**
- * Where the person was when they left for the hosted page, kept in this tab's
- * sessionStorage so the return can name the action and go back to it. The
- * hosted page comes back to a fixed, allowlisted address, so this cannot ride
- * on it. Checked again when read.
+ * The hosted page's address, only if it is a web address: anything else (a
+ * `javascript:` URL, say) is refused rather than followed. A path, as the
+ * mock data gives, is kept.
  */
-export interface IdentityConfirmationTrip {
-  requestId: string
-  returnTo?: string
-  action?: BlockedAction
+export function safeHostedPageUrl(
+  value: string | null | undefined,
+): string | undefined {
+  if (!value || hasControlCharacter(value)) {
+    return undefined
+  }
+  if (value.startsWith('/') && !value.startsWith('//')) {
+    return safeReturnTo(value)
+  }
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'https:' || protocol === 'http:' ? value : undefined
+  } catch {
+    return undefined
+  }
 }
 
-export const TRIP_STORAGE_KEY = 'ndi.identityConfirmation.trip'
+/** The `error` the hosted page returned with, if it looks like a reason: short, lowercase, no markup. */
+export function parseErrorHint(
+  value: string | null | undefined,
+): string | undefined {
+  return value && /^[a-z_]{1,32}$/.test(value) ? value : undefined
+}
 
-/** The trip as stored, or undefined if absent or unreadable. Never trusts what it reads. */
-export function parseTrip(
+/**
+ * What survives the trip to the hosted page and back, in this tab's session
+ * storage: which request to finish, where to go back to, and the blocked
+ * action. Nothing about the person is in it.
+ */
+export interface PendingConfirmation {
+  id: string
+  returnTo?: string
+  action?: BlockedAction
+  /** Mock data only: the scenario chosen with ?mock=. */
+  mockScenario?: string
+}
+
+export const PENDING_STORAGE_KEY = 'ndi.confirmIdentity.pending'
+
+/** Reads a stored PendingConfirmation, keeping only values this screen would accept itself. */
+export function parsePendingConfirmation(
   raw: string | null | undefined,
-): IdentityConfirmationTrip | undefined {
+): PendingConfirmation | null {
   if (!raw) {
-    return undefined
+    return null
   }
   try {
     const value = JSON.parse(raw) as Record<string, unknown>
-    if (typeof value?.requestId !== 'string') {
-      return undefined
+    if (typeof value?.id !== 'string' || !value.id) {
+      return null
     }
     return {
-      requestId: value.requestId,
+      id: value.id,
       returnTo: safeReturnTo(
         typeof value.returnTo === 'string' ? value.returnTo : undefined,
       ),
       action: parseBlockedAction(
         typeof value.action === 'string' ? value.action : undefined,
       ),
+      mockScenario:
+        typeof value.mockScenario === 'string' ? value.mockScenario : undefined,
     }
   } catch {
-    return undefined
+    return null
   }
 }

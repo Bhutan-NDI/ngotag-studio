@@ -1,135 +1,125 @@
-import { IDENTITY_ERROR_CODES, stateFromError } from './identityConfirmation'
 import {
-  MOCK_HOSTED_PATH,
+  CONFIRM_IDENTITY_RETURN_PATH,
+  IDENTITY_ERROR_CODES,
+  stateFromError,
+  stateFromStatus,
+} from './identityConfirmation'
+import {
   MOCK_VERIFIED_NAME,
+  mockCancelIdentityConfirmation,
   mockCompleteIdentityConfirmation,
-  mockGetIdentityConfirmationStatus,
+  mockGetIdentityConfirmation,
   mockProfileFlags,
-  mockReturnUrl,
   mockStartIdentityConfirmation,
+  toMockScenario,
 } from './mockIdentityConfirmation'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const RETURN = 'http://localhost:3000/profile/confirm-identity'
-
 function onPage(search: string): void {
-  const store = new Map<string, string>()
-  vi.stubGlobal('window', {
-    location: { search },
-    sessionStorage: {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => store.set(key, value),
-      removeItem: (key: string) => store.delete(key),
-    },
-  })
+  vi.stubGlobal('window', { location: { search } })
 }
 
-/** Runs a mock call past its simulated latency. */
-async function settle<T>(call: Promise<T>): Promise<T> {
+/** Runs a mock call past its pretend latency. */
+async function settled<T>(promise: Promise<T>): Promise<T> {
   await vi.advanceTimersByTimeAsync(1000)
-  return call
+  return promise
 }
 
-async function failure(call: Promise<unknown>): Promise<unknown> {
-  return settle(call.catch((error: unknown) => error))
+async function startFailure(): Promise<unknown> {
+  return settled(
+    mockStartIdentityConfirmation().catch((error: unknown) => error),
+  )
 }
 
 describe('mock identity confirmation', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
+
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
-  it('sends the person to the stand-in for the hosted page, with the return address', async () => {
+  it('comes straight back to the return page with a code, standing in for the hosted page', async () => {
     onPage('')
-    const { requestId, hostedPageUrl } = await settle(
-      mockStartIdentityConfirmation(RETURN),
-    )
-    const url = new URL(hostedPageUrl, 'http://localhost:3000')
-    expect(url.pathname).toBe(MOCK_HOSTED_PATH)
-    expect(url.searchParams.get('request')).toBe(requestId)
-    expect(url.searchParams.get('redirectUri')).toBe(RETURN)
-  })
-
-  it('returns an answer as a response_code, and anything else as an error', () => {
-    onPage('')
-    const approved = new URL(mockReturnUrl(RETURN, 'r1', 'approve'))
-    expect(approved.searchParams.get('response_code')).toBe('mock.approve.r1')
-    expect(approved.searchParams.get('error')).toBeNull()
-    const declined = new URL(mockReturnUrl(RETURN, 'r1', 'declined'))
-    expect(declined.searchParams.get('error')).toBe('declined')
-    expect(declined.searchParams.get('response_code')).toBeNull()
-  })
-
-  it('exchanges each answer for what the platform would decide', async () => {
-    onPage('')
+    const started = await settled(mockStartIdentityConfirmation())
     expect(
-      await settle(mockCompleteIdentityConfirmation('mock.approve.r1')),
-    ).toEqual({ verifiedName: MOCK_VERIFIED_NAME })
-    expect(
-      stateFromError(
-        await failure(mockCompleteIdentityConfirmation('mock.passport.r1')),
+      started.hostedPageUrl.startsWith(
+        `${CONFIRM_IDENTITY_RETURN_PATH}?response_code=`,
       ),
-    ).toBe('not_citizenship_id')
-    expect(
-      stateFromError(
-        await failure(mockCompleteIdentityConfirmation('mock.refused.r1')),
-      ),
-    ).toBe('not_accepted')
-    expect(
-      stateFromError(
-        await failure(mockCompleteIdentityConfirmation('mock.in-use.r1')),
-      ),
-    ).toBe('already_used')
-  })
-
-  it('reports a completed confirmation even when the return said failed (DL-019)', async () => {
-    onPage('')
-    await settle(mockStartIdentityConfirmation(RETURN))
-    expect(await settle(mockGetIdentityConfirmationStatus())).toEqual({
-      completed: false,
-    })
-    mockReturnUrl(RETURN, 'r1', 'approved-but-failed')
-    expect(await settle(mockGetIdentityConfirmationStatus())).toEqual({
-      completed: true,
+    ).toBe(true)
+    const result = await settled(mockCompleteIdentityConfirmation(started.id))
+    expect(result).toEqual({
+      status: 'CONFIRMED',
       verifiedName: MOCK_VERIFIED_NAME,
     })
-    /* A new request starts with nothing completed. */
-    await settle(mockStartIdentityConfirmation(RETURN))
-    expect(await settle(mockGetIdentityConfirmationStatus())).toEqual({
-      completed: false,
-    })
+  })
+
+  it('returns with error= for a request that ran out or was left', async () => {
+    onPage('?mock=expire')
+    const expired = await settled(mockStartIdentityConfirmation())
+    expect(expired.hostedPageUrl).toBe(
+      `${CONFIRM_IDENTITY_RETURN_PATH}?error=expired`,
+    )
+    onPage('?mock=cancel')
+    const left = await settled(mockStartIdentityConfirmation())
+    expect(left.hostedPageUrl).toBe(
+      `${CONFIRM_IDENTITY_RETURN_PATH}?error=cancelled`,
+    )
+    expect(
+      (await settled(mockGetIdentityConfirmation(left.id, 'cancel'))).status,
+    ).toBe('WAITING')
+    expect(
+      (await settled(mockCancelIdentityConfirmation(left.id))).status,
+    ).toBe('CANCELLED')
+  })
+
+  it('maps each outcome scenario to its screen state', async () => {
+    const cases = [
+      ['decline', 'declined'],
+      ['not-accepted', 'not_accepted'],
+      ['not-citizen', 'not_citizenship_id'],
+      ['in-use', 'already_used'],
+    ] as const
+    for (const [scenario, state] of cases) {
+      const result = await settled(
+        mockCompleteIdentityConfirmation(`id-${scenario}`, scenario),
+      )
+      expect(stateFromStatus(result.status)).toBe(state)
+    }
+  })
+
+  it('checks for a while before confirming with ?mock=checking', async () => {
+    const id = 'id-checking'
+    expect(
+      (await settled(mockCompleteIdentityConfirmation(id, 'checking'))).status,
+    ).toBe('CHECKING')
+    expect(
+      (await settled(mockGetIdentityConfirmation(id, 'checking'))).status,
+    ).toBe('CHECKING')
+    expect(
+      (await settled(mockGetIdentityConfirmation(id, 'checking'))).status,
+    ).toBe('CONFIRMED')
   })
 
   it('fails to start the way the platform would', async () => {
     onPage('?mock=offline')
-    expect(
-      stateFromError(await failure(mockStartIdentityConfirmation(RETURN))),
-    ).toBe('offline')
+    expect(stateFromError(await startFailure())).toBe('offline')
     onPage('?mock=unavailable')
-    const unavailable = await failure(mockStartIdentityConfirmation(RETURN))
-    expect(unavailable).toMatchObject({
-      statusCode: 503,
-      errorCode: IDENTITY_ERROR_CODES.unavailable,
-    })
-    expect(stateFromError(unavailable)).toBe('service_unavailable')
+    expect(stateFromError(await startFailure())).toBe('service_unavailable')
+    onPage('?mock=too-many')
+    expect(stateFromError(await startFailure())).toBe('too_many')
     onPage('?mock=already-confirmed')
-    expect(
-      stateFromError(await failure(mockStartIdentityConfirmation(RETURN))),
-    ).toBe('already_confirmed')
+    const error = (await startFailure()) as { errorCode?: string }
+    expect(error.errorCode).toBe(IDENTITY_ERROR_CODES.alreadyConfirmed)
   })
 
-  it('gives the profile flags for each scenario', () => {
-    expect(mockProfileFlags('approve')).toEqual({
-      isRootAccount: false,
-      isPlatformAdmin: false,
-      isIdentityConfirmed: false,
-    })
-    expect(mockProfileFlags('root').isRootAccount).toBe(true)
-    expect(mockProfileFlags('admin').isPlatformAdmin).toBe(true)
-    expect(mockProfileFlags('already-confirmed').isIdentityConfirmed).toBe(true)
+  it('reads the profile flags and scenario from the page', () => {
+    onPage('?mock=root')
+    expect(mockProfileFlags().isRootAccount).toBe(true)
+    onPage('?mock=already-confirmed')
+    expect(mockProfileFlags().isIdentityConfirmed).toBe(true)
+    expect(toMockScenario('nonsense')).toBe('approve')
   })
 })
