@@ -18,12 +18,11 @@
  * complete (exchange the code and anchor) or, for an error, for the status:
  * an `error` is a hint only (DL-019).
  *
- * API CONTRACT: FLOW-ONB-02 0.9 §7.2, BEING BUILT IN ngotag-platform#161
+ * API CONTRACT: FLOW-ONB-02 0.9 §7.2, AS BUILT IN ngotag-platform#161
  *
- * Start, complete, status and cancel. The status values and error codes are
- * #161's own. The routes and bodies here are this screen's reading of §7.2;
- * a different shape is a change in this file and `@/app/api/identityConfirmation`
- * only.
+ * Start, complete, status and cancel; the routes are listed in
+ * `@/app/api/identityConfirmation`. The status values and error codes are
+ * #161's own.
  */
 
 /** Refusal from an action that needs a confirmed identity (#157, FLOW-ONB-02 E15). */
@@ -35,6 +34,7 @@ export const IDENTITY_ERROR_CODES = {
   alreadyConfirmed: 'IDENTITY_ALREADY_CONFIRMED',
   alreadyConfirmedOld: 'ACCOUNT_ALREADY_CONFIRMED',
   alreadyUsed: 'IDENTITY_IN_USE_BY_ANOTHER_ACCOUNT',
+  notFound: 'IDENTITY_CONFIRMATION_NOT_FOUND',
   roleAccount: 'IDENTITY_NOT_FOR_ROLE_ACCOUNT',
   tooMany: 'IDENTITY_TOO_MANY_REQUESTS',
   sessionRequired: 'IDENTITY_SESSION_REQUIRED',
@@ -111,6 +111,36 @@ export interface IdentityConfirmationResult {
   status: IdentityConfirmationStatus
   /** Only once confirmed: the name as it is on the citizen ID. */
   verifiedName?: string
+}
+
+/** What GET /status answers (#161). */
+export interface IdentityConfirmationStatusView {
+  identityConfirmed?: boolean
+  verifiedName?: string
+  latest?: { id?: string; status?: IdentityConfirmationStatus } | null
+}
+
+/**
+ * How request `id` stands, from the account and the latest request started in
+ * this session. Never consumes or changes it. A confirmed account is CONFIRMED
+ * whatever the request says (DL-019); a newer request in this session means
+ * this one was cancelled by it; none at all reads as not found.
+ */
+export function resultFromStatusView(
+  id: string,
+  view: IdentityConfirmationStatusView | undefined,
+): IdentityConfirmationResult {
+  if (view?.identityConfirmed) {
+    return { status: 'CONFIRMED', verifiedName: view.verifiedName }
+  }
+  const latest = view?.latest
+  if (!latest?.status) {
+    throw Object.assign(new Error(IDENTITY_ERROR_CODES.notFound), {
+      statusCode: 404,
+      errorCode: IDENTITY_ERROR_CODES.notFound,
+    })
+  }
+  return { status: latest.id === id ? latest.status : 'CANCELLED' }
 }
 
 /** Every state Studio shows. The QR code and waiting states are on the hosted page. */
@@ -192,6 +222,7 @@ export function stateFromError(error: unknown): ConfirmIdentityState {
       return 'too_many'
     /* The answer belongs to another sign-in (#161 binds it to the session): start again here. */
     case IDENTITY_ERROR_CODES.sessionRequired:
+    case IDENTITY_ERROR_CODES.notFound:
       return 'lost'
     default:
       break

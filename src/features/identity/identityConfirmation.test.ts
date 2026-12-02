@@ -9,6 +9,7 @@ import {
   parseBlockedAction,
   parseErrorHint,
   parsePendingConfirmation,
+  resultFromStatusView,
   returnStep,
   safeHostedPageUrl,
   safeReturnTo,
@@ -34,6 +35,43 @@ describe('stateFromStatus', () => {
 
   it('treats a status it does not know as unavailable, not as success', () => {
     expect(stateFromStatus('surprise' as never)).toBe('service_unavailable')
+  })
+})
+
+describe('resultFromStatusView (#161 GET /status)', () => {
+  it('is CONFIRMED whenever the account is, whatever the request says (DL-019)', () => {
+    expect(
+      resultFromStatusView('r1', {
+        identityConfirmed: true,
+        verifiedName: 'Karma Wangmo',
+        latest: { id: 'r1', status: 'WAITING' },
+      }),
+    ).toEqual({ status: 'CONFIRMED', verifiedName: 'Karma Wangmo' })
+  })
+
+  it('reads this request from latest, and a newer one as this one cancelled', () => {
+    expect(
+      resultFromStatusView('r1', {
+        identityConfirmed: false,
+        latest: { id: 'r1', status: 'TIMED_OUT' },
+      }),
+    ).toEqual({ status: 'TIMED_OUT' })
+    expect(
+      resultFromStatusView('r1', {
+        identityConfirmed: false,
+        latest: { id: 'r2', status: 'WAITING' },
+      }),
+    ).toEqual({ status: 'CANCELLED' })
+  })
+
+  it('is not found when this session started none', () => {
+    let caught: unknown = undefined
+    try {
+      resultFromStatusView('r1', { identityConfirmed: false, latest: null })
+    } catch (error) {
+      caught = error
+    }
+    expect(stateFromError(caught)).toBe('lost')
   })
 })
 

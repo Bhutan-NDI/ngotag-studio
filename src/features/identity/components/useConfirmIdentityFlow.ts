@@ -186,6 +186,46 @@ export function useConfirmIdentityFlow({
     setState(next)
   }, [])
 
+  /**
+   * Asks again how the request stands. With a response_code that is `complete`
+   * again: #161 moves CHECKING on only there (it is idempotent). Without one,
+   * the status.
+   */
+  const askAgain = useCallback(
+    (request: PendingConfirmation): Promise<IdentityConfirmationResult> => {
+      const responseCode = returned?.responseCode
+      return responseCode
+        ? completeIdentityConfirmation(
+            request.id,
+            responseCode,
+            request.mockScenario,
+          )
+        : getIdentityConfirmation(request.id, request.mockScenario)
+    },
+    [returned],
+  )
+
+  /** Shows a result. WAITING means the person came back before answering: the request is cancelled. */
+  const show = useCallback(
+    async (
+      request: PendingConfirmation,
+      result: IdentityConfirmationResult,
+    ): Promise<'checking' | 'done'> => {
+      if (result.status === 'CHECKING') {
+        setState('checking')
+        return 'checking'
+      }
+      if (result.status === 'WAITING') {
+        await cancelIdentityConfirmation(request.id).catch(() => undefined)
+        settle(stateFromErrorHint(returned?.errorHint))
+        return 'done'
+      }
+      settle(stateFromStatus(result.status), result.verifiedName)
+      return 'done'
+    },
+    [returned, settle],
+  )
+
   /** CHECKING: ask again a few times, then offer "Check again". */
   const pollWhileChecking = useCallback(
     async (request: PendingConfirmation): Promise<void> => {
@@ -196,12 +236,7 @@ export function useConfirmIdentityFlow({
           return
         }
         try {
-          const result = await getIdentityConfirmation(
-            request.id,
-            request.mockScenario,
-          )
-          if (result.status !== 'CHECKING') {
-            settle(stateFromStatus(result.status), result.verifiedName)
+          if ((await show(request, await askAgain(request))) === 'done') {
             return
           }
         } catch (error) {
@@ -216,45 +251,30 @@ export function useConfirmIdentityFlow({
         setStalled(true)
       }
     },
-    [settle],
+    [askAgain, settle, show],
   )
 
-  const show = useCallback(
-    (request: PendingConfirmation, result: IdentityConfirmationResult) => {
-      if (result.status === 'CHECKING') {
-        setState('checking')
-        void pollWhileChecking(request)
-        return
-      }
-      settle(stateFromStatus(result.status), result.verifiedName)
-    },
-    [pollWhileChecking, settle],
-  )
-
-  /** Without a response_code: the status first, and an open request is cancelled. */
+  /** Without a response_code (DL-019): the status first. */
   const finishFromStatus = useCallback(
-    async (request: PendingConfirmation, hint?: string): Promise<void> => {
+    async (request: PendingConfirmation): Promise<void> => {
       const result = await getIdentityConfirmation(
         request.id,
         request.mockScenario,
       )
-      if (result.status !== 'WAITING') {
-        show(request, result)
-        return
+      if ((await show(request, result)) === 'checking') {
+        void pollWhileChecking(request)
       }
-      await cancelIdentityConfirmation(request.id).catch(() => undefined)
-      settle(stateFromErrorHint(hint))
     },
-    [settle, show],
+    [pollWhileChecking, show],
   )
 
   const finish = useCallback(
     async (request: PendingConfirmation): Promise<void> => {
       setState('checking')
-      const { responseCode, errorHint } = returned ?? {}
+      const responseCode = returned?.responseCode
       try {
         if (returnStep(responseCode) === 'status') {
-          await finishFromStatus(request, errorHint)
+          await finishFromStatus(request)
           return
         }
         try {
@@ -263,13 +283,15 @@ export function useConfirmIdentityFlow({
             responseCode as string,
             request.mockScenario,
           )
-          show(request, result)
+          if ((await show(request, result)) === 'checking') {
+            void pollWhileChecking(request)
+          }
         } catch (error) {
           if (isDefiniteError(error)) {
             throw error
           }
-          /* The code may be spent (a refresh, a second tab): the status still says how it ended. */
-          await finishFromStatus(request, errorHint)
+          /* The status still says how it ended. */
+          await finishFromStatus(request)
         }
       } catch (error) {
         const next = stateFromError(error)
@@ -281,7 +303,7 @@ export function useConfirmIdentityFlow({
         settle(next)
       }
     },
-    [returned, finishFromStatus, settle, show],
+    [returned, finishFromStatus, pollWhileChecking, settle, show],
   )
 
   /* The return page: finish the stored request once, and drop the code from the address bar. */
