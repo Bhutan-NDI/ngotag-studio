@@ -2,26 +2,24 @@
 
 import {
   type BlockedAction,
+  CONFIRM_IDENTITY_PATH,
   type ConfirmIdentityState,
-  type IdentityConfirmationRequest,
+  type IdentityConfirmationTrip,
   type IdentityProfileFlags,
   RETURN_AFTER_SUCCESS_MS,
-  STATUS_POLL_MS,
-  formatCountdown,
+  TRIP_STORAGE_KEY,
+  confirmIdentityHref,
   initialStateFor,
-  isInFlight,
-  isPastDeadline,
-  isTransientPollError,
+  parseTrip,
   stateFromError,
-  stateFromStatus,
+  stateFromReturnHint,
 } from '@/features/identity/identityConfirmation'
 import {
+  BusyStatus,
   Outcome,
   PLAIN_LINK,
   PrimaryButton,
-  ScanArea,
   SecondaryButton,
-  StartingStatus,
   StoreLinks,
 } from './ConfirmIdentityParts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
@@ -31,14 +29,15 @@ import {
   safetyLine,
   confirmIdentityText as t,
 } from '@/features/identity/strings'
-import { dzongkhaBodyStack, dzongkhaFontVariable } from '@/lib/dzongkha-font'
 import {
-  getIdentityConfirmation,
+  cancelIdentityConfirmation,
+  completeIdentityConfirmation,
+  getIdentityConfirmationStatus,
   startIdentityConfirmation,
 } from '@/app/api/identityConfirmation'
+import { dzongkhaBodyStack, dzongkhaFontVariable } from '@/lib/dzongkha-font'
 import {
   isIdentityConfirmationMocked,
-  mockAdvanceIdentityConfirmation,
   mockProfileFlags,
 } from '@/features/identity/mockIdentityConfirmation'
 
@@ -48,54 +47,85 @@ import { apiStatusCodes } from '@/config/CommonConstant'
 import { getUserProfile } from '@/app/api/Auth'
 import { logoutUser } from '@/utils/session'
 import { useAppSelector } from '@/lib/hooks'
-import { useIsMobile } from '@/hooks/use-mobile'
 import { useRouter } from 'next/navigation'
 
 interface ConfirmIdentityProps {
-  /** Where the person came from, to return to with the action ready to retry. Checked by safeReturnTo. */
+  /** Where the person came from, to return to with the action ready for one more press. Checked by safeReturnTo. */
   returnTo?: string
   /** The blocked action, when they came from one (FLOW-ONB-02 E15). Absent from account settings. */
   action?: BlockedAction
+  /** Back from the hosted page with an answer to exchange. */
+  responseCode?: string
+  /** Back from the hosted page with a reason. A hint only (HVP-DL DL-019). */
+  returnError?: string
+}
+
+/* The trip lives in this tab's sessionStorage; storage can be blocked, so every access is guarded. */
+function saveTrip(trip: IdentityConfirmationTrip): void {
+  try {
+    window.sessionStorage.setItem(TRIP_STORAGE_KEY, JSON.stringify(trip))
+  } catch {
+    /* Without it the return still works; it just goes back to Profile. */
+  }
+}
+
+function takeTrip(): IdentityConfirmationTrip | undefined {
+  try {
+    const trip = parseTrip(window.sessionStorage.getItem(TRIP_STORAGE_KEY))
+    window.sessionStorage.removeItem(TRIP_STORAGE_KEY)
+    return trip
+  } catch {
+    return undefined
+  }
 }
 
 /**
- * SCR-ONB-06 "Confirm your identity" (UX-EW-01 v0.25, ADR-001, UXD-61).
+ * SCR-ONB-06 "Confirm your identity" (UX-EW-01 v0.26, ADR-001, UXD-61, UXD-62).
  *
- * One NDI wallet scan ties this account to one citizen. Reached inline from an
- * action that needs it (`returnTo` and `action`), and from account settings.
- * It says what is kept before the person approves, and never shows the
- * citizenship ID or the anchor: the platform sends neither, only the verified
- * name once confirmed.
+ * One NDI wallet scan ties this account to one citizen. Studio explains what
+ * is kept, then sends the person to the NDI Hosted Verification page, which
+ * shows the QR code and the waiting, declined and expired states. The hosted
+ * page sends them back here with a `response_code` or an `error`; Studio asks
+ * the platform first whether the confirmation completed (DL-019), exchanges
+ * the code, and shows the result. Never shows the citizenship ID or the
+ * anchor: the platform sends neither, only the verified name.
  */
 export default function ConfirmIdentity({
   returnTo,
   action,
+  responseCode,
+  returnError,
 }: ConfirmIdentityProps): React.JSX.Element {
   const router = useRouter()
-  const sameDevice = useIsMobile()
   const token = useAppSelector((state) => state.auth.token)
+  const returned = Boolean(responseCode || returnError)
 
-  const [state, setState] = useState<ConfirmIdentityState>('default')
-  const [flags, setFlags] = useState<IdentityProfileFlags | null>(null)
-  const [request, setRequest] = useState<IdentityConfirmationRequest | null>(
-    null,
+  const [state, setState] = useState<ConfirmIdentityState>(
+    returned ? 'checking' : 'default',
   )
+  const [flags, setFlags] = useState<IdentityProfileFlags | null>(null)
   const [verifiedName, setVerifiedName] = useState<string | undefined>()
-  const [starting, setStarting] = useState(false)
   /* Whether the profile has said which state to start in (or can't say). */
   const [profileChecked, setProfileChecked] = useState(false)
-  /* The open request; a late answer for any other (e.g. one cancelled) is ignored. */
-  const currentRequestId = useRef<string | null>(null)
+  /* On a return, the blocked action comes from the trip saved before leaving. */
+  const [origin, setOrigin] = useState<{
+    returnTo?: string
+    action?: BlockedAction
+  }>({ returnTo, action })
+  const handledReturn = useRef(false)
 
-  const back = returnTo ?? '/profile'
-  const safety = action ? safetyLine[action] : undefined
+  const back = origin.returnTo ?? '/profile'
+  const safety = origin.action ? safetyLine[origin.action] : undefined
 
   /* An anchored account, or a role account, is not offered the scan. */
   useEffect(() => {
+    const settle = (profile: IdentityProfileFlags): void => {
+      setFlags(profile)
+      const initial = initialStateFor(profile)
+      setState((current) => (current === 'default' ? initial : current))
+    }
     if (isIdentityConfirmationMocked) {
-      const mocked = mockProfileFlags()
-      setFlags(mocked)
-      setState(initialStateFor(mocked))
+      settle(mockProfileFlags())
       setProfileChecked(true)
       return
     }
@@ -111,10 +141,7 @@ export default function ConfirmIdentity({
           typeof response !== 'string' &&
           response?.data?.statusCode === apiStatusCodes.API_STATUS_SUCCESS
         ) {
-          const profile = response.data.data as IdentityProfileFlags
-          setFlags(profile)
-          const initial = initialStateFor(profile)
-          setState((current) => (current === 'default' ? initial : current))
+          settle(response.data.data as IdentityProfileFlags)
         }
       })
       .catch(() => undefined)
@@ -128,109 +155,72 @@ export default function ConfirmIdentity({
     }
   }, [token])
 
+  /*
+   * Back from the hosted page. The code is single-use, so it is taken off the
+   * address straight away (a reload must not exchange it twice). Then: has
+   * this confirmation already completed? Only if not, exchange the code, or
+   * read the returned reason as a hint (DL-019).
+   */
+  useEffect(() => {
+    if (!returned || handledReturn.current) {
+      return
+    }
+    handledReturn.current = true
+    const trip = takeTrip()
+    const from = { returnTo: trip?.returnTo, action: trip?.action }
+    setOrigin(from)
+    window.history.replaceState(
+      null,
+      '',
+      confirmIdentityHref(from.returnTo, from.action),
+    )
+
+    const finish = async (): Promise<void> => {
+      const status = await getIdentityConfirmationStatus().catch(
+        () => undefined,
+      )
+      if (status?.completed) {
+        setVerifiedName(status.verifiedName)
+        setState('success')
+        return
+      }
+      if (responseCode) {
+        try {
+          const completed = await completeIdentityConfirmation(responseCode)
+          setVerifiedName(completed.verifiedName)
+          setState('success')
+        } catch (error) {
+          setState(stateFromError(error))
+        }
+        return
+      }
+      /* No completion could be confirmed: a failed status check is service unavailable. */
+      setState(
+        status ? stateFromReturnHint(returnError) : 'service_unavailable',
+      )
+      /* The request may still be open on the hosted page; end it so it can't be answered later. */
+      void cancelIdentityConfirmation().catch(() => undefined)
+    }
+    void finish()
+  }, [returned, responseCode, returnError])
+
   const goBack = useCallback((): void => {
     router.push(back)
   }, [router, back])
 
+  /* Confirm: the platform creates the request with this page as the return; then the hosted page. */
   const start = useCallback(async (): Promise<void> => {
-    setStarting(true)
+    setState('starting')
     setVerifiedName(undefined)
     try {
-      const started = await startIdentityConfirmation()
-      currentRequestId.current = started.requestId
-      setRequest(started)
-      setState('waiting_scan')
+      const redirectUri = `${window.location.origin}${CONFIRM_IDENTITY_PATH}`
+      const started = await startIdentityConfirmation(redirectUri)
+      saveTrip({ requestId: started.requestId, ...origin })
+      window.location.assign(started.hostedPageUrl)
     } catch (error) {
-      currentRequestId.current = null
-      setRequest(null)
       setState(stateFromError(error))
-    } finally {
-      setStarting(false)
     }
-  }, [])
-
-  /*
-   * Nothing is sent on arrival: the screen opens on Default, and the request
-   * goes out only when the person chooses "Confirm with my NDI wallet"
-   * (SCR-ONB-06, Proof request sent).
-   */
-  const cancel = (): void => {
-    currentRequestId.current = null
-    setRequest(null)
-    setState('default')
-  }
-
-  const inFlight = request !== null && isInFlight(state)
-
-  /* The countdown while the wallet can still answer. */
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!inFlight) {
-      return
-    }
-    setNow(Date.now())
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return (): void => clearInterval(timer)
-  }, [inFlight])
-  const timeLeft = request
-    ? formatCountdown(
-        Math.max(0, Math.ceil((Date.parse(request.expiresAt) - now) / 1000)),
-      )
-    : undefined
-
-  /* Ask where the request stands until it ends; one call at a time. */
-  useEffect(() => {
-    if (!inFlight || !request) {
-      return
-    }
-    const { requestId } = request
-    /* Per request: a call still out for an earlier one neither blocks this one nor lands on it. */
-    let busy = false
-    let stopped = false
-    const isStale = (): boolean =>
-      stopped || currentRequestId.current !== requestId
-    const timer = setInterval(async () => {
-      if (busy) {
-        return
-      }
-      busy = true
-      try {
-        const result = await getIdentityConfirmation(requestId)
-        if (isStale()) {
-          return
-        }
-        const next = stateFromStatus(
-          result.status,
-          request.expiresAt,
-          Date.now(),
-        )
-        if (next === 'success') {
-          setVerifiedName(result.verifiedName)
-        }
-        setState((current) => (isInFlight(current) ? next : current))
-      } catch (error) {
-        if (isStale()) {
-          return
-        }
-        /*
-         * A dropped poll, or one too many this minute (429), is retried on the
-         * next tick; only a definite answer ends it, or the deadline passing.
-         */
-        if (!isTransientPollError(error)) {
-          const next = stateFromError(error)
-          setState((current) => (isInFlight(current) ? next : current))
-        } else if (isPastDeadline(request.expiresAt, Date.now())) {
-          setState((current) => (isInFlight(current) ? 'timed_out' : current))
-        }
-      } finally {
-        busy = false
-      }
-    }, STATUS_POLL_MS)
-    return (): void => {
-      stopped = true
-      clearInterval(timer)
-    }
-  }, [inFlight, request])
+  }, [origin])
 
   /* Success returns to the blocked action by itself after a short pause. */
   useEffect(() => {
@@ -241,14 +231,38 @@ export default function ConfirmIdentity({
     return (): void => clearTimeout(timer)
   }, [state, goBack])
 
-  const tryAgainActions = (
-    <>
-      <PrimaryButton onClick={start} disabled={starting}>
-        {t.tryAgain}
-      </PrimaryButton>
-      <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
-    </>
+  const starting = state === 'starting'
+  const whoToAsk = flags?.isPlatformAdmin ? t.whoToAskAdmin : t.whoToAskOfficial
+  const tryAgain = (
+    <PrimaryButton onClick={start} disabled={starting}>
+      {t.tryAgain}
+    </PrimaryButton>
   )
+  const notNow = <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+  const contactSupport = (
+    <a className={PLAIN_LINK} href={`mailto:${ndiSupportEmail}`}>
+      {t.contactSupport}
+    </a>
+  )
+
+  /* The plain error states: a heading, the spec line, the safety line, Try again and Not now. */
+  const simpleError = ((): { heading: string; message: string } | null => {
+    switch (state) {
+      case 'declined':
+        return { heading: t.statusHeading.declined, message: t.declined }
+      case 'timed_out':
+        return { heading: t.statusHeading.timedOut, message: t.timedOut }
+      case 'cancelled':
+        return { heading: t.statusHeading.cancelled, message: t.cancelled }
+      case 'service_unavailable':
+        return {
+          heading: t.statusHeading.serviceUnavailable,
+          message: t.serviceUnavailable,
+        }
+      default:
+        return null
+    }
+  })()
 
   return (
     <div
@@ -266,28 +280,39 @@ export default function ConfirmIdentity({
       </p>
 
       <Panel className="flex flex-col gap-5">
-        {action ? (
+        {origin.action ? (
           <p className="text-bhutanndi-strong m-0 text-[15px] leading-[1.6] font-semibold">
-            {blockedActionLine[action]}
+            {blockedActionLine[origin.action]}
           </p>
         ) : null}
-        {/* SPEC body in every state: what is asked and kept, before the person approves. */}
-        <p className="text-bhutanndi-body m-0 text-[14.5px] leading-[1.65]">
-          {t.body}
-        </p>
+        {state === 'default' || starting ? (
+          <p className="text-bhutanndi-body m-0 max-w-[68ch] text-[14.5px] leading-[1.65]">
+            {t.body}
+          </p>
+        ) : null}
 
         <div aria-live="polite" className="flex min-w-0 flex-col gap-4">
-          {state === 'default' && starting ? <StartingStatus /> : null}
+          {starting ? (
+            <BusyStatus
+              heading={t.statusHeading.starting}
+              detail={t.startingDetail}
+            />
+          ) : null}
 
-          {state === 'default' && !starting && profileChecked ? (
+          {state === 'checking' ? (
+            <BusyStatus
+              heading={t.statusHeading.checking}
+              detail={t.checkingDetail}
+            />
+          ) : null}
+
+          {state === 'default' && profileChecked ? (
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-bhutanndi-strong m-0 basis-full text-[16px] font-semibold">
                 {t.statusHeading.default}
               </p>
-              <PrimaryButton onClick={start} disabled={starting}>
-                {t.confirm}
-              </PrimaryButton>
-              <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+              <PrimaryButton onClick={start}>{t.confirm}</PrimaryButton>
+              {notNow}
               <button
                 type="button"
                 className={PLAIN_LINK}
@@ -296,20 +321,6 @@ export default function ConfirmIdentity({
                 {t.noWalletLink}
               </button>
             </div>
-          ) : null}
-
-          {inFlight && request ? (
-            <ScanArea
-              request={request}
-              stage={state as 'waiting_scan' | 'waiting_answer' | 'checking'}
-              sameDevice={sameDevice}
-              mock={isIdentityConfirmationMocked}
-              timeLeft={timeLeft}
-              onSimulate={(): void =>
-                mockAdvanceIdentityConfirmation(request.requestId)
-              }
-              onCancel={cancel}
-            />
           ) : null}
 
           {state === 'success' ? (
@@ -323,39 +334,58 @@ export default function ConfirmIdentity({
               <p className="m-0 font-semibold">
                 {verifiedName ? t.success(verifiedName) : t.successNoName}
               </p>
+              {origin.returnTo ? (
+                <p className="text-bhutanndi-body m-0">{t.successReturning}</p>
+              ) : null}
             </Outcome>
           ) : null}
 
-          {state === 'declined' ? (
+          {simpleError ? (
             <Outcome
               tone="alert"
-              heading={t.statusHeading.declined}
+              heading={simpleError.heading}
               safety={safety}
-              actions={tryAgainActions}
+              actions={
+                <>
+                  {tryAgain}
+                  {notNow}
+                </>
+              }
             >
-              <p className="m-0">{t.declined}</p>
+              <p className="m-0">{simpleError.message}</p>
             </Outcome>
           ) : null}
 
-          {state === 'timed_out' ? (
+          {state === 'not_accepted' ? (
             <Outcome
               tone="alert"
-              heading={t.statusHeading.timedOut}
+              heading={t.statusHeading.notAccepted}
               safety={safety}
-              actions={tryAgainActions}
+              actions={
+                <>
+                  {tryAgain}
+                  {contactSupport}
+                </>
+              }
             >
-              <p className="m-0">{t.timedOut}</p>
+              <p className="m-0">{t.notAccepted}</p>
             </Outcome>
           ) : null}
 
-          {state === 'service_unavailable' ? (
+          {state === 'not_citizenship_id' ? (
             <Outcome
               tone="alert"
-              heading={t.statusHeading.serviceUnavailable}
+              heading={t.statusHeading.notCitizenshipId}
               safety={safety}
-              actions={tryAgainActions}
+              actions={
+                <>
+                  {tryAgain}
+                  {notNow}
+                </>
+              }
             >
-              <p className="m-0">{t.serviceUnavailable}</p>
+              <p className="m-0">{t.notCitizenshipId}</p>
+              <p className="text-bhutanndi-body m-0">{whoToAsk}</p>
             </Outcome>
           ) : null}
 
@@ -366,10 +396,8 @@ export default function ConfirmIdentity({
               safety={safety}
               actions={
                 <>
-                  <PrimaryButton onClick={start} disabled={starting}>
-                    {t.retry}
-                  </PrimaryButton>
-                  <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+                  <PrimaryButton onClick={start}>{t.retry}</PrimaryButton>
+                  {notNow}
                 </>
               }
             >
@@ -387,16 +415,12 @@ export default function ConfirmIdentity({
                   <PrimaryButton onClick={(): void => setState('default')}>
                     {t.haveItNow}
                   </PrimaryButton>
-                  <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+                  {notNow}
                 </>
               }
             >
               <p className="m-0">{t.noWallet}</p>
-              <p className="text-bhutanndi-body m-0">
-                {flags?.isPlatformAdmin
-                  ? t.noWalletWhoToAskAdmin
-                  : t.noWalletWhoToAskOfficial}
-              </p>
+              <p className="text-bhutanndi-body m-0">{whoToAsk}</p>
               <StoreLinks />
             </Outcome>
           ) : null}
@@ -411,9 +435,7 @@ export default function ConfirmIdentity({
                   <PrimaryButton onClick={(): void => void logoutUser()}>
                     {t.signInExisting}
                   </PrimaryButton>
-                  <a className={PLAIN_LINK} href={`mailto:${ndiSupportEmail}`}>
-                    {t.contactSupport}
-                  </a>
+                  {contactSupport}
                 </>
               }
             >
@@ -431,7 +453,7 @@ export default function ConfirmIdentity({
               }
               actions={
                 <SecondaryButton onClick={goBack}>
-                  {returnTo ? t.continue : t.backToProfile}
+                  {origin.returnTo ? t.continue : t.backToProfile}
                 </SecondaryButton>
               }
             >

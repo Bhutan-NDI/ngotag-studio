@@ -4,49 +4,55 @@ import {
   IDENTITY_NOT_CONFIRMED_ERROR,
   blockedActionFromRequest,
   confirmIdentityHref,
-  formatCountdown,
   initialStateFor,
   isIdentityNotConfirmedError,
-  isInFlight,
-  isTransientPollError,
   parseBlockedAction,
+  parseTrip,
   safeReturnTo,
   showsSettingsEntry,
   stateFromError,
-  stateFromStatus,
+  stateFromReturnHint,
 } from './identityConfirmation'
 import { blockedActionLine, confirmIdentityText, safetyLine } from './strings'
 import { describe, expect, it } from 'vitest'
 
-const NOW = Date.parse('2026-12-02T10:00:00.000Z')
-const LATER = '2026-12-02T10:05:00.000Z'
-const EARLIER = '2026-12-02T09:59:59.000Z'
-
-describe('stateFromStatus', () => {
-  it('maps each outcome the platform reports to a SCR-ONB-06 state', () => {
-    expect(stateFromStatus('confirmed', LATER, NOW)).toBe('success')
-    expect(stateFromStatus('declined', LATER, NOW)).toBe('declined')
-    expect(stateFromStatus('expired', LATER, NOW)).toBe('timed_out')
-    expect(stateFromStatus('identity_in_use', LATER, NOW)).toBe('already_used')
+describe('back from the hosted page', () => {
+  it('reads the returned reason as a hint, and an unknown one as unavailable', () => {
+    expect(stateFromReturnHint('declined')).toBe('declined')
+    expect(stateFromReturnHint('expired')).toBe('timed_out')
+    expect(stateFromReturnHint('cancelled')).toBe('cancelled')
+    expect(stateFromReturnHint('failed')).toBe('service_unavailable')
+    expect(stateFromReturnHint('unavailable')).toBe('service_unavailable')
+    expect(stateFromReturnHint('confirmed')).toBe('service_unavailable')
+    expect(stateFromReturnHint(undefined)).toBe('service_unavailable')
   })
 
-  it('separates waiting to be scanned, waiting for your answer and checking', () => {
-    expect(stateFromStatus('pending', LATER, NOW)).toBe('waiting_scan')
-    expect(stateFromStatus('scanned', LATER, NOW)).toBe('waiting_answer')
-    expect(stateFromStatus('checking', LATER, NOW)).toBe('checking')
-  })
-
-  it('times out an unanswered request after its deadline, but not one being checked', () => {
-    expect(stateFromStatus('pending', EARLIER, NOW)).toBe('timed_out')
-    expect(stateFromStatus('scanned', EARLIER, NOW)).toBe('timed_out')
-    expect(stateFromStatus('pending', 'not a date', NOW)).toBe('timed_out')
-    expect(stateFromStatus('checking', EARLIER, NOW)).toBe('checking')
-  })
-
-  it('treats a status it does not know as unavailable, not as success', () => {
-    expect(stateFromStatus('surprise' as never, LATER, NOW)).toBe(
-      'service_unavailable',
-    )
+  it('keeps only a trip it can trust', () => {
+    expect(
+      parseTrip(
+        JSON.stringify({
+          requestId: 'r1',
+          returnTo: '/invitations/abc',
+          action: 'accept-invitation',
+        }),
+      ),
+    ).toEqual({
+      requestId: 'r1',
+      returnTo: '/invitations/abc',
+      action: 'accept-invitation',
+    })
+    expect(
+      parseTrip(
+        JSON.stringify({
+          requestId: 'r1',
+          returnTo: '//evil.example',
+          action: 'delete-everything',
+        }),
+      ),
+    ).toEqual({ requestId: 'r1', returnTo: undefined, action: undefined })
+    expect(parseTrip('{')).toBeUndefined()
+    expect(parseTrip(JSON.stringify({ returnTo: '/x' }))).toBeUndefined()
+    expect(parseTrip(null)).toBeUndefined()
   })
 })
 
@@ -79,6 +85,18 @@ describe('stateFromError', () => {
         errorCode: IDENTITY_ERROR_CODES.unavailable,
       }),
     ).toBe('service_unavailable')
+    expect(
+      stateFromError({
+        statusCode: 422,
+        errorCode: IDENTITY_ERROR_CODES.notAccepted,
+      }),
+    ).toBe('not_accepted')
+    expect(
+      stateFromError({
+        statusCode: 422,
+        errorCode: IDENTITY_ERROR_CODES.notCitizenshipId,
+      }),
+    ).toBe('not_citizenship_id')
     expect(stateFromError({ statusCode: 500 })).toBe('service_unavailable')
   })
 })
@@ -105,30 +123,6 @@ describe('who is offered the scan', () => {
     expect(showsSettingsEntry({ isIdentityConfirmed: false })).toBe(true)
     expect(showsSettingsEntry({})).toBe(false)
     expect(showsSettingsEntry(null)).toBe(false)
-  })
-})
-
-describe('isInFlight', () => {
-  it('keeps asking only while a request is open', () => {
-    for (const state of [
-      'waiting_scan',
-      'waiting_answer',
-      'checking',
-    ] as const) {
-      expect(isInFlight(state)).toBe(true)
-    }
-    for (const state of [
-      'default',
-      'success',
-      'declined',
-      'timed_out',
-      'no_wallet',
-      'already_used',
-      'offline',
-      'service_unavailable',
-    ] as const) {
-      expect(isInFlight(state)).toBe(false)
-    }
   })
 })
 
@@ -223,7 +217,7 @@ describe('coming from a blocked action', () => {
 describe('SCR-ONB-06 copy', () => {
   it('says what is kept before the person approves, in the spec’s words', () => {
     expect(confirmIdentityText.body).toBe(
-      'We’ll ask your NDI wallet for your name and citizenship ID. We keep your name and a protected reference to your citizenship ID, so this account can only ever be yours.',
+      'Bhutan NDI Studio will ask your NDI wallet for your name and citizenship ID. We keep your name and a protected reference to your citizenship ID, so this account can only ever be yours.',
     )
   })
 
@@ -239,9 +233,9 @@ describe('SCR-ONB-06 copy', () => {
   it('has a safety line for every blocked action', () => {
     expect(safetyLine['approve-invitation']).toBe('Nothing has been approved.')
     expect(safetyLine['accept-invitation']).toBe(
-      'Your invitation is still waiting.',
+      'Nothing has been accepted. Your invitation is still waiting.',
     )
-    expect(safetyLine.invite).toBeTruthy()
+    expect(safetyLine.invite).toBe('Your invitation hasn’t been sent.')
   })
 
   it('shows the verified name on success, and never names the other account', () => {
@@ -252,24 +246,13 @@ describe('SCR-ONB-06 copy', () => {
       'This identity is already linked to another account.',
     )
   })
-})
 
-describe('while the request is open', () => {
-  it('retries a dropped check or one too many this minute, but not a real answer', () => {
-    expect(isTransientPollError(new Error('offline'))).toBe(true)
-    expect(isTransientPollError({ statusCode: 429 })).toBe(true)
-    expect(isTransientPollError({ statusCode: 503 })).toBe(false)
-    expect(
-      isTransientPollError({
-        statusCode: 409,
-        errorCode: IDENTITY_ERROR_CODES.inUse,
-      }),
-    ).toBe(false)
-  })
-
-  it('counts down in minutes and seconds, never below zero', () => {
-    expect(formatCountdown(300)).toBe('5:00')
-    expect(formatCountdown(65)).toBe('1:05')
-    expect(formatCountdown(-3)).toBe('0:00')
+  it('never gives the reason an answer was not accepted', () => {
+    expect(confirmIdentityText.notAccepted).toBe(
+      'We couldn’t confirm your identity from that answer. Nothing was saved.',
+    )
+    expect(confirmIdentityText.notCitizenshipId).toBe(
+      'This needs your citizenship ID. A passport or work permit can’t be used here. Nothing was saved.',
+    )
   })
 })

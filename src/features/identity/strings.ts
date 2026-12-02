@@ -1,7 +1,7 @@
 import type { BlockedAction } from './identityConfirmation'
 
 /**
- * Every word on "Confirm your identity" (SCR-ONB-06, UX-EW-01 v0.25), in one
+ * Every word on "Confirm your identity" (SCR-ONB-06, UX-EW-01 v0.26), in one
  * place so Dzongkha can be added later without touching the screen (UX-EW-01
  * §2.4: English only at first release).
  *
@@ -9,80 +9,38 @@ import type { BlockedAction } from './identityConfirmation'
  * here: change the spec first. Copy marked NOT IN SPEC fills a gap the spec
  * leaves; it is listed for the UX/UI Designer to confirm.
  *
- * Never add the CID or the anchor to any string here: neither is shown anywhere.
+ * "Citizenship ID" appears only in the privacy sentence and the not a
+ * citizenship ID state (UXD-06, UXD-61). Never add the CID or the anchor to
+ * any string here: neither is shown anywhere.
  */
 export const confirmIdentityText = {
   // SPEC: heading; "Confirm your identity" everywhere — heading, body and entry links.
   pageTitle: 'Confirm your identity',
   breadcrumbProfile: 'Profile',
-  // SPEC: body, shown before the person approves (ADR-001 Transparency).
-  body: 'We’ll ask your NDI wallet for your name and citizenship ID. We keep your name and a protected reference to your citizenship ID, so this account can only ever be yours.',
+  // NOT IN SPEC: a lead line under the heading, from the Entity Wallet prototype.
+  pageLead:
+    'You need to confirm your identity once, before you send, approve, propose or accept an invitation, an accreditation or a designation.',
+  // SPEC: body, the privacy sentence naming Bhutan NDI Studio as the party
+  // asking (UXD-62), shown before the person approves (ADR-001 Transparency).
+  body: 'Bhutan NDI Studio will ask your NDI wallet for your name and citizenship ID. We keep your name and a protected reference to your citizenship ID, so this account can only ever be yours.',
   // SPEC: primary button.
   confirm: 'Confirm with my NDI wallet',
   // SPEC: secondary actions.
   notNow: 'Not now',
   noWalletLink: 'I don’t have the NDI wallet app',
 
-  // NOT IN SPEC: the spec asks the QR code or deep link to name NDI as the party
-  // asking; the name must match what the wallet shows (§3.4 Authority attribution).
-  askingParty: 'Bhutan NDI',
-  // "Citizenship ID" is kept to the SPEC body, the one sentence UXD-06 and
-  // UXD-61 allow it in; the copy below says "ID number" instead.
-  waitingScan: (party: string): string =>
-    `${party} is asking for your name and ID number. Scan this code with your NDI wallet app.`,
-  waitingScanSameDevice: (party: string): string =>
-    `${party} is asking for your name and ID number.`,
-  openWallet: 'Open the NDI wallet app',
-  qrLabel: 'QR code for the Bhutan NDI identity request',
-  waitingIndicator: 'Waiting for the request to be scanned…',
-
-  // NOT IN SPEC: the request screen's layout and copy, from the Entity Wallet
-  // prototype (SCR-ACC-ID). The SPEC body stays above the share list in every
-  // state, so the share list and the rest avoid "citizenship ID".
-  pageLead:
-    'You need to confirm your identity once, before you send, approve, propose or accept an invitation, an accreditation or a designation.',
-  requestTitle: 'Bhutan NDI is asking who you are',
-  requestPurpose: 'Approve the request in your NDI wallet app.',
-  sharingHeading: 'What you will share',
-  sharing: ['Your full name, as it is on your ID', 'Your ID number'],
-  notSharingHeading: 'Not shared',
-  notSharing: [
-    'Your date of birth, gender or anything else on your ID',
-    'Anything else in your NDI wallet',
-  ],
-  walletNeverReceives:
-    'Your wallet proves who you are. It never receives the organisation’s keys or credentials.',
-  status: {
-    waitingScan: {
-      label: 'Waiting to be scanned',
-      detail: 'Scan the code with the Bhutan NDI Wallet on your phone.',
-    },
-    waitingScanSameDevice: {
-      label: 'Waiting for you to open the wallet',
-      detail:
-        'Open Bhutan NDI Wallet on this phone and answer the request there.',
-    },
-    // Detail is SPEC (Waiting for your answer).
-    waitingAnswer: {
-      label: 'Waiting for your answer',
-      detail: 'Check your NDI wallet and approve the request.',
-    },
-    // Label is SPEC (Checking).
-    checking: {
-      label: 'Checking…',
-      detail: 'Your answer has arrived. This takes a moment.',
-    },
-  },
-  timeLeft: (time: string): string => `Expires in ${time}`,
-
-  // NOT IN SPEC: a short status heading on every state (status-display-guide §2.2), so
-  // the state is clear at a glance; the spec copy follows it unchanged.
+  // NOT IN SPEC: a short status heading on every state (status-display-guide
+  // §2.2), so the state is clear at a glance; the spec copy follows it unchanged.
   statusHeading: {
     default: 'Not confirmed yet',
-    starting: 'Preparing the request',
+    starting: 'Opening Bhutan NDI',
+    checking: 'Checking…',
     success: 'Confirmed',
     declined: 'Declined in the wallet',
     timedOut: 'Timed out',
+    cancelled: 'Cancelled',
+    notAccepted: 'Not accepted',
+    notCitizenshipId: 'Not a citizenship ID',
     noWallet: 'No NDI wallet app',
     alreadyUsed: 'Already linked to another account',
     offline: 'You’re offline',
@@ -90,45 +48,19 @@ export const confirmIdentityText = {
     alreadyConfirmed: 'Already confirmed',
     roleAccount: 'Role account',
   },
-  startingDetail: 'Sending the request to Bhutan NDI…',
-  mockPanel: {
-    label: 'Mock data · stands in for scanning with your phone',
-    labelAnswer: 'Mock data · stands in for answering in the wallet',
-    scan: 'Simulate the scan',
-    approve: 'Simulate approving',
-  },
-
-  // NOT IN SPEC: the NDI scan card, as in the Entity Wallet prototype and other NDI verifiers.
-  scanCard: {
-    titleBefore: 'Scan with ',
-    titleBrand: 'Bhutan NDI',
-    titleAfter: ' Wallet',
-    mockCaption: 'Not a working code — mock data',
-    stepOpen: 'Open Bhutan NDI Wallet on your phone',
-    stepScanBefore: 'Tap the scan button',
-    stepScanAfter: 'located on the menu bar and scan the QR code',
-    videoGuide: 'Watch video guide',
-    noWallet: 'Don’t have the Bhutan NDI Wallet?',
-    downloadNow: 'Download now',
-    googlePlayTop: 'GET IT ON',
-    googlePlayName: 'Google Play',
-    appStoreTop: 'Download on the',
-    appStoreName: 'App Store',
-    getSupport: 'Get support',
-    callSupport: 'Call Bhutan NDI support',
-    emailSupport: 'Email Bhutan NDI support',
-  },
-  // SPEC: Waiting for your answer.
-  waitingAnswer: 'Check your NDI wallet and approve the request.',
-  // SPEC: Checking.
-  checking: 'Checking…',
-  // SPEC: Waiting states offer Cancel.
-  cancel: 'Cancel',
+  // NOT IN SPEC: while the request is created, before the move to the hosted page.
+  startingDetail:
+    'Taking you to Bhutan NDI to scan with your NDI wallet. You’ll come back here after.',
+  // NOT IN SPEC: under SPEC "Checking…", while the platform exchanges the code.
+  checkingDetail: 'Your answer has arrived. This takes a moment.',
 
   // SPEC: Success; the person's own verified name, no CID.
   success: (name: string): string => `Confirmed as ${name}.`,
   // NOT IN SPEC: if the platform sends no name.
   successNoName: 'Confirmed.',
+  // NOT IN SPEC: what happens next, as SCR-ONB-06 Success describes it.
+  successReturning:
+    'Taking you back. What you entered is kept: press the button once more to finish.',
   // SPEC: Continue is the fallback if the return does not happen.
   continue: 'Continue',
 
@@ -136,13 +68,20 @@ export const confirmIdentityText = {
   declined: 'Nothing was saved.',
   // SPEC: Timed out (the request lasts 5 minutes).
   timedOut: 'The request lasted 5 minutes and has expired. Nothing was saved.',
+  // SPEC: Cancelled.
+  cancelled: 'Nothing was saved.',
+  // SPEC: Not accepted; never the reason.
+  notAccepted:
+    'We couldn’t confirm your identity from that answer. Nothing was saved.',
+  // SPEC: Not a citizenship ID.
+  notCitizenshipId:
+    'This needs your citizenship ID. A passport or work permit can’t be used here. Nothing was saved.',
   // SPEC: No wallet.
   noWallet:
     'You need the NDI wallet app for this — there’s no other way to confirm your identity.',
   // SPEC (by role): another Platform Admin or NDI support for an administrator; NDI support for an organisation's official.
-  noWalletWhoToAskAdmin:
-    'If you need help, ask another Platform Admin or NDI support.',
-  noWalletWhoToAskOfficial: 'If you need help, ask NDI support.',
+  whoToAskAdmin: 'If you need help, ask another Platform Admin or NDI support.',
+  whoToAskOfficial: 'If you need help, ask NDI support.',
   // SPEC: where to get the app.
   getTheApp: 'Get the NDI wallet app:',
   googlePlay: 'Google Play',
@@ -159,7 +98,7 @@ export const confirmIdentityText = {
   // SPEC: Service unavailable.
   serviceUnavailable:
     'We can’t check your identity right now. Nothing was saved — try again shortly.',
-  // SPEC: Declined, timed out and service unavailable offer Try again.
+  // SPEC: error states offer Try again.
   tryAgain: 'Try again',
 
   // NOT IN SPEC: SCR-ONB-06 removes the entry for these accounts; a direct visit lands here.
@@ -195,11 +134,10 @@ export const blockedActionLine: Record<BlockedAction, string> = {
  * Omitted when the person came from account settings.
  */
 export const safetyLine: Record<BlockedAction, string> = {
-  // NOT IN SPEC: the spec has lines for an invitation (the invitee's), an
-  // approval, a proposal and an acceptance; none for issuing an invitation.
   invite: 'Your invitation hasn’t been sent.',
   'approve-invitation': 'Nothing has been approved.',
-  'accept-invitation': 'Your invitation is still waiting.',
+  'accept-invitation':
+    'Nothing has been accepted. Your invitation is still waiting.',
 }
 
 /** Where the "no wallet" state sends people to get the app. */
@@ -208,14 +146,22 @@ export const walletStoreLinks = {
   appStore: 'https://apps.apple.com/search?term=bhutan%20ndi',
 } as const
 
-/** "Contact support" in the already-used state: Bhutan NDI support, not Studio's marketplace support. */
+/** "Contact support": Bhutan NDI support, not Studio's marketplace support. */
 export const ndiSupportEmail =
   process.env.NEXT_PUBLIC_NDI_SUPPORT_EMAIL || 'ndifeedback@bhutanndi.bt'
 
-/** Bhutan NDI's support line, on the scan card. */
-export const ndiSupportPhone =
-  process.env.NEXT_PUBLIC_NDI_SUPPORT_PHONE || '1199'
-
-/** "Watch video guide" on the scan card; the button is left out until a guide's address is set. */
-export const ndiVideoGuideUrl =
-  process.env.NEXT_PUBLIC_NDI_VIDEO_GUIDE_URL || undefined
+/** The stand-in for the hosted page, shown only with mock data. */
+export const mockHostedText = {
+  title: 'Stand-in for the NDI Hosted Verification page',
+  intro:
+    'Mock data. In the real flow, id.bhutanndi.com shows the QR code and the waiting, declined and expired states here, then sends you back to Studio. Choose how this one ends:',
+  approve: 'Approve',
+  approvePassport: 'Answer with a passport',
+  approveRefused: 'Answer the platform refuses',
+  approveInUse: 'Answer with an identity already in use',
+  approvedButFailed: 'Approve, but return with error=failed',
+  decline: 'Decline',
+  expire: 'Let it expire',
+  cancel: 'Cancel',
+  fail: 'Fail',
+} as const
