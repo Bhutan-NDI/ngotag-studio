@@ -1,78 +1,106 @@
 'use client'
 
 import {
+  type BlockedAction,
   type ConfirmIdentityState,
   type IdentityConfirmationRequest,
+  type IdentityProfileFlags,
+  RETURN_AFTER_SUCCESS_MS,
   STATUS_POLL_MS,
   formatCountdown,
   initialStateFor,
-  isTerminal,
-  secondsLeft,
-  stateFromErrorCode,
+  isInFlight,
+  isPastDeadline,
+  isTransientPollError,
+  stateFromError,
   stateFromStatus,
 } from '@/features/identity/identityConfirmation'
 import {
-  GROWING_BUTTON,
-  IntroActions,
   Outcome,
-  RequestNotice,
+  PLAIN_LINK,
+  PrimaryButton,
   ScanArea,
-  TryAgain,
+  SecondaryButton,
+  StartingStatus,
+  StoreLinks,
 } from './ConfirmIdentityParts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  blockedActionLine,
+  ndiSupportEmail,
+  safetyLine,
+  confirmIdentityText as t,
+} from '@/features/identity/strings'
 import { dzongkhaBodyStack, dzongkhaFontVariable } from '@/lib/dzongkha-font'
 import {
   getIdentityConfirmation,
   startIdentityConfirmation,
 } from '@/app/api/identityConfirmation'
 import {
-  confirmIdentityText as t,
-  walletStoreLinks,
-} from '@/features/identity/strings'
+  isIdentityConfirmationMocked,
+  mockAdvanceIdentityConfirmation,
+  mockProfileFlags,
+} from '@/features/identity/mockIdentityConfirmation'
 
-import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
-import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { apiStatusCodes } from '@/config/CommonConstant'
 import { getUserProfile } from '@/app/api/Auth'
+import { logoutUser } from '@/utils/session'
 import { useAppSelector } from '@/lib/hooks'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useRouter } from 'next/navigation'
 
 interface ConfirmIdentityProps {
-  /** Where to go once confirmed: the action that needed it. Already checked by safeReturnTo. */
+  /** Where the person came from, to return to with the action ready to retry. Checked by safeReturnTo. */
   returnTo?: string
+  /** The blocked action, when they came from one (FLOW-ONB-02 E15). Absent from account settings. */
+  action?: BlockedAction
 }
 
 /**
- * "Confirm your identity" (ADR-001 Decision 5 and Transparency, UX-EW-01).
+ * SCR-ONB-06 "Confirm your identity" (UX-EW-01 v0.25, ADR-001, UXD-61).
  *
- * One Bhutan NDI Wallet scan ties this account to one citizen. Before anything
- * is sent it says what is asked and what is kept. It is reached from the
- * profile, and from any action refused with E15 (`returnTo` brings the person
- * back to it). It never shows the citizenship ID or the anchor: the platform
- * never sends either, only the verified name once confirmed.
+ * One NDI wallet scan ties this account to one citizen. Reached inline from an
+ * action that needs it (`returnTo` and `action`), and from account settings.
+ * It says what is kept before the person approves, and never shows the
+ * citizenship ID or the anchor: the platform sends neither, only the verified
+ * name once confirmed.
  */
 export default function ConfirmIdentity({
   returnTo,
+  action,
 }: ConfirmIdentityProps): React.JSX.Element {
   const router = useRouter()
-  const isMobile = useIsMobile()
+  const sameDevice = useIsMobile()
   const token = useAppSelector((state) => state.auth.token)
 
-  const [state, setState] = useState<ConfirmIdentityState>('intro')
+  const [state, setState] = useState<ConfirmIdentityState>('default')
+  const [flags, setFlags] = useState<IdentityProfileFlags | null>(null)
   const [request, setRequest] = useState<IdentityConfirmationRequest | null>(
     null,
   )
   const [verifiedName, setVerifiedName] = useState<string | undefined>()
   const [starting, setStarting] = useState(false)
-  const [now, setNow] = useState(() => Date.now())
+  /* Whether the profile has said which state to start in (or can't say). */
+  const [profileChecked, setProfileChecked] = useState(false)
+  const autoStarted = useRef(false)
   const polling = useRef(false)
 
-  /* A confirmed account, or the root account, lands on that, not on a new request. */
+  const back = returnTo ?? '/profile'
+  const safety = action ? safetyLine[action] : undefined
+
+  /* An anchored account, or a role account, is not offered the scan. */
   useEffect(() => {
+    if (isIdentityConfirmationMocked) {
+      const mocked = mockProfileFlags()
+      setFlags(mocked)
+      setState(initialStateFor(mocked))
+      setProfileChecked(true)
+      return
+    }
     if (!token) {
+      setProfileChecked(true)
       return
     }
     let cancelled = false
@@ -83,15 +111,26 @@ export default function ConfirmIdentity({
           typeof response !== 'string' &&
           response?.data?.statusCode === apiStatusCodes.API_STATUS_SUCCESS
         ) {
-          const initial = initialStateFor(response.data.data)
-          setState((current) => (current === 'intro' ? initial : current))
+          const profile = response.data.data as IdentityProfileFlags
+          setFlags(profile)
+          const initial = initialStateFor(profile)
+          setState((current) => (current === 'default' ? initial : current))
         }
       })
       .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) {
+          setProfileChecked(true)
+        }
+      })
     return (): void => {
       cancelled = true
     }
   }, [token])
+
+  const goBack = useCallback((): void => {
+    router.push(back)
+  }, [router, back])
 
   const start = useCallback(async (): Promise<void> => {
     setStarting(true)
@@ -99,42 +138,54 @@ export default function ConfirmIdentity({
     try {
       const started = await startIdentityConfirmation()
       setRequest(started)
-      setNow(Date.now())
-      setState('waiting')
+      setState('waiting_scan')
     } catch (error) {
       setRequest(null)
-      setState(stateFromErrorCode((error as { errorCode?: string })?.errorCode))
+      setState(stateFromError(error))
     } finally {
       setStarting(false)
     }
   }, [])
 
-  const reset = (): void => {
+  /*
+   * Opening the screen opens the request: the QR code shows straight away,
+   * under the privacy sentence, and nothing is shared until the person
+   * approves in the wallet. Once only: after Cancel, "Confirm with my NDI
+   * wallet" starts it again.
+   */
+  useEffect(() => {
+    if (profileChecked && state === 'default' && !autoStarted.current) {
+      autoStarted.current = true
+      void start()
+    }
+  }, [profileChecked, state, start])
+
+  const cancel = (): void => {
     setRequest(null)
-    setState('intro')
+    setState('default')
   }
 
-  const active =
-    request !== null && (state === 'waiting' || state === 'scanned')
+  const inFlight = request !== null && isInFlight(state)
 
-  /* The countdown, and a request that runs out before the platform says so. */
+  /* The countdown while the wallet can still answer. */
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!active || !request) {
+    if (!inFlight) {
       return
     }
-    const timer = setInterval(() => {
-      const current = Date.now()
-      setNow(current)
-      if (secondsLeft(request.expiresAt, current) === 0) {
-        setState('timed_out')
-      }
-    }, 1000)
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1000)
     return (): void => clearInterval(timer)
-  }, [active, request])
+  }, [inFlight])
+  const timeLeft = request
+    ? formatCountdown(
+        Math.max(0, Math.ceil((Date.parse(request.expiresAt) - now) / 1000)),
+      )
+    : undefined
 
-  /* Ask where the request stands until it ends. One call at a time. */
+  /* Ask where the request stands until it ends; one call at a time. */
   useEffect(() => {
-    if (!active || !request) {
+    if (!inFlight || !request) {
       return
     }
     const timer = setInterval(async () => {
@@ -149,31 +200,45 @@ export default function ConfirmIdentity({
           request.expiresAt,
           Date.now(),
         )
-        if (next === 'approved') {
+        if (next === 'success') {
           setVerifiedName(result.verifiedName)
         }
-        setState((current) => (isTerminal(current) ? current : next))
+        setState((current) => (isInFlight(current) ? next : current))
       } catch (error) {
-        const code = (error as { errorCode?: string })?.errorCode
-        /* A dropped poll is retried on the next tick; only a definite answer ends it. */
-        if (code) {
-          setState((current) => {
-            if (isTerminal(current)) {
-              return current
-            }
-            return stateFromErrorCode(code)
-          })
+        /*
+         * A dropped poll, or one too many this minute (429), is retried on the
+         * next tick; only a definite answer ends it, or the deadline passing.
+         */
+        if (!isTransientPollError(error)) {
+          const next = stateFromError(error)
+          setState((current) => (isInFlight(current) ? next : current))
+        } else if (isPastDeadline(request.expiresAt, Date.now())) {
+          setState((current) => (isInFlight(current) ? 'timed_out' : current))
         }
       } finally {
         polling.current = false
       }
     }, STATUS_POLL_MS)
     return (): void => clearInterval(timer)
-  }, [active, request])
+  }, [inFlight, request])
 
-  const finish = (): void => {
-    router.push(returnTo ?? '/profile')
-  }
+  /* Success returns to the blocked action by itself after a short pause. */
+  useEffect(() => {
+    if (state !== 'success') {
+      return
+    }
+    const timer = setTimeout(goBack, RETURN_AFTER_SUCCESS_MS)
+    return (): void => clearTimeout(timer)
+  }, [state, goBack])
+
+  const tryAgainActions = (
+    <>
+      <PrimaryButton onClick={start} disabled={starting}>
+        {t.tryAgain}
+      </PrimaryButton>
+      <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+    </>
+  )
 
   return (
     <div
@@ -186,156 +251,187 @@ export default function ConfirmIdentity({
         ]}
         title={t.pageTitle}
       />
+      <p className="text-bhutanndi-muted m-0 -mt-3 text-[15px] leading-[1.6]">
+        {t.pageLead}
+      </p>
 
-      <Panel className="flex flex-col gap-6">
-        <p className="text-bhutanndi-muted m-0 max-w-[70ch] text-[14px] leading-[1.65]">
-          {returnTo ? `${t.whyNeededForAction} ` : ''}
-          {t.lead}
+      <Panel className="flex flex-col gap-5">
+        {action ? (
+          <p className="text-bhutanndi-strong m-0 text-[15px] leading-[1.6] font-semibold">
+            {blockedActionLine[action]}
+          </p>
+        ) : null}
+        {/* While the request is open, the share list says what is asked; before, the whole body. */}
+        <p className="text-bhutanndi-body m-0 text-[14.5px] leading-[1.65]">
+          {inFlight ? t.kept : t.body}
         </p>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <RequestNotice />
-          <div aria-live="polite" className="flex min-w-0 flex-col gap-4">
-            {state === 'intro' ? (
-              <IntroActions
-                starting={starting}
-                onStart={start}
-                onNoWallet={(): void => setState('no_wallet')}
-              />
-            ) : null}
+        <div aria-live="polite" className="flex min-w-0 flex-col gap-4">
+          {state === 'default' && starting ? <StartingStatus /> : null}
 
-            {(state === 'waiting' || state === 'scanned') && request ? (
-              <ScanArea
-                request={request}
-                scanned={state === 'scanned'}
-                isMobile={isMobile}
-                timeLeft={formatCountdown(secondsLeft(request.expiresAt, now))}
-                onCancel={reset}
-              />
-            ) : null}
-
-            {state === 'approved' ? (
-              <Outcome
-                tone="success"
-                title={
-                  verifiedName
-                    ? t.approvedTitle(verifiedName)
-                    : t.approvedTitleNoName
-                }
-                body={t.approvedBody}
+          {state === 'default' && !starting ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-bhutanndi-strong m-0 basis-full text-[16px] font-semibold">
+                {t.statusHeading.default}
+              </p>
+              <PrimaryButton onClick={start} disabled={starting}>
+                {t.confirm}
+              </PrimaryButton>
+              <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+              <button
+                type="button"
+                className={PLAIN_LINK}
+                onClick={(): void => setState('no_wallet')}
               >
-                <GradientButton className={GROWING_BUTTON} onClick={finish}>
-                  {returnTo ? t.continueBack : t.backToProfile}
-                </GradientButton>
-              </Outcome>
-            ) : null}
+                {t.noWalletLink}
+              </button>
+            </div>
+          ) : null}
 
-            {state === 'declined' ? (
-              <Outcome
-                tone="alert"
-                title={t.declinedTitle}
-                body={t.declinedBody}
-              >
-                <TryAgain
-                  label={t.tryAgain}
-                  onClick={start}
-                  disabled={starting}
-                />
-              </Outcome>
-            ) : null}
+          {inFlight && request ? (
+            <ScanArea
+              request={request}
+              stage={state as 'waiting_scan' | 'waiting_answer' | 'checking'}
+              sameDevice={sameDevice}
+              mock={isIdentityConfirmationMocked}
+              timeLeft={timeLeft}
+              onSimulate={(): void =>
+                mockAdvanceIdentityConfirmation(request.requestId)
+              }
+              onCancel={cancel}
+            />
+          ) : null}
 
-            {state === 'timed_out' ? (
-              <Outcome
-                tone="alert"
-                title={t.timedOutTitle}
-                body={t.timedOutBody}
-              >
-                <TryAgain
-                  label={t.startAgain}
-                  onClick={start}
-                  disabled={starting}
-                />
-              </Outcome>
-            ) : null}
+          {state === 'success' ? (
+            <Outcome
+              tone="success"
+              heading={t.statusHeading.success}
+              actions={
+                <PrimaryButton onClick={goBack}>{t.continue}</PrimaryButton>
+              }
+            >
+              <p className="m-0 font-semibold">
+                {verifiedName ? t.success(verifiedName) : t.successNoName}
+              </p>
+            </Outcome>
+          ) : null}
 
-            {state === 'no_wallet' ? (
-              <Outcome
-                tone="alert"
-                title={t.noWalletTitle}
-                body={t.noWalletBody}
-              >
-                <a
-                  className={`ndi-hairline-btn border-bhutanndi-grid text-bhutanndi-body inline-flex items-center justify-center rounded-xl border px-5 ${GROWING_BUTTON}`}
-                  href={walletStoreLinks.googlePlay}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t.googlePlay}
-                </a>
-                <a
-                  className={`ndi-hairline-btn border-bhutanndi-grid text-bhutanndi-body inline-flex items-center justify-center rounded-xl border px-5 ${GROWING_BUTTON}`}
-                  href={walletStoreLinks.appStore}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t.appStore}
-                </a>
-                <button
-                  type="button"
-                  className="text-bhutanndi-muted text-[13px] font-medium underline-offset-4 hover:underline"
-                  onClick={reset}
-                >
-                  {t.haveItNow}
-                </button>
-              </Outcome>
-            ) : null}
+          {state === 'declined' ? (
+            <Outcome
+              tone="alert"
+              heading={t.statusHeading.declined}
+              safety={safety}
+              actions={tryAgainActions}
+            >
+              <p className="m-0">{t.declined}</p>
+            </Outcome>
+          ) : null}
 
-            {state === 'in_use' ? (
-              <Outcome tone="alert" title={t.inUseTitle} body={t.inUseBody}>
-                <HairlineButton className={GROWING_BUTTON} onClick={finish}>
-                  {t.backToProfile}
-                </HairlineButton>
-              </Outcome>
-            ) : null}
+          {state === 'timed_out' ? (
+            <Outcome
+              tone="alert"
+              heading={t.statusHeading.timedOut}
+              safety={safety}
+              actions={tryAgainActions}
+            >
+              <p className="m-0">{t.timedOut}</p>
+            </Outcome>
+          ) : null}
 
-            {state === 'already_confirmed' ? (
-              <Outcome
-                tone="success"
-                title={t.alreadyConfirmedTitle}
-                body={t.alreadyConfirmedBody}
-              >
-                <GradientButton className={GROWING_BUTTON} onClick={finish}>
-                  {returnTo ? t.continueBack : t.backToProfile}
-                </GradientButton>
-              </Outcome>
-            ) : null}
+          {state === 'service_unavailable' ? (
+            <Outcome
+              tone="alert"
+              heading={t.statusHeading.serviceUnavailable}
+              safety={safety}
+              actions={tryAgainActions}
+            >
+              <p className="m-0">{t.serviceUnavailable}</p>
+            </Outcome>
+          ) : null}
 
-            {state === 'role_account' ? (
-              <Outcome
-                tone="alert"
-                title={t.roleAccountTitle}
-                body={t.roleAccountBody}
-              >
-                <HairlineButton className={GROWING_BUTTON} onClick={finish}>
-                  {t.backToProfile}
-                </HairlineButton>
-              </Outcome>
-            ) : null}
+          {state === 'offline' ? (
+            <Outcome
+              tone="alert"
+              heading={t.statusHeading.offline}
+              safety={safety}
+              actions={
+                <>
+                  <PrimaryButton onClick={start} disabled={starting}>
+                    {t.retry}
+                  </PrimaryButton>
+                  <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+                </>
+              }
+            >
+              <p className="m-0">{t.offline}</p>
+            </Outcome>
+          ) : null}
 
-            {state === 'unavailable' ? (
-              <Outcome
-                tone="alert"
-                title={t.unavailableTitle}
-                body={t.unavailableBody}
-              >
-                <TryAgain
-                  label={t.tryAgain}
-                  onClick={start}
-                  disabled={starting}
-                />
-              </Outcome>
-            ) : null}
-          </div>
+          {state === 'no_wallet' ? (
+            <Outcome
+              tone="alert"
+              heading={t.statusHeading.noWallet}
+              safety={safety}
+              actions={
+                <>
+                  <PrimaryButton onClick={(): void => setState('default')}>
+                    {t.haveItNow}
+                  </PrimaryButton>
+                  <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+                </>
+              }
+            >
+              <p className="m-0">{t.noWallet}</p>
+              <p className="text-bhutanndi-body m-0">
+                {flags?.isPlatformAdmin
+                  ? t.noWalletWhoToAskAdmin
+                  : t.noWalletWhoToAskOfficial}
+              </p>
+              <StoreLinks />
+            </Outcome>
+          ) : null}
+
+          {state === 'already_used' ? (
+            <Outcome
+              tone="alert"
+              heading={t.statusHeading.alreadyUsed}
+              safety={safety}
+              actions={
+                <>
+                  <PrimaryButton onClick={(): void => void logoutUser()}>
+                    {t.signInExisting}
+                  </PrimaryButton>
+                  <a className={PLAIN_LINK} href={`mailto:${ndiSupportEmail}`}>
+                    {t.contactSupport}
+                  </a>
+                </>
+              }
+            >
+              <p className="m-0">{t.alreadyUsed}</p>
+            </Outcome>
+          ) : null}
+
+          {state === 'already_confirmed' || state === 'role_account' ? (
+            <Outcome
+              tone={state === 'already_confirmed' ? 'success' : 'alert'}
+              heading={
+                state === 'already_confirmed'
+                  ? t.statusHeading.alreadyConfirmed
+                  : t.statusHeading.roleAccount
+              }
+              actions={
+                <SecondaryButton onClick={goBack}>
+                  {returnTo ? t.continue : t.backToProfile}
+                </SecondaryButton>
+              }
+            >
+              <p className="m-0">
+                {state === 'already_confirmed'
+                  ? t.alreadyConfirmed
+                  : t.roleAccount}
+              </p>
+            </Outcome>
+          ) : null}
         </div>
       </Panel>
     </div>

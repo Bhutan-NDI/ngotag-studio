@@ -1,17 +1,25 @@
+'use client'
+
 import {
   CONFIRM_IDENTITY_PATH,
   type IdentityProfileFlags,
+  showsSettingsEntry,
 } from '@/features/identity/identityConfirmation'
+
+import React, { useEffect, useState } from 'react'
+import {
+  isIdentityConfirmationMocked,
+  mockProfileFlags,
+} from '@/features/identity/mockIdentityConfirmation'
 
 import { Icon } from '@/components/bhutanndi/ui/icons'
 import Link from 'next/link'
-import React from 'react'
 import { confirmIdentityText as t } from '@/features/identity/strings'
 
 /**
- * The profile's way into "Confirm your identity": a confirmed account says so,
- * any other links to the screen. Nothing for the root account, which is never
- * tied to a person. Shows no name, CID or anchor: only whether it is confirmed.
+ * The account-settings entry to SCR-ONB-06. Offered only while a personal
+ * account is unanchored; absent once it is, and for role accounts such as the
+ * NDI root account (SCR-ONB-06 Disabled). Shows no name, CID or anchor.
  */
 export function IdentityStatusLine({
   flags,
@@ -20,39 +28,26 @@ export function IdentityStatusLine({
   flags: IdentityProfileFlags | null | undefined
   bhutanndi: boolean
 }): React.JSX.Element | null {
-  if (!flags || flags.isRootAccount) {
+  /* Mock data: read after mounting, as it comes from the page URL. */
+  const [mockFlags, setMockFlags] = useState<IdentityProfileFlags | null>(null)
+  useEffect(() => {
+    if (isIdentityConfirmationMocked) {
+      setMockFlags(mockProfileFlags())
+    }
+  }, [])
+
+  if (!showsSettingsEntry(isIdentityConfirmationMocked ? mockFlags : flags)) {
     return null
   }
-  if (flags.isIdentityConfirmed) {
-    return (
-      <p
-        className={`m-0 inline-flex items-center gap-1.5 text-sm ${
-          bhutanndi ? 'text-bhutanndi-accent' : 'text-emerald-600'
-        }`}
-      >
-        <Icon name="shieldCheck" size={15} strokeWidth={1.9} />
-        {t.profileConfirmed}
-      </p>
-    )
-  }
   return (
-    <p
-      className={`m-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm ${
-        bhutanndi ? 'text-bhutanndi-muted' : 'text-muted-foreground'
+    <Link
+      href={CONFIRM_IDENTITY_PATH}
+      className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline ${
+        bhutanndi ? 'text-bhutanndi-accent' : 'text-primary'
       }`}
     >
-      <span className="inline-flex items-center gap-1.5">
-        <Icon name="shieldAlert" size={15} strokeWidth={1.9} />
-        {t.profileNotConfirmed}
-      </span>
-      <Link
-        href={CONFIRM_IDENTITY_PATH}
-        className={`font-semibold underline-offset-4 hover:underline ${
-          bhutanndi ? 'text-bhutanndi-accent' : 'text-primary'
-        }`}
-      >
-        {t.profileConfirmAction}
-      </Link>
-    </p>
+      <Icon name="shieldCheck" size={15} strokeWidth={1.9} />
+      {t.pageTitle}
+    </Link>
   )
 }

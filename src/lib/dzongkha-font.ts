@@ -18,9 +18,9 @@ const notoSerifTibetan = Noto_Serif_Tibetan({
 /** Put on the screen's root element so the stacks below resolve. */
 export const dzongkhaFontVariable = notoSerifTibetan.variable
 
-/** Body text: the theme's body font, then Dzongkha. */
+/** Body text: Studio's body font (`font-sans`, as on <body>), then Dzongkha. */
 export const dzongkhaBodyStack =
-  '[font-family:var(--font-bhutanndi-body,var(--font-sans,ui-sans-serif)),var(--font-dzongkha,serif),sans-serif]'
+  '[font-family:var(--font-sans,ui-sans-serif),var(--font-dzongkha,serif),sans-serif]'
 
 /** Headings: the theme's display font, then Dzongkha. */
 export const dzongkhaDisplayStack =

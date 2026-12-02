@@ -1,24 +1,35 @@
+import {
+  parseBlockedAction,
+  safeReturnTo,
+} from '@/features/identity/identityConfirmation'
+
 import ConfirmIdentity from '@/features/identity/components/ConfirmIdentity'
 import PageContainer from '@/components/layout/page-container'
 import React from 'react'
-import { safeReturnTo } from '@/features/identity/identityConfirmation'
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value
+}
 
 /**
- * Profile → Confirm your identity (SCR-ONB-06). `?returnTo=` brings the person
- * back to the action that needed it; only a Studio path is followed.
+ * SCR-ONB-06 Confirm your identity. From a blocked action (FLOW-ONB-02 E15):
+ * `?returnTo=<path>&action=<invite|approve-invitation|accept-invitation>`,
+ * built with confirmIdentityHref(). Only a Studio path is followed.
  */
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ returnTo?: string | string[] }>
+  searchParams: Promise<{
+    returnTo?: string | string[]
+    action?: string | string[]
+  }>
 }): Promise<React.JSX.Element> {
-  const { returnTo } = await searchParams
+  const params = await searchParams
   return (
     <PageContainer>
       <ConfirmIdentity
-        returnTo={safeReturnTo(
-          Array.isArray(returnTo) ? returnTo[0] : returnTo,
-        )}
+        returnTo={safeReturnTo(first(params.returnTo))}
+        action={parseBlockedAction(first(params.action))}
       />
     </PageContainer>
   )

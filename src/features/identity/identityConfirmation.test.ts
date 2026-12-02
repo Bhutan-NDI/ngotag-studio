@@ -6,104 +6,128 @@ import {
   formatCountdown,
   initialStateFor,
   isIdentityNotConfirmedError,
-  isTerminal,
+  isInFlight,
+  isTransientPollError,
+  parseBlockedAction,
   safeReturnTo,
-  secondsLeft,
-  stateFromErrorCode,
+  showsSettingsEntry,
+  stateFromError,
   stateFromStatus,
 } from './identityConfirmation'
+import { blockedActionLine, confirmIdentityText, safetyLine } from './strings'
 import { describe, expect, it } from 'vitest'
-
-import { confirmIdentityText } from './strings'
 
 const NOW = Date.parse('2026-12-02T10:00:00.000Z')
 const LATER = '2026-12-02T10:05:00.000Z'
 const EARLIER = '2026-12-02T09:59:59.000Z'
 
 describe('stateFromStatus', () => {
-  it('maps each outcome the platform reports', () => {
-    expect(stateFromStatus('confirmed', LATER, NOW)).toBe('approved')
+  it('maps each outcome the platform reports to a SCR-ONB-06 state', () => {
+    expect(stateFromStatus('confirmed', LATER, NOW)).toBe('success')
     expect(stateFromStatus('declined', LATER, NOW)).toBe('declined')
     expect(stateFromStatus('expired', LATER, NOW)).toBe('timed_out')
-    expect(stateFromStatus('identity_in_use', LATER, NOW)).toBe('in_use')
+    expect(stateFromStatus('identity_in_use', LATER, NOW)).toBe('already_used')
   })
 
-  it('keeps waiting, or shows the scan, before the deadline', () => {
-    expect(stateFromStatus('pending', LATER, NOW)).toBe('waiting')
-    expect(stateFromStatus('scanned', LATER, NOW)).toBe('scanned')
+  it('separates waiting to be scanned, waiting for your answer and checking', () => {
+    expect(stateFromStatus('pending', LATER, NOW)).toBe('waiting_scan')
+    expect(stateFromStatus('scanned', LATER, NOW)).toBe('waiting_answer')
+    expect(stateFromStatus('checking', LATER, NOW)).toBe('checking')
   })
 
-  it('times out a request still open after its deadline, or with an unreadable one', () => {
+  it('times out an unanswered request after its deadline, but not one being checked', () => {
     expect(stateFromStatus('pending', EARLIER, NOW)).toBe('timed_out')
     expect(stateFromStatus('scanned', EARLIER, NOW)).toBe('timed_out')
     expect(stateFromStatus('pending', 'not a date', NOW)).toBe('timed_out')
+    expect(stateFromStatus('checking', EARLIER, NOW)).toBe('checking')
   })
 
   it('treats a status it does not know as unavailable, not as success', () => {
-    expect(stateFromStatus('surprise' as never, LATER, NOW)).toBe('unavailable')
+    expect(stateFromStatus('surprise' as never, LATER, NOW)).toBe(
+      'service_unavailable',
+    )
   })
 })
 
-describe('stateFromErrorCode', () => {
+describe('stateFromError', () => {
+  it('reports a request that never reached the platform as offline', () => {
+    expect(
+      stateFromError(
+        new Error('Please check your internet connectivity and try again'),
+      ),
+    ).toBe('offline')
+    expect(stateFromError(undefined)).toBe('offline')
+  })
+
   it('maps the platform error codes', () => {
-    expect(stateFromErrorCode(IDENTITY_ERROR_CODES.inUse)).toBe('in_use')
-    expect(stateFromErrorCode(IDENTITY_ERROR_CODES.alreadyConfirmed)).toBe(
-      'already_confirmed',
-    )
-    expect(stateFromErrorCode(IDENTITY_ERROR_CODES.unavailable)).toBe(
-      'unavailable',
-    )
-    expect(stateFromErrorCode(undefined)).toBe('unavailable')
+    expect(
+      stateFromError({
+        statusCode: 409,
+        errorCode: IDENTITY_ERROR_CODES.inUse,
+      }),
+    ).toBe('already_used')
+    expect(
+      stateFromError({
+        statusCode: 409,
+        errorCode: IDENTITY_ERROR_CODES.alreadyConfirmed,
+      }),
+    ).toBe('already_confirmed')
+    expect(
+      stateFromError({
+        statusCode: 503,
+        errorCode: IDENTITY_ERROR_CODES.unavailable,
+      }),
+    ).toBe('service_unavailable')
+    expect(stateFromError({ statusCode: 500 })).toBe('service_unavailable')
   })
 })
 
-describe('initialStateFor', () => {
-  it('never offers the scan to the root account, which is a role account', () => {
+describe('who is offered the scan', () => {
+  it('never offers it to a role account such as the NDI root account', () => {
     expect(
       initialStateFor({ isRootAccount: true, isIdentityConfirmed: false }),
     ).toBe('role_account')
+    expect(
+      showsSettingsEntry({ isRootAccount: true, isIdentityConfirmed: false }),
+    ).toBe(false)
   })
 
-  it('starts confirmed accounts on that, and everyone else on the notice', () => {
+  it('removes the settings entry once the account is anchored', () => {
     expect(initialStateFor({ isIdentityConfirmed: true })).toBe(
       'already_confirmed',
     )
-    expect(initialStateFor({ isIdentityConfirmed: false })).toBe('intro')
-    expect(initialStateFor(undefined)).toBe('intro')
+    expect(showsSettingsEntry({ isIdentityConfirmed: true })).toBe(false)
+  })
+
+  it('offers it to an unanchored personal account, and not before the profile says so', () => {
+    expect(initialStateFor({ isIdentityConfirmed: false })).toBe('default')
+    expect(showsSettingsEntry({ isIdentityConfirmed: false })).toBe(true)
+    expect(showsSettingsEntry({})).toBe(false)
+    expect(showsSettingsEntry(null)).toBe(false)
   })
 })
 
-describe('isTerminal', () => {
-  it('ends on outcomes, not while a request is open or before one starts', () => {
+describe('isInFlight', () => {
+  it('keeps asking only while a request is open', () => {
     for (const state of [
-      'approved',
+      'waiting_scan',
+      'waiting_answer',
+      'checking',
+    ] as const) {
+      expect(isInFlight(state)).toBe(true)
+    }
+    for (const state of [
+      'default',
+      'success',
       'declined',
       'timed_out',
-      'in_use',
-      'already_confirmed',
-      'unavailable',
-      'role_account',
+      'no_wallet',
+      'already_used',
+      'offline',
+      'service_unavailable',
     ] as const) {
-      expect(isTerminal(state)).toBe(true)
+      expect(isInFlight(state)).toBe(false)
     }
-    for (const state of ['intro', 'waiting', 'scanned', 'no_wallet'] as const) {
-      expect(isTerminal(state)).toBe(false)
-    }
-  })
-})
-
-describe('countdown', () => {
-  it('counts whole seconds down to zero, never below', () => {
-    expect(secondsLeft(LATER, NOW)).toBe(300)
-    expect(secondsLeft(LATER, NOW + 299_500)).toBe(1)
-    expect(secondsLeft(EARLIER, NOW)).toBe(0)
-    expect(secondsLeft('not a date', NOW)).toBe(0)
-  })
-
-  it('formats as minutes and seconds', () => {
-    expect(formatCountdown(245)).toBe('4:05')
-    expect(formatCountdown(0)).toBe('0:00')
-    expect(formatCountdown(-3)).toBe('0:00')
   })
 })
 
@@ -127,11 +151,10 @@ describe('isIdentityNotConfirmedError', () => {
       isIdentityNotConfirmedError(new Error(IDENTITY_NOT_CONFIRMED_ERROR)),
     ).toBe(false)
     expect(isIdentityNotConfirmedError(null)).toBe(false)
-    expect(isIdentityNotConfirmedError('E15')).toBe(false)
   })
 })
 
-describe('returnTo', () => {
+describe('coming from a blocked action', () => {
   it('follows only a path inside Studio', () => {
     expect(safeReturnTo('/invitations/abc?tab=approve')).toBe(
       '/invitations/abc?tab=approve',
@@ -140,28 +163,75 @@ describe('returnTo', () => {
     expect(safeReturnTo('//evil.example')).toBeUndefined()
     expect(safeReturnTo('/\\evil.example')).toBeUndefined()
     expect(safeReturnTo('')).toBeUndefined()
-    expect(safeReturnTo(null)).toBeUndefined()
   })
 
-  it('links to the screen, carrying a safe return path only', () => {
+  it('accepts only the actions it knows', () => {
+    expect(parseBlockedAction('accept-invitation')).toBe('accept-invitation')
+    expect(parseBlockedAction('delete-everything')).toBeUndefined()
+    expect(parseBlockedAction(undefined)).toBeUndefined()
+  })
+
+  it('links with the return path and the action', () => {
     expect(confirmIdentityHref()).toBe(CONFIRM_IDENTITY_PATH)
-    expect(confirmIdentityHref('/invitations/abc')).toBe(
-      `${CONFIRM_IDENTITY_PATH}?returnTo=%2Finvitations%2Fabc`,
+    expect(confirmIdentityHref('/invitations/abc', 'accept-invitation')).toBe(
+      `${CONFIRM_IDENTITY_PATH}?returnTo=%2Finvitations%2Fabc&action=accept-invitation`,
     )
-    expect(confirmIdentityHref('https://evil.example')).toBe(
-      CONFIRM_IDENTITY_PATH,
+    expect(
+      confirmIdentityHref('https://evil.example', 'approve-invitation'),
+    ).toBe(`${CONFIRM_IDENTITY_PATH}?action=approve-invitation`)
+  })
+})
+
+describe('SCR-ONB-06 copy', () => {
+  it('says what is kept before the person approves, in the spec’s words', () => {
+    expect(confirmIdentityText.body).toBe(
+      'We’ll ask your NDI wallet for your name and citizenship ID. We keep your name and a protected reference to your citizenship ID, so this account can only ever be yours.',
+    )
+  })
+
+  it('names the action being unlocked (ONB-02/E15)', () => {
+    expect(blockedActionLine['accept-invitation']).toBe(
+      'To accept this invitation, first confirm your identity.',
+    )
+    expect(blockedActionLine['approve-invitation']).toBe(
+      'To invite or approve agency and administrator invitations, first confirm your identity.',
+    )
+  })
+
+  it('has a safety line for every blocked action', () => {
+    expect(safetyLine['approve-invitation']).toBe('Nothing has been approved.')
+    expect(safetyLine['accept-invitation']).toBe(
+      'Your invitation is still waiting.',
+    )
+    expect(safetyLine.invite).toBeTruthy()
+  })
+
+  it('shows the verified name on success, and never names the other account', () => {
+    expect(confirmIdentityText.success('Karma Wangmo')).toBe(
+      'Confirmed as Karma Wangmo.',
+    )
+    expect(confirmIdentityText.alreadyUsed).toBe(
+      'This identity is already linked to another account.',
     )
   })
 })
 
-describe('copy', () => {
-  it('says what is kept and why, in ADR-001’s words', () => {
-    expect(confirmIdentityText.keptAndWhy).toBe(
-      'We keep your name and a protected reference to your citizenship ID, so this account can only ever be yours.',
-    )
+describe('while the request is open', () => {
+  it('retries a dropped check or one too many this minute, but not a real answer', () => {
+    expect(isTransientPollError(new Error('offline'))).toBe(true)
+    expect(isTransientPollError({ statusCode: 429 })).toBe(true)
+    expect(isTransientPollError({ statusCode: 503 })).toBe(false)
+    expect(
+      isTransientPollError({
+        statusCode: 409,
+        errorCode: IDENTITY_ERROR_CODES.inUse,
+      }),
+    ).toBe(false)
   })
 
-  it('never names the other account when the identity is in use', () => {
-    expect(confirmIdentityText.inUseBody).not.toMatch(/@|email address/i)
+  it('counts down in minutes and seconds, never below zero', () => {
+    expect(formatCountdown(300)).toBe('5:00')
+    expect(formatCountdown(65)).toBe('1:05')
+    expect(formatCountdown(-3)).toBe('0:00')
   })
 })

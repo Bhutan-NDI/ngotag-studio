@@ -42,6 +42,7 @@ interface DisplayUserProfileInfo {
   /** From GET /users/profile (ngotag-platform#157); absent until that ships. */
   isIdentityConfirmed?: boolean
   isRootAccount?: boolean
+  isPlatformAdmin?: boolean
 }
 
 interface IDisplayUserProfileProps {
