@@ -93,7 +93,10 @@ export function ProfileView() {
                     <span className="text-[13.5px] leading-[1.5] text-body">
                       {currentPerson.cidVerified
                         ? "Confirmed with your NDI wallet. This account can only ever be yours."
-                        : "Not confirmed yet. You can be a member, but not verify an organisation or be appointed."}
+                        : currentPerson.platformRole === "admin"
+                          ? /* ADR-001 Amendment 1: an administrator confirms before acting. */
+                            "Not confirmed yet. Confirm your identity before you send or approve an invitation, or propose or approve an accreditation or designation."
+                          : "Not confirmed yet. You can be a member, but you'll need to confirm before you accept an accreditation or designation for your organisation, verify an organisation or be appointed."}
                     </span>
                   </div>
                   {currentPerson.cidVerified ? null : (
