@@ -3,6 +3,7 @@ import {
   classifyInvitationFailure,
   daysLeft,
   inviteeStateOf,
+  readInvitationPage,
   readPlatformAccount,
 } from './invitationContract'
 import { describe, expect, it } from 'vitest'
@@ -103,5 +104,31 @@ describe('readPlatformAccount (GET /users/profile, ngotag-platform #157)', () =>
       isIdentityConfirmed: true,
     })
     expect(readPlatformAccount(null).id).toBeNull()
+  })
+})
+
+describe('readInvitationPage', () => {
+  it('reads the platform page: total, page and items', () => {
+    const page = readInvitationPage({
+      totalItems: 3,
+      pageNumber: 2,
+      pageSize: 2,
+      items: [{ id: 'a' }],
+    })
+    expect(page.totalItems).toBe(3)
+    expect(page.pageNumber).toBe(2)
+    expect(page.pageSize).toBe(2)
+    expect(page.items).toHaveLength(1)
+  })
+
+  it('still reads a bare array', () => {
+    const page = readInvitationPage([{ id: 'a' }, { id: 'b' }])
+    expect(page.totalItems).toBe(2)
+    expect(page.items).toHaveLength(2)
+  })
+
+  it('treats a missing or odd answer as an empty page', () => {
+    expect(readInvitationPage(undefined).items).toEqual([])
+    expect(readInvitationPage({ items: 'x' }).totalItems).toBe(0)
   })
 })

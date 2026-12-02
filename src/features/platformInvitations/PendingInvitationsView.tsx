@@ -24,6 +24,7 @@ import {
   revokeInvitation,
 } from './invitationApi'
 
+import { type ApiResult } from '@/features/signup/signupApi'
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { DataTable } from '@/components/bhutanndi/ui/DataTable'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
@@ -42,6 +43,11 @@ import { useRouter } from 'next/navigation'
 export const INVITE_ROUTE = '/platform/invitations/new'
 
 const copy = invitationCopy.pending
+
+interface Notice {
+  tone: 'success' | 'danger'
+  text: string
+}
 
 const formatDate = (iso: string | null): string => {
   if (!iso) {
@@ -80,6 +86,7 @@ function InvitationRow({
   isMine,
   actionsOff,
   onDone,
+  onNotice,
   onFailed,
   onCorrect,
 }: {
@@ -87,6 +94,7 @@ function InvitationRow({
   isMine: boolean
   actionsOff: boolean
   onDone: (text: string) => void
+  onNotice: (notice: Notice) => void
   onFailed: (problem: InvitationProblem) => void
   onCorrect: () => void
 }): React.JSX.Element {
@@ -105,26 +113,36 @@ function InvitationRow({
   )
   const days = daysLeft(invitation.expiresAt)
 
-  const run = async (
-    action: () => Promise<{
-      ok: boolean
-      failure?: Parameters<typeof classifyInvitationFailure>[0]
-    }>,
+  // PR #159: before approval only the inviter may withdraw an invitation; once
+  // it is sent any platform administrator may cancel it. Only the inviter
+  // resends. The platform enforces this (E1); the screen just doesn't offer
+  // what would be refused.
+  const awaitingApproval = invitation.status === 'PENDING_APPROVAL'
+  const canCancel = awaitingApproval ? isMine : true
+  const canResend = isMine && invitation.status === 'PENDING'
+
+  async function run<T>(
+    action: () => Promise<ApiResult<T>>,
     successText: string,
     after?: () => void,
-  ): Promise<void> => {
+    /** E8: a text when the call worked but the email did not go. */
+    problemWith?: (value: T) => string | null,
+  ): Promise<void> {
     setBusy(true)
     const result = await action()
     setBusy(false)
     if (result.ok) {
       setConfirming(null)
       setReplying(false)
-      if (after) {
+      const problem = problemWith ? problemWith(result.value) : null
+      if (problem) {
+        onNotice({ tone: 'danger', text: problem })
+      } else if (after) {
         after()
       } else {
         onDone(successText)
       }
-    } else if (result.failure) {
+    } else {
       onFailed(classifyInvitationFailure(result.failure))
     }
   }
@@ -254,29 +272,43 @@ function InvitationRow({
                 {copy.replyLabel}
               </HairlineButton>
             ) : null}
-            {invitation.status === 'PENDING' ? (
+            {canResend ? (
               <HairlineButton
                 type="button"
                 disabled={busy}
                 onClick={() =>
-                  void run(() => resendInvitation(invitation.id), copy.resent)
+                  void run(
+                    () => resendInvitation(invitation.id),
+                    copy.resent,
+                    undefined,
+                    (sent) => {
+                      if (sent?.delivered === false) {
+                        return copy.notDelivered(invitation.email)
+                      }
+                      return null
+                    },
+                  )
                 }
               >
                 {copy.resend}
               </HairlineButton>
             ) : null}
-            <HairlineButton
-              type="button"
-              onClick={() => setConfirming('correct')}
-            >
-              {copy.correctAddress}
-            </HairlineButton>
-            <HairlineButton
-              type="button"
-              onClick={() => setConfirming('revoke')}
-            >
-              {copy.revoke}
-            </HairlineButton>
+            {canCancel ? (
+              <>
+                <HairlineButton
+                  type="button"
+                  onClick={() => setConfirming('correct')}
+                >
+                  {copy.correctAddress}
+                </HairlineButton>
+                <HairlineButton
+                  type="button"
+                  onClick={() => setConfirming('revoke')}
+                >
+                  {copy.revoke}
+                </HairlineButton>
+              </>
+            ) : null}
           </div>
         ) : null}
       </td>
@@ -293,10 +325,7 @@ export function PendingInvitationsView(): React.JSX.Element {
   const router = useRouter()
   const { state, reload } = useInvitationList({})
   const myId = usePlatformAccount()?.id ?? null
-  const [notice, setNotice] = useState<{
-    tone: 'success' | 'danger'
-    text: string
-  } | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
 
   const items =
     state.kind === 'ready' || state.kind === 'error' ? state.items : []
@@ -373,6 +402,7 @@ export function PendingInvitationsView(): React.JSX.Element {
                     isMine={myId !== null && invitation.createdBy === myId}
                     actionsOff={stale}
                     onDone={done}
+                    onNotice={setNotice}
                     onFailed={failed}
                     onCorrect={() =>
                       router.push(

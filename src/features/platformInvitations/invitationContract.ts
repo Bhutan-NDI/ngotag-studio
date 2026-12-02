@@ -30,9 +30,10 @@ export interface OrganisationInvitation {
   createDateTime: string
   createdBy: string
   /**
-   * REQUESTED from the list route (not in Annex C): the proposer's and the
-   * questioner's display names, so SCR-INV-02 can name the issuer. Absent
-   * until the platform sends them; the screens fall back to a generic label.
+   * REQUESTED from the list route (not in Annex C, and not in #159): the
+   * proposer's and the questioner's display names, so SCR-INV-02 can name the
+   * issuer. Absent until the platform sends them; the screens fall back to a
+   * generic label.
    */
   createdByName?: string | null
   infoRequestedByName?: string | null
@@ -86,6 +87,35 @@ export interface CreateInvitationResult {
   created: boolean
   /** E8: false when the email could not be delivered; absent while awaiting approval. */
   delivered?: boolean
+}
+
+/** GET /platform/organisation-invitations (PR #159): one page, newest first. */
+export interface InvitationPage {
+  totalItems: number
+  pageNumber: number
+  pageSize: number
+  items: OrganisationInvitation[]
+}
+
+/** Reads a list response; a bare array (the shape first proposed) still works. */
+export const readInvitationPage = (data: unknown): InvitationPage => {
+  if (Array.isArray(data)) {
+    return {
+      totalItems: data.length,
+      pageNumber: 1,
+      pageSize: data.length,
+      items: data as OrganisationInvitation[],
+    }
+  }
+  const page = (data ?? {}) as Partial<InvitationPage>
+  const items = Array.isArray(page.items) ? page.items : []
+  return {
+    totalItems:
+      typeof page.totalItems === 'number' ? page.totalItems : items.length,
+    pageNumber: typeof page.pageNumber === 'number' ? page.pageNumber : 1,
+    pageSize: typeof page.pageSize === 'number' ? page.pageSize : items.length,
+    items,
+  }
 }
 
 export interface CreateInvitationInput {

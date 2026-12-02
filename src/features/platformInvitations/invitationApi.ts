@@ -1,10 +1,11 @@
-import type {
-  CreateInvitationInput,
-  CreateInvitationResult,
-  InvitationKind,
-  InvitationStatus,
-  InviteeView,
-  OrganisationInvitation,
+import {
+  type CreateInvitationInput,
+  type CreateInvitationResult,
+  type InvitationKind,
+  type InvitationStatus,
+  type InviteeView,
+  type OrganisationInvitation,
+  readInvitationPage,
 } from './invitationContract'
 import { axiosGet, axiosPost } from '@/services/apiRequests'
 
@@ -89,9 +90,10 @@ export const respondToInvitation = (
 ): Promise<ApiResult<InviteeView>> => post(path(INVITEE, id), { decision })
 
 /*
- * PROPOSED, not yet in §7.2: the admin list, resend and revoke that SCR-INV-02
- * and SCR-INV-03 need. Sanjeep's proposed shapes, waiting on the Tech Lead's
- * agreement. Until they exist the screens show the list as unavailable.
+ * The admin list, resend and revoke that SCR-INV-02 and SCR-INV-03 need:
+ * agreed by the Tech Lead on 2 Dec (FLOW-ONB-02 §7.2, docs PR #18) and served
+ * by ngotag-platform PR #159. Until that is deployed they answer 404 and the
+ * screens show the list as unavailable.
  */
 
 export interface InvitationListFilter {
@@ -99,18 +101,40 @@ export interface InvitationListFilter {
   kind?: InvitationKind
 }
 
-export const listInvitations = (
+const PAGE_SIZE = 100 // the platform's maximum
+const MAX_PAGES = 20 // a safety stop, 2,000 invitations
+
+/**
+ * Every invitation that matches, newest first. The platform pages its answer
+ * (20 by default, 100 at most), so this reads page after page; a screen that
+ * showed only the first page would hide older items from the approvals queue.
+ */
+export const listInvitations = async (
   filter: InvitationListFilter = {},
 ): Promise<ApiResult<OrganisationInvitation[]>> => {
-  const query = new URLSearchParams()
-  if (filter.status) {
-    query.set('status', filter.status)
+  const all: OrganisationInvitation[] = []
+  for (let pageNumber = 1; pageNumber <= MAX_PAGES; pageNumber += 1) {
+    const query = new URLSearchParams()
+    if (filter.status) {
+      query.set('status', filter.status)
+    }
+    if (filter.kind) {
+      query.set('kind', filter.kind)
+    }
+    query.set('pageNumber', String(pageNumber))
+    query.set('pageSize', String(PAGE_SIZE))
+    // eslint-disable-next-line no-await-in-loop -- each page follows the last
+    const result = await get<unknown>(`${PLATFORM}?${query.toString()}`)
+    if (!result.ok) {
+      return result
+    }
+    const page = readInvitationPage(result.value)
+    all.push(...page.items)
+    if (page.items.length === 0 || all.length >= page.totalItems) {
+      break
+    }
   }
-  if (filter.kind) {
-    query.set('kind', filter.kind)
-  }
-  const qs = query.toString()
-  return get(`${PLATFORM}${qs ? `?${qs}` : ''}`)
+  return { ok: true, value: all }
 }
 
 export const resendInvitation = (
