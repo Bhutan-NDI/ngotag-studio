@@ -250,9 +250,24 @@ export function isIdentityNotConfirmedError(error: unknown): boolean {
   )
 }
 
+const RETURN_BASE = 'http://studio.invalid'
+
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code < 32 || code === 127) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * Only a path inside Studio is followed after confirming, so a crafted link
- * cannot send the person to another site.
+ * cannot send the person to another site. Control characters are refused
+ * outright: the URL parser drops tabs and newlines, so "/\t/evil.example"
+ * would otherwise become "//evil.example". What is left is parsed against a
+ * placeholder origin, and kept only if it stays on it.
  */
 export function safeReturnTo(
   value: string | null | undefined,
@@ -261,11 +276,53 @@ export function safeReturnTo(
     !value ||
     !value.startsWith('/') ||
     value.startsWith('//') ||
-    value.includes('\\')
+    value.includes('\\') ||
+    hasControlCharacter(value)
   ) {
     return undefined
   }
-  return value
+  try {
+    const url = new URL(value, RETURN_BASE)
+    if (url.origin !== RETURN_BASE) {
+      return undefined
+    }
+    return `${url.pathname}${url.search}${url.hash}`
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The blocked action a request refused with E15 was attempting, from its
+ * method and address, so the screen can name it (SCR-ONB-06 Body from a
+ * blocked action) and show the matching safety line. These are the routes the
+ * platform checks P9 on (organisation invitations); anything else is unknown
+ * and the screen shows its account-settings version.
+ */
+export function blockedActionFromRequest(
+  method: string | undefined,
+  url: string | undefined,
+): BlockedAction | undefined {
+  if (!url || method?.toUpperCase() !== 'POST') {
+    return undefined
+  }
+  let path = ''
+  try {
+    path = new URL(url, RETURN_BASE).pathname
+  } catch {
+    return undefined
+  }
+  const trimmed = path.replace(/\/+$/, '')
+  if (trimmed.endsWith('/platform/organisation-invitations')) {
+    return 'invite'
+  }
+  if (/\/platform\/organisation-invitations\/[^/]+\/[^/]+$/.test(trimmed)) {
+    return 'approve-invitation'
+  }
+  if (/\/users\/organisation-invitations\/[^/]+$/.test(trimmed)) {
+    return 'accept-invitation'
+  }
+  return undefined
 }
 
 /**

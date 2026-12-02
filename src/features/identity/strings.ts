@@ -26,30 +26,28 @@ export const confirmIdentityText = {
   // NOT IN SPEC: the spec asks the QR code or deep link to name NDI as the party
   // asking; the name must match what the wallet shows (§3.4 Authority attribution).
   askingParty: 'Bhutan NDI',
+  // "Citizenship ID" is kept to the SPEC body, the one sentence UXD-06 and
+  // UXD-61 allow it in; the copy below says "ID number" instead.
   waitingScan: (party: string): string =>
-    `${party} is asking for your name and citizenship ID. Scan this code with your NDI wallet app.`,
+    `${party} is asking for your name and ID number. Scan this code with your NDI wallet app.`,
   waitingScanSameDevice: (party: string): string =>
-    `${party} is asking for your name and citizenship ID.`,
+    `${party} is asking for your name and ID number.`,
   openWallet: 'Open the NDI wallet app',
   qrLabel: 'QR code for the Bhutan NDI identity request',
   waitingIndicator: 'Waiting for the request to be scanned…',
 
   // NOT IN SPEC: the request screen's layout and copy, from the Entity Wallet
-  // prototype (SCR-ACC-ID). The spec body is split here: the share list says
-  // what is asked, `kept` says what is kept.
+  // prototype (SCR-ACC-ID). The SPEC body stays above the share list in every
+  // state, so the share list and the rest avoid "citizenship ID".
   pageLead:
     'You need to confirm your identity once, before you send, approve, propose or accept an invitation, an accreditation or a designation.',
-  kept: 'We keep your name and a protected reference to your citizenship ID, so this account can only ever be yours.',
   requestTitle: 'Bhutan NDI is asking who you are',
   requestPurpose: 'Approve the request in your NDI wallet app.',
   sharingHeading: 'What you will share',
-  sharing: [
-    'Your full name, as it is on your citizen ID',
-    'Your citizenship ID number',
-  ],
+  sharing: ['Your full name, as it is on your ID', 'Your ID number'],
   notSharingHeading: 'Not shared',
   notSharing: [
-    'Your date of birth, gender or anything else on your citizen ID',
+    'Your date of birth, gender or anything else on your ID',
     'Anything else in your NDI wallet',
   ],
   walletNeverReceives:

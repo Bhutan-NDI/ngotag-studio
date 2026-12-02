@@ -9,6 +9,7 @@ import {
 } from './axiosIntercepter'
 
 import {
+  blockedActionFromRequest,
   confirmIdentityHref,
   isIdentityNotConfirmedError,
 } from '@/features/identity/identityConfirmation'
@@ -54,19 +55,29 @@ const notifyMarketplaceGate = (code?: string, message?: string): void => {
 // An action refused because the account hasn't confirmed its identity
 // (FLOW-ONB-02 E15): point to "Confirm your identity", which brings the person
 // back here once it is done. Any screen gets this, so the invitation,
-// accreditation and designation screens need nothing of their own.
-const notifyIdentityNeeded = (error: unknown): void => {
+// accreditation and designation screens need nothing of their own. The
+// refused request says which action it was, so the screen can name it.
+const notifyIdentityNeeded = (
+  error: unknown,
+  response: AxiosResponse,
+): void => {
   if (!isIdentityNotConfirmedError(error) || typeof window === 'undefined') {
     return
   }
   const { pathname, search } = window.location
+  const action = blockedActionFromRequest(
+    response.config?.method,
+    response.config?.url,
+  )
   toast.error(confirmIdentityText.neededToast, {
     id: 'identity-not-confirmed',
     duration: 10000,
     action: {
       label: confirmIdentityText.neededToastAction,
       onClick: () => {
-        window.location.assign(confirmIdentityHref(`${pathname}${search}`))
+        window.location.assign(
+          confirmIdentityHref(`${pathname}${search}`, action),
+        )
       },
     },
   })
@@ -102,7 +113,7 @@ const HandleResponse = (
     // ORG_AGENT_MIGRATING, STEP_UP_REQUIRED) in `error`, not `code`.
     error.errorCode = body?.error
     notifyMarketplaceGate(body?.code, body?.message)
-    notifyIdentityNeeded(error)
+    notifyIdentityNeeded(error, responseData)
     // The org is mid-move: show the paused banner wherever this happened
     // (SCR-WM-08). Caught here because most API wrappers drop the status.
     if (

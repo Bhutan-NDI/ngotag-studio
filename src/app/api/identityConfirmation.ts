@@ -15,8 +15,8 @@ import { getHeaderConfigs } from '@/config/GetHeaderConfigs'
 /**
  * "Confirm your identity" calls. The routes are the proposal in
  * src/features/identity/identityConfirmation.ts until the platform endpoint
- * exists, and mock data while NEXT_PUBLIC_IDENTITY_CONFIRMATION_MOCK is not
- * 'false' (see src/features/identity/mockIdentityConfirmation.ts). Errors are
+ * exists, and mock data while NEXT_PUBLIC_IDENTITY_CONFIRMATION_MOCK is
+ * 'true' (see src/features/identity/mockIdentityConfirmation.ts). Errors are
  * thrown as the API helpers raise them: `statusCode`, and the platform's code
  * in `errorCode` (e.g. IDENTITY_IN_USE_BY_ANOTHER_ACCOUNT).
  */

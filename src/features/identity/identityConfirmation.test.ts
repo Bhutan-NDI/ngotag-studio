@@ -2,6 +2,7 @@ import {
   CONFIRM_IDENTITY_PATH,
   IDENTITY_ERROR_CODES,
   IDENTITY_NOT_CONFIRMED_ERROR,
+  blockedActionFromRequest,
   confirmIdentityHref,
   formatCountdown,
   initialStateFor,
@@ -163,6 +164,43 @@ describe('coming from a blocked action', () => {
     expect(safeReturnTo('//evil.example')).toBeUndefined()
     expect(safeReturnTo('/\\evil.example')).toBeUndefined()
     expect(safeReturnTo('')).toBeUndefined()
+  })
+
+  it('refuses a tab, newline or other control character the URL parser would drop', () => {
+    expect(safeReturnTo('/\t/evil.example')).toBeUndefined()
+    expect(safeReturnTo('/\n/evil.example')).toBeUndefined()
+    expect(safeReturnTo('/\r/evil.example')).toBeUndefined()
+    expect(safeReturnTo('/\u0000/evil.example')).toBeUndefined()
+    expect(safeReturnTo('/\u007f/evil.example')).toBeUndefined()
+    expect(safeReturnTo('/dashboard#top')).toBe('/dashboard#top')
+  })
+
+  it('names the action from the request the platform refused with E15', () => {
+    expect(
+      blockedActionFromRequest(
+        'post',
+        'https://api.example/v1/platform/organisation-invitations',
+      ),
+    ).toBe('invite')
+    expect(
+      blockedActionFromRequest(
+        'post',
+        '/platform/organisation-invitations/0b6f/approve',
+      ),
+    ).toBe('approve-invitation')
+    expect(
+      blockedActionFromRequest(
+        'POST',
+        '/users/organisation-invitations/0b6f?x=1',
+      ),
+    ).toBe('accept-invitation')
+    expect(
+      blockedActionFromRequest('get', '/users/organisation-invitations/0b6f'),
+    ).toBeUndefined()
+    expect(
+      blockedActionFromRequest('post', '/orgs/abc/credentials'),
+    ).toBeUndefined()
+    expect(blockedActionFromRequest(undefined, undefined)).toBeUndefined()
   })
 
   it('accepts only the actions it knows', () => {

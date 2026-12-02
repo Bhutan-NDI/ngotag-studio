@@ -84,8 +84,8 @@ export default function ConfirmIdentity({
   const [starting, setStarting] = useState(false)
   /* Whether the profile has said which state to start in (or can't say). */
   const [profileChecked, setProfileChecked] = useState(false)
-  const autoStarted = useRef(false)
-  const polling = useRef(false)
+  /* The open request; a late answer for any other (e.g. one cancelled) is ignored. */
+  const currentRequestId = useRef<string | null>(null)
 
   const back = returnTo ?? '/profile'
   const safety = action ? safetyLine[action] : undefined
@@ -137,9 +137,11 @@ export default function ConfirmIdentity({
     setVerifiedName(undefined)
     try {
       const started = await startIdentityConfirmation()
+      currentRequestId.current = started.requestId
       setRequest(started)
       setState('waiting_scan')
     } catch (error) {
+      currentRequestId.current = null
       setRequest(null)
       setState(stateFromError(error))
     } finally {
@@ -148,19 +150,12 @@ export default function ConfirmIdentity({
   }, [])
 
   /*
-   * Opening the screen opens the request: the QR code shows straight away,
-   * under the privacy sentence, and nothing is shared until the person
-   * approves in the wallet. Once only: after Cancel, "Confirm with my NDI
-   * wallet" starts it again.
+   * Nothing is sent on arrival: the screen opens on Default, and the request
+   * goes out only when the person chooses "Confirm with my NDI wallet"
+   * (SCR-ONB-06, Proof request sent).
    */
-  useEffect(() => {
-    if (profileChecked && state === 'default' && !autoStarted.current) {
-      autoStarted.current = true
-      void start()
-    }
-  }, [profileChecked, state, start])
-
   const cancel = (): void => {
+    currentRequestId.current = null
     setRequest(null)
     setState('default')
   }
@@ -188,13 +183,22 @@ export default function ConfirmIdentity({
     if (!inFlight || !request) {
       return
     }
+    const { requestId } = request
+    /* Per request: a call still out for an earlier one neither blocks this one nor lands on it. */
+    let busy = false
+    let stopped = false
+    const isStale = (): boolean =>
+      stopped || currentRequestId.current !== requestId
     const timer = setInterval(async () => {
-      if (polling.current) {
+      if (busy) {
         return
       }
-      polling.current = true
+      busy = true
       try {
-        const result = await getIdentityConfirmation(request.requestId)
+        const result = await getIdentityConfirmation(requestId)
+        if (isStale()) {
+          return
+        }
         const next = stateFromStatus(
           result.status,
           request.expiresAt,
@@ -205,6 +209,9 @@ export default function ConfirmIdentity({
         }
         setState((current) => (isInFlight(current) ? next : current))
       } catch (error) {
+        if (isStale()) {
+          return
+        }
         /*
          * A dropped poll, or one too many this minute (429), is retried on the
          * next tick; only a definite answer ends it, or the deadline passing.
@@ -216,10 +223,13 @@ export default function ConfirmIdentity({
           setState((current) => (isInFlight(current) ? 'timed_out' : current))
         }
       } finally {
-        polling.current = false
+        busy = false
       }
     }, STATUS_POLL_MS)
-    return (): void => clearInterval(timer)
+    return (): void => {
+      stopped = true
+      clearInterval(timer)
+    }
   }, [inFlight, request])
 
   /* Success returns to the blocked action by itself after a short pause. */
@@ -261,15 +271,15 @@ export default function ConfirmIdentity({
             {blockedActionLine[action]}
           </p>
         ) : null}
-        {/* While the request is open, the share list says what is asked; before, the whole body. */}
+        {/* SPEC body in every state: what is asked and kept, before the person approves. */}
         <p className="text-bhutanndi-body m-0 text-[14.5px] leading-[1.65]">
-          {inFlight ? t.kept : t.body}
+          {t.body}
         </p>
 
         <div aria-live="polite" className="flex min-w-0 flex-col gap-4">
           {state === 'default' && starting ? <StartingStatus /> : null}
 
-          {state === 'default' && !starting ? (
+          {state === 'default' && !starting && profileChecked ? (
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-bhutanndi-strong m-0 basis-full text-[16px] font-semibold">
                 {t.statusHeading.default}

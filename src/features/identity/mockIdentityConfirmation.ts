@@ -11,8 +11,10 @@ import {
  * (#157). Nothing here calls the platform or holds real data: the request is
  * fake and the name is made up.
  *
- * On while NEXT_PUBLIC_IDENTITY_CONFIRMATION_MOCK is not 'false'. Remove this
- * file, and the checks for it, once the endpoints exist.
+ * Off unless NEXT_PUBLIC_IDENTITY_CONFIRMATION_MOCK is 'true' (set in
+ * .env.sample for local development), so an environment that leaves it out
+ * calls the platform. Remove this file, and the checks for it, once the
+ * endpoints exist.
  *
  * Nothing is remembered: the profile always shows the entry (unless the page
  * has `?mock=already-confirmed` or `?mock=root`), so it can be tried again.
@@ -31,7 +33,7 @@ import {
  * `&returnTo=/dashboard` to see the screen as reached from a blocked action.
  */
 export const isIdentityConfirmationMocked =
-  process.env.NEXT_PUBLIC_IDENTITY_CONFIRMATION_MOCK !== 'false'
+  process.env.NEXT_PUBLIC_IDENTITY_CONFIRMATION_MOCK === 'true'
 
 export type MockScenario =
   | 'approve'
