@@ -8,11 +8,12 @@ import {
   walletStoreLinks,
 } from '@/features/identity/strings'
 
+import { CornerBrackets } from '@/components/modal/QrScanDialogParts'
 import { Icon } from '@/components/bhutanndi/ui/icons'
 import QRCode from 'react-qr-code'
 import React from 'react'
-import { bhutanndiFaviconPath } from '@/config/CommonConstant'
 import { dzongkhaDisplayStack } from '@/lib/dzongkha-font'
+import { getActiveQrMarkPath } from '@/lib/active-theme'
 
 const c = t.scanCard
 
@@ -115,32 +116,38 @@ export function NdiScanCard({
       </h2>
 
       <div className="flex flex-col items-center gap-3">
+        {/* The QR frame used across Studio (QrScanDialog): white, green corner brackets, the NDI mark. */}
         <div
-          className="relative w-[240px] max-w-full rounded-[22px] border-[4px] bg-white p-4 transition-opacity"
-          style={{ borderColor: NDI_MINT, opacity: dimmed ? 0.35 : 1 }}
+          className="relative flex h-[244px] w-[244px] max-w-full shrink-0 items-center justify-center rounded-[18px] bg-white p-[18px] transition-opacity"
+          style={{
+            opacity: dimmed ? 0.35 : 1,
+            boxShadow:
+              'inset 0 1px 0 rgba(255,255,255,0.6), 0 6px 22px color-mix(in srgb, var(--primary) 10%, transparent), 0 0 40px color-mix(in srgb, var(--primary) 8%, transparent)',
+          }}
         >
+          <CornerBrackets />
           <QRCode
             value={proofRequestURL}
             level="H"
-            size={200}
-            style={{ width: '100%', height: 'auto', display: 'block' }}
+            size={208}
+            fgColor="#0F0F1D"
+            bgColor="#ffffff"
+            style={{ height: 'auto', maxWidth: '100%', width: '100%' }}
             aria-label={t.qrLabel}
             role="img"
           />
-          <span
+          <div
             aria-hidden="true"
-            className="absolute top-1/2 left-1/2 flex h-[60px] w-[60px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[4px] border-white"
-            style={{ background: '#16302a' }}
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+            style={{ filter: 'drop-shadow(0 2px 12px rgba(12,12,26,0.20))' }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- a small static mark */}
             <img
-              src={bhutanndiFaviconPath}
+              src={getActiveQrMarkPath()}
               alt=""
-              width={36}
-              height={36}
-              className="h-9 w-9"
+              className="h-[58px] w-[58px] object-contain"
             />
-          </span>
+          </div>
         </div>
         {mock ? (
           <p className="text-bhutanndi-faint m-0 text-[13px]">
