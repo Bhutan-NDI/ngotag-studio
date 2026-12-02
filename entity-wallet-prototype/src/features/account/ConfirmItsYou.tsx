@@ -75,7 +75,12 @@ export function ConfirmItsYouStep({
   waiting,
   askWho = "NDI support",
   lead,
+  direct = false,
 }: {
+  /** The person has already chosen to confirm (they pressed a button that says
+   *  so, in account settings): skip the intro and show the scan at once. The
+   *  privacy sentence stays above it, still before they approve anything. */
+  direct?: boolean;
   /** In place of "To <task>, NDI needs to know it's you…", where the step
    *  is the page itself (account settings) rather than part of a task. */
   lead?: ReactNode;
@@ -94,7 +99,7 @@ export function ConfirmItsYouStep({
 }) {
   /* Default first (SCR-ONB-06): why, what is kept, and the button. */
   const router = useRouter();
-  const [stage, setStage] = useState<ConfirmStage>("intro");
+  const [stage, setStage] = useState<ConfirmStage>(direct ? "idle" : "intro");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const clear = () => {
     timers.current.forEach(clearTimeout);
@@ -169,14 +174,31 @@ export function ConfirmItsYouStep({
   const failed = failure[stage];
 
   return (
-    <div className="flex flex-col gap-4 rounded-[14px] border border-[var(--ndi-mint-40)] px-4 py-4" style={{ background: "var(--ndi-mint-08)" }}>
+    <div
+      className={
+        direct
+          ? /* On its own page the panel is already the card. */
+            "flex flex-col gap-4"
+          : "flex flex-col gap-4 rounded-[14px] border border-[var(--ndi-mint-40)] px-4 py-4"
+      }
+      style={direct ? undefined : { background: "var(--ndi-mint-08)" }}
+    >
       <div className="flex flex-col gap-1">
-        <p className="m-0 font-display text-[15px] font-semibold text-strong">Confirm your identity</p>
-        <p className="m-0 max-w-[64ch] text-[13.5px] leading-[1.6] text-body">{lead ?? <>To {task}, first confirm your identity.</>}</p>
-        {/* Before the person approves, not after (ADR-001 Transparency). */}
-        <p className="m-0 max-w-[64ch] text-[13px] leading-[1.6] text-muted">
-          We&rsquo;ll ask your NDI wallet for your name and citizenship ID. We keep your name and a protected reference to your citizenship
-          ID, so this account can only ever be yours.
+        {/* On its own page the title and the button the person pressed already
+            say why they are here, so the heading and the lead line are left
+            out; the privacy sentence below is not (ADR-001). */}
+        {direct ? null : (
+          <>
+            <p className="m-0 font-display text-[15px] font-semibold text-strong">Confirm your identity</p>
+            <p className="m-0 max-w-[64ch] text-[13.5px] leading-[1.6] text-body">{lead ?? <>To {task}, first confirm your identity.</>}</p>
+          </>
+        )}
+        {/* Before the person approves, not after (ADR-001 Transparency). On its
+            own page the scan beside it already lists what is asked, so only
+            what is kept is said here. */}
+        <p className={`m-0 ${direct ? "" : "max-w-[64ch]"} text-[13px] leading-[1.6] text-muted`}>
+          {direct ? null : <>We&rsquo;ll ask your NDI wallet for your name and citizenship ID. </>}
+          We keep your name and a protected reference to your citizenship ID, so this account can only ever be yours.
         </p>
       </div>
 

@@ -117,7 +117,19 @@ export function AccountConfirmIdentityView() {
   return (
     <AppShell>
       <div className="flex flex-col gap-5">
-        <PageHeader crumbs={[{ label: "Profile", href: "/profile" }, { label: "Confirm your identity" }]} title="Confirm your identity" />
+        <PageHeader
+          crumbs={[{ label: "Profile", href: "/profile" }, { label: "Confirm your identity" }]}
+          title="Confirm your identity"
+          subtitle={
+            harness.developer && !forced && !roleAccount && !currentPerson.cidVerified
+              ? "You need to confirm your identity once, before you send, approve, propose or accept an invitation, an accreditation or a designation."
+              : undefined
+          }
+        />
+        {/* One short task: on a wide screen the scan, what is shared and the
+            status would otherwise stretch across the page with empty space
+            inside every box. */}
+        <div className="w-full max-w-[920px]">
         <Panel>
           <div className="relative z-[4] flex flex-col gap-4">
             {hydrated && roleAccount && !forced ? (
@@ -150,7 +162,7 @@ export function AccountConfirmIdentityView() {
                      actions show, with every state. */
                   <ConfirmItsYouStep
                     task="confirm your account"
-                    lead="One scan with your NDI wallet, once, for this account. You need it before you propose, approve, send or accept an invitation, an accreditation or a designation — or you can do it then, when you press the button."
+                    direct
                     waiting=""
                     verifiedName={currentPerson.name}
                     onConfirmed={() => {
@@ -178,6 +190,7 @@ export function AccountConfirmIdentityView() {
             )}
           </div>
         </Panel>
+        </div>
       </div>
     </AppShell>
   );

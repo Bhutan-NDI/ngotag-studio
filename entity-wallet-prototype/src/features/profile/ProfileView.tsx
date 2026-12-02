@@ -29,7 +29,7 @@ const TABS: TabItem[] = [
  * else. It now reads the person the console is being driven as.
  */
 export function ProfileView() {
-  const { resetDemo, currentPerson } = useDemo();
+  const { resetDemo, currentPerson, harness } = useDemo();
   const [tab, setTab] = useState("profile");
   const [first, ...rest] = currentPerson.name.split(" ");
   const last = rest.join(" ");
@@ -101,7 +101,9 @@ export function ProfileView() {
                   </div>
                   {currentPerson.cidVerified ? null : (
                     <Link href="/account/confirm-identity">
-                      <HairlineButton>Confirm your identity</HairlineButton>
+                      {/* Developers' phase: the button names what happens and
+                          goes straight to the scan, with no step between. */}
+                      <HairlineButton>{harness.developer ? "Confirm with my NDI wallet" : "Confirm your identity"}</HairlineButton>
                     </Link>
                   )}
                 </div>

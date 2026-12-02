@@ -315,7 +315,7 @@ export function WalletHandoff({
         </div>
       </div>
     </div>
-  );
+  );
 }
 
 /**
@@ -516,11 +516,11 @@ function ScanCard({
         <p className="font-display text-[13px] font-semibold text-accent">Get support</p>
         <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[13px] text-body">
           <a href="mailto:ndifeedback@bhutanndi.bt" className="ndi-plainlink inline-flex items-center gap-1.5">
-            <Icon name="mail" size={14} strokeWidth={2} className="text-accent" />
+            <img src="/media/icons/support-mail.png" alt="" width={20} height={14} className="h-auto w-[15px] flex-none" />
             ndifeedback@bhutanndi.bt
           </a>
           <a href="tel:1199" className="ndi-plainlink inline-flex items-center gap-1.5">
-            <Icon name="phone" size={14} strokeWidth={2} className="text-accent" />
+            <img src="/media/icons/support-phone.png" alt="" width={20} height={20} className="h-[15px] w-[15px] flex-none" />
             1199
           </a>
         </p>
