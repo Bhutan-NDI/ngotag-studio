@@ -6,6 +6,7 @@ import {
   type InviteeView,
   type OrganisationInvitation,
   dedupeById,
+  isLastPage,
   readInvitationPage,
 } from './invitationContract'
 import { axiosGet, axiosPost } from '@/services/apiRequests'
@@ -131,7 +132,7 @@ export const listInvitations = async (
     }
     const page = readInvitationPage(result.value)
     all.push(...page.items)
-    if (page.items.length === 0 || all.length >= page.totalItems) {
+    if (isLastPage(page, all.length, PAGE_SIZE)) {
       break
     }
   }

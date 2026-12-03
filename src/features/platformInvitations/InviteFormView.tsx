@@ -1,17 +1,19 @@
 'use client'
 
 import {
-  FIELD_BLOCK_CLASS,
-  FIELD_CLASS,
-  LABEL_CLASS,
-} from '@/components/bhutanndi/ui/formStyles'
-import {
+  type CreateInvitationResult,
   type InvitationKind,
   type InvitationProblem,
   type InvitationPurpose,
   classifyInvitationFailure,
 } from './invitationContract'
+import {
+  FIELD_BLOCK_CLASS,
+  FIELD_CLASS,
+  LABEL_CLASS,
+} from '@/components/bhutanndi/ui/formStyles'
 import React, { useState } from 'react'
+import { createInvitation, revokeInvitation } from './invitationApi'
 import { invitationCopy, purposeLabel } from '@/config/copy/invitations'
 import { useRouter, useSearchParams } from 'next/navigation'
 
@@ -20,11 +22,11 @@ import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { IdentityRequired } from './IdentityRequired'
 import Link from 'next/link'
+import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { Select } from '@/components/bhutanndi/ui/Select'
 import { adminProblemMessage } from './invitationMessages'
-import { createInvitation } from './invitationApi'
 import { emailRegex } from '@/config/CommonConstant'
 import { usePlatformAccount } from './usePlatformAccount'
 
@@ -63,6 +65,28 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 type Outcome = { tone: 'success' | 'danger'; message: string } | null
 
+/** What to tell the admin about an invitation that was just sent or queued. */
+function sentOutcome({
+  invitation,
+  created,
+  delivered,
+}: CreateInvitationResult): NonNullable<Outcome> {
+  if (!created) {
+    return { tone: 'success', message: copy.alreadyLive }
+  }
+  if (invitation.status === 'PENDING_APPROVAL') {
+    return { tone: 'success', message: copy.sentQueued }
+  }
+  if (delivered === false) {
+    // E8 is not an error: the invitation exists, the email didn't arrive.
+    return {
+      tone: 'danger',
+      message: copy.sentNotDelivered(invitation.email),
+    }
+  }
+  return { tone: 'success', message: copy.sentDelivered }
+}
+
 /**
  * SCR-INV-01 — Invite someone, for Kind O (an agency official) and Kind A
  * (a platform administrator). Makes the consequence legible before sending:
@@ -88,6 +112,9 @@ export function InviteFormView(): React.JSX.Element {
   // "Correct the address" on SCR-INV-03 cancels the old invitation and opens
   // this form with everything but the address filled in again.
   const prefill = useSearchParams()
+  // The invitation this one corrects: cancelled only once the new one exists,
+  // so leaving the form leaves it as it was.
+  const replaces = prefill.get('replaces')
   const prefillPurpose = prefill.get('purpose') as InvitationPurpose | null
   const [kind, setKind] = useState<InvitationKind>(
     prefill.get('kind') === 'PLATFORM_ADMIN'
@@ -166,26 +193,29 @@ export function InviteFormView(): React.JSX.Element {
             }
           : { kind, email: email.trim() },
     )
-    setBusy(false)
 
     if (result.ok) {
-      const { invitation, created, delivered } = result.value
-      if (!created) {
-        setOutcome({ tone: 'success', message: copy.alreadyLive })
-      } else if (invitation.status === 'PENDING_APPROVAL') {
-        setOutcome({ tone: 'success', message: copy.sentQueued })
-      } else if (delivered === false) {
-        // E8 is not an error: the invitation exists, the email didn't arrive.
-        setOutcome({
-          tone: 'danger',
-          message: copy.sentNotDelivered(invitation.email),
-        })
-      } else {
-        setOutcome({ tone: 'success', message: copy.sentDelivered })
+      const { invitation } = result.value
+      let outcomeNow = sentOutcome(result.value)
+      // A correction: the new invitation exists, so the original can go. A
+      // failure here leaves both open, which the admin is told.
+      if (replaces && invitation.id !== replaces) {
+        const cancelled = await revokeInvitation(replaces)
+        outcomeNow = {
+          tone: cancelled.ok ? outcomeNow.tone : 'danger',
+          message: `${outcomeNow.message} ${
+            cancelled.ok
+              ? copy.correctedOriginalCancelled
+              : copy.correctedOriginalStillOpen
+          }`,
+        }
       }
+      setBusy(false)
+      setOutcome(outcomeNow)
       return
     }
 
+    setBusy(false)
     const found = classifyInvitationFailure(result.failure)
     if (found === 'E3') {
       setFieldErrors({ email: adminProblemMessage(found) })
@@ -210,6 +240,17 @@ export function InviteFormView(): React.JSX.Element {
 
   const platformMessage =
     problem && problem !== 'E15' ? adminProblemMessage(problem) : null
+
+  // Which form to show (root's custodian form or the usual one) and whether
+  // identity is confirmed depend on who is signed in, so nothing is drawn, and
+  // nothing can be sent, before the account is known.
+  if (account === undefined) {
+    return (
+      <div className="flex justify-center p-10">
+        <Loader />
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -244,6 +285,11 @@ export function InviteFormView(): React.JSX.Element {
                 }
                 onDismiss={() => setOutcome(null)}
               />
+            ) : null}
+            {replaces && !outcome ? (
+              <p className="border-bhutanndi-grid text-bhutanndi-body m-0 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-4 py-3 text-[13.5px] leading-[1.55]">
+                {copy.correctingNotice}
+              </p>
             ) : null}
             {problem === 'E15' || needsIdentity ? (
               <IdentityRequired action="create" />

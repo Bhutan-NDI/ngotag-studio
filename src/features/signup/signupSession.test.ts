@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  isInvitationReturn,
   originQuery,
   pickOrigin,
   signInAfterSignUp,
@@ -44,6 +45,26 @@ describe('origin helpers', () => {
     expect(origin).toEqual({ redirectTo: '/x' })
     expect(originQuery(origin)).toBe('?redirectTo=%2Fx')
     expect(originQuery({})).toBe('')
+  })
+})
+
+describe('isInvitationReturn', () => {
+  it('recognises a return to an agency or administrator invitation', () => {
+    expect(isInvitationReturn('/organisation-invitations/abc')).toBe(true)
+    expect(isInvitationReturn('/organisation-invitations/abc/accepted')).toBe(
+      true,
+    )
+  })
+
+  it('is not fooled by other paths, other origins or nothing', () => {
+    expect(isInvitationReturn(null)).toBe(false)
+    expect(isInvitationReturn('/marketplace/landing')).toBe(false)
+    expect(isInvitationReturn('//evil.test/organisation-invitations/x')).toBe(
+      false,
+    )
+    expect(
+      isInvitationReturn('https://evil.test/organisation-invitations/x'),
+    ).toBe(false)
   })
 })
 

@@ -63,9 +63,16 @@ const formatDate = (iso: string | null): string => {
       })
 }
 
-/** The form fields a corrected invitation keeps; the address is re-entered. */
+/**
+ * The form fields a corrected invitation keeps; the address is re-entered.
+ * `replaces` names the invitation to withdraw once the new one exists, so
+ * abandoning the form leaves the original in place.
+ */
 const correctionQuery = (invitation: OrganisationInvitation): string => {
-  const params = new URLSearchParams({ kind: invitation.kind })
+  const params = new URLSearchParams({
+    kind: invitation.kind,
+    replaces: invitation.id,
+  })
   if (invitation.orgName) {
     params.set('orgName', invitation.orgName)
   }
@@ -98,9 +105,7 @@ function InvitationRow({
   onFailed: (problem: InvitationProblem) => void
   onCorrect: () => void
 }): React.JSX.Element {
-  const [confirming, setConfirming] = useState<'revoke' | 'correct' | null>(
-    null,
-  )
+  const [confirming, setConfirming] = useState<'revoke' | null>(null)
   const [replying, setReplying] = useState(false)
   const [reply, setReply] = useState('')
   const [busy, setBusy] = useState(false)
@@ -224,9 +229,7 @@ function InvitationRow({
           {confirming ? (
             <div className="mt-2 flex flex-col gap-2">
               <p className="text-bhutanndi-body m-0 text-[12.5px]">
-                {confirming === 'revoke'
-                  ? copy.revokeConfirm
-                  : copy.correctAddressConfirm}
+                {copy.revokeConfirm}
               </p>
               <div className="flex gap-2">
                 <GradientButton
@@ -236,11 +239,10 @@ function InvitationRow({
                     void run(
                       () => revokeInvitation(invitation.id),
                       copy.revoked,
-                      confirming === 'correct' ? onCorrect : undefined,
                     )
                   }
                 >
-                  {confirming === 'revoke' ? copy.revoke : copy.correctAddress}
+                  {copy.revoke}
                 </GradientButton>
                 <HairlineButton
                   type="button"
@@ -305,7 +307,7 @@ function InvitationRow({
                 <HairlineButton
                   type="button"
                   disabled={busy}
-                  onClick={() => setConfirming('correct')}
+                  onClick={onCorrect}
                 >
                   {copy.correctAddress}
                 </HairlineButton>

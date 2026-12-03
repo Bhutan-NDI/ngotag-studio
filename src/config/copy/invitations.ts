@@ -84,6 +84,12 @@ export const invitationCopy = {
     alreadyLive:
       'An invitation to this address is already open. It is on the pending list.',
     goToPending: 'Go to pending invitations',
+    /** "Correct the address": the original is cancelled only once this exists. */
+    correctingNotice:
+      'You’re correcting an invitation. The original is cancelled once this one is sent. The new one may need another administrator’s approval.',
+    correctedOriginalCancelled: 'The original invitation has been cancelled.',
+    correctedOriginalStillOpen:
+      'The original invitation is still open: we couldn’t cancel it. Cancel it from the pending list.',
     emailRequired: 'Enter the email address.',
     emailInvalid: 'Enter an email address, like name@agency.gov.bt.',
     orgNameRequired: 'Enter the organisation’s name.',
@@ -183,10 +189,8 @@ export const invitationCopy = {
     revokeConfirm:
       'Cancel this invitation? The link stops working straight away.',
     revoked: 'Cancelled.',
-    /** v0.25 — correcting an address revokes and reissues */
+    /** v0.25 — correcting an address reissues, then cancels the original */
     correctAddress: 'Correct the address',
-    correctAddressConfirm:
-      'Correcting the address cancels this invitation. The new one needs another administrator’s approval.',
     stale: 'This list may be out of date — we couldn’t reach the platform.',
     retry: 'Try again',
     listUnavailableTitle: 'The invitation list isn’t available yet',
@@ -250,12 +254,9 @@ export const invitationCopy = {
     signInAsSomeoneElse: 'Sign in as someone else',
     /** v0.8 E18 */
     emailNotVerified: 'Verify your email address to open this invitation.',
-    resendVerification: 'Resend verification email',
-    resendingVerification: 'Sending…',
-    verificationSent:
-      'We’ve sent a verification email. Open the link in it, then come back to this invitation.',
-    verificationNotSent:
-      'We couldn’t send it just now. If you already asked for one, check your inbox, or try again shortly.',
+    emailNotVerifiedHelp:
+      'Open the verification link we emailed you when you created your account, then come back to this invitation. If you can’t find it, contact support.',
+    contactSupport: 'Contact support',
     notFound: 'We can’t find this invitation. Check the link in your email.',
   },
 

@@ -9,6 +9,7 @@ import { SubscribeRequired } from '@/components/Marketplace/SubscribeRequired'
 import { SET_PASSWORD_LINK_TOKEN_PARAM } from '@/features/signup/signupContract'
 import {
   adoptSetPasswordLink,
+  isInvitationReturn,
   originQuery,
 } from '@/features/signup/signupSession'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -26,6 +27,9 @@ export default function SignInPage(): React.JSX.Element {
   const invitationId = searchParams.get('invitationId')
   const email = searchParams.get('email') ?? ''
   const cameFromMarketplace = redirectTo.includes('/marketplace/landing')
+  // An agency or administrator invitee comes back to their invitation: no
+  // subscription is expected of them.
+  const cameFromInvitation = isInvitationReturn(redirectTo)
   const marketplaceRequired =
     process.env.NEXT_PUBLIC_MARKETPLACE_REQUIRED === 'true'
 
@@ -101,7 +105,12 @@ export default function SignInPage(): React.JSX.Element {
   // Full-page subscribe gate — rendered standalone so the absolute logo overlay
   // and h-screen scroll wrapper from the normal sign-up layout don't interfere.
   // Invited users bypass the gate — their org already has a subscription.
-  if (marketplaceRequired && !cameFromMarketplace && status !== 'valid') {
+  if (
+    marketplaceRequired &&
+    !cameFromMarketplace &&
+    !cameFromInvitation &&
+    status !== 'valid'
+  ) {
     return (
       <SubscribeRequired
         fullPage

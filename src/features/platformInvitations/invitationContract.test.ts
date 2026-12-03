@@ -4,6 +4,7 @@ import {
   daysLeft,
   dedupeById,
   inviteeStateOf,
+  isLastPage,
   readInvitationPage,
   readPlatformAccount,
 } from './invitationContract'
@@ -70,13 +71,6 @@ describe('dedupeById', () => {
   })
 })
 
-describe('readPlatformAccount email', () => {
-  it('reads the address, or null when the profile has none', () => {
-    expect(readPlatformAccount({ email: 'a@b.bt' }).email).toBe('a@b.bt')
-    expect(readPlatformAccount({}).email).toBeNull()
-  })
-})
-
 describe('daysLeft', () => {
   const now = new Date('2026-12-01T10:00:00Z')
 
@@ -119,7 +113,6 @@ describe('readPlatformAccount (GET /users/profile, ngotag-platform #157)', () =>
       }),
     ).toEqual({
       id: 'root-1',
-      email: null,
       isRootAccount: true,
       isPlatformAdmin: true,
       isIdentityConfirmed: true,
@@ -139,7 +132,6 @@ describe('readPlatformAccount (GET /users/profile, ngotag-platform #157)', () =>
   it('treats a profile without the flags as an ordinary account', () => {
     expect(readPlatformAccount({ id: 'u' })).toEqual({
       id: 'u',
-      email: null,
       isRootAccount: false,
       isPlatformAdmin: false,
       isIdentityConfirmed: true,
@@ -171,5 +163,28 @@ describe('readInvitationPage', () => {
   it('treats a missing or odd answer as an empty page', () => {
     expect(readInvitationPage(undefined).items).toEqual([])
     expect(readInvitationPage({ items: 'x' }).totalItems).toBe(0)
+  })
+})
+
+describe('isLastPage', () => {
+  const items = (n: number): { id: string }[] =>
+    Array.from({ length: n }, (_, i) => ({ id: String(i) }))
+
+  it('stops once the platform total is in hand', () => {
+    const page = readInvitationPage({ totalItems: 4, items: items(2) })
+    expect(isLastPage(page, 2, 2)).toBe(false)
+    expect(isLastPage(page, 4, 2)).toBe(true)
+  })
+
+  it('keeps going while pages come back full when there is no total', () => {
+    const full = readInvitationPage({ items: items(100) })
+    expect(isLastPage(full, 100, 100)).toBe(false)
+    const short = readInvitationPage({ items: items(7) })
+    expect(isLastPage(short, 107, 100)).toBe(true)
+  })
+
+  it('stops on an empty page and on a bare array', () => {
+    expect(isLastPage(readInvitationPage({ items: [] }), 0, 100)).toBe(true)
+    expect(isLastPage(readInvitationPage(items(100)), 100, 100)).toBe(true)
   })
 })

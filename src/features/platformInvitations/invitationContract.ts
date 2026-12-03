@@ -95,6 +95,8 @@ export interface InvitationPage {
   pageNumber: number
   pageSize: number
   items: OrganisationInvitation[]
+  /** False when the platform sent no `totalItems`, so the total is a guess. */
+  hasTotal: boolean
 }
 
 /** Reads a list response; a bare array (the shape first proposed) still works. */
@@ -105,17 +107,39 @@ export const readInvitationPage = (data: unknown): InvitationPage => {
       pageNumber: 1,
       pageSize: data.length,
       items: data as OrganisationInvitation[],
+      // A bare array is the whole list.
+      hasTotal: true,
     }
   }
   const page = (data ?? {}) as Partial<InvitationPage>
   const items = Array.isArray(page.items) ? page.items : []
+  const hasTotal = typeof page.totalItems === 'number'
   return {
     totalItems:
       typeof page.totalItems === 'number' ? page.totalItems : items.length,
     pageNumber: typeof page.pageNumber === 'number' ? page.pageNumber : 1,
     pageSize: typeof page.pageSize === 'number' ? page.pageSize : items.length,
     items,
+    hasTotal,
   }
+}
+
+/**
+ * Whether to stop reading pages. With the platform's total, stop once that
+ * many are in hand; without one, a page that came back short is the last, and
+ * a full page means there may be more.
+ */
+export const isLastPage = (
+  page: InvitationPage,
+  collected: number,
+  requestedSize: number,
+): boolean => {
+  if (page.items.length === 0) {
+    return true
+  }
+  return page.hasTotal
+    ? collected >= page.totalItems
+    : page.items.length < requestedSize
 }
 
 export interface CreateInvitationInput {
@@ -259,8 +283,6 @@ export interface PlatformAccount {
   isRootAccount: boolean
   isPlatformAdmin: boolean
   isIdentityConfirmed: boolean
-  /** The address the account signs in with, for "resend verification". */
-  email: string | null
 }
 
 /** Keep the first of each id: pages read one after another can overlap. */
@@ -279,7 +301,6 @@ export function readPlatformAccount(profile: unknown): PlatformAccount {
   const p = (profile ?? {}) as Record<string, unknown>
   return {
     id: typeof p.id === 'string' ? p.id : null,
-    email: typeof p.email === 'string' ? p.email : null,
     isRootAccount: p.isRootAccount === true,
     isPlatformAdmin: p.isPlatformAdmin === true,
     // Absent means an older platform without the flag: don't block on it,
