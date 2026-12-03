@@ -24,9 +24,10 @@
    src/styles/bhutanndi-effects.css use these classes.
    ──────────────────────────────────────────────────────────────────── */
 @theme inline {
-  --font-display: var(--font-bhutanndi-display);
-  --font-bhutanndi-body: var(--font-bhutanndi-body);
-  --font-bhutanndi-mono: var(--font-bhutanndi-mono);
+  /* Each stack ends in the Dzongkha fallback (src/lib/font.ts). */
+  --font-display: var(--font-bhutanndi-display), var(--font-dzongkha);
+  --font-bhutanndi-body: var(--font-bhutanndi-body), var(--font-dzongkha);
+  --font-bhutanndi-mono: var(--font-bhutanndi-mono), var(--font-dzongkha);
 
   --color-bhutanndi-canvas: var(--bhutanndi-surface-canvas);
   --color-bhutanndi-sunken: var(--bhutanndi-surface-sunken);
@@ -280,4 +281,12 @@ button {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+/* Dzongkha fallback for body text in every theme (UX-EW-01 §2.4): the
+   Latin font first, then a typeface with Tibetan-script coverage, so
+   Dzongkha never falls back to whatever the device happens to have. */
+body.font-sans {
+  font-family: var(--font-sans), var(--font-dzongkha), ui-sans-serif, system-ui,
+    sans-serif;
 }
