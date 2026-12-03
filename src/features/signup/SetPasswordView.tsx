@@ -1,10 +1,12 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import { SUPPORT_ROUTE, signUpCopy } from '@/config/copy/onboarding'
 import {
   type SetPasswordSession,
+  adoptSetPasswordLink,
   originQuery,
-  pickOrigin,
+  signUpHref,
   signUpSession,
 } from './signupSession'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -12,14 +14,21 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { Button } from '@/components/ui/button'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
-import { SET_PASSWORD_LINK_TOKEN_PARAM } from './signupContract'
+import Link from 'next/link'
 import { SignUpFrame } from './SignUpFrame'
 import UserInfoForm from '@/features/components/UserInfoForm'
+import { classifyNewLinkFailure } from './signupContract'
 import { isBhutanndiTheme } from '@/lib/active-theme'
 import { requestSetPasswordLink } from './signupApi'
-import { signUpCopy } from '@/config/copy/onboarding'
 
-type Phase = 'loading' | 'form' | 'expired' | 'linkSent' | 'invalid'
+type Phase =
+  | 'loading'
+  | 'form'
+  | 'expired'
+  | 'linkSent'
+  | 'invalid'
+  /** Confirmed address, but no token to set a password with. */
+  | 'stuck'
 
 const copy = signUpCopy.setPassword
 
@@ -40,16 +49,8 @@ export function SetPasswordView(): React.JSX.Element {
   const [sendFailed, setSendFailed] = useState(false)
 
   useEffect(() => {
-    const urlToken = searchParams.get(SET_PASSWORD_LINK_TOKEN_PARAM)
-    const origin = pickOrigin(searchParams)
-
-    if (urlToken) {
-      const stored = signUpSession.readSetPassword()
-      signUpSession.writeSetPassword({
-        email: searchParams.get('email') ?? stored?.email ?? null,
-        token: urlToken,
-        ...origin,
-      })
+    const origin = adoptSetPasswordLink(searchParams)
+    if (origin) {
       // Take the token out of the address bar and history before anything else.
       router.replace(`/sign-up/password${originQuery(origin)}`)
       return
@@ -64,9 +65,24 @@ export function SetPasswordView(): React.JSX.Element {
     setPhase('form')
   }, [searchParams, router])
 
+  const signUpPath = (): string => {
+    if (!session) {
+      return '/sign-up'
+    }
+    return signUpHref(session, session.email)
+  }
+
+  // The token is no use any more: forget it and begin again.
   const startAgain = (): void => {
     signUpSession.clearSetPassword()
-    router.push(`/sign-up${session ? originQuery(session) : ''}`)
+    router.push(signUpPath())
+  }
+
+  // "Change it": the token is kept, because it is the only copy and the link
+  // it came from can't be opened twice. It is replaced when another address
+  // is confirmed, and is picked up again if the same address is.
+  const changeAddress = (): void => {
+    router.push(signUpPath())
   }
 
   const sendNewLink = async (): Promise<void> => {
@@ -81,6 +97,10 @@ export function SetPasswordView(): React.JSX.Element {
     if (result.ok) {
       signUpSession.clearSetPassword()
       setPhase('linkSent')
+    } else if (classifyNewLinkFailure(result.failure) === 'invalid') {
+      // The token is unknown or already used: there is no address to send to.
+      signUpSession.clearSetPassword()
+      setPhase('invalid')
     } else {
       setSendFailed(true)
     }
@@ -158,6 +178,26 @@ export function SetPasswordView(): React.JSX.Element {
     )
   }
 
+  if (phase === 'stuck') {
+    return (
+      <SignUpFrame heading={copy.stuckHeading} rail="password">
+        <div className="relative z-[4] flex flex-col gap-5">
+          <p className={bodyClass}>{copy.stuckBody}</p>
+          <Link
+            href={SUPPORT_ROUTE}
+            className={
+              bhutanndi
+                ? 'ndi-plainlink text-bhutanndi-accent text-center font-medium'
+                : 'url-link text-center font-medium hover:underline'
+            }
+          >
+            {copy.contactSupport}
+          </Link>
+        </div>
+      </SignUpFrame>
+    )
+  }
+
   if (phase === 'invalid') {
     return (
       <SignUpFrame heading={copy.invalidHeading} rail="password">
@@ -182,10 +222,12 @@ export function SetPasswordView(): React.JSX.Element {
           origin={session}
           onTokenExpired={() => setPhase('expired')}
           onTokenInvalid={() => {
+            // With no token at all, "start again" would only come back here.
+            const noToken = !session.token
             signUpSession.clearSetPassword()
-            setPhase('invalid')
+            setPhase(noToken ? 'stuck' : 'invalid')
           }}
-          onChangeEmail={startAgain}
+          onChangeEmail={session.invitationId ? undefined : changeAddress}
         />
       ) : null}
     </SignUpFrame>

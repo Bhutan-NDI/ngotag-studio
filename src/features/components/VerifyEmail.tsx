@@ -12,6 +12,7 @@ import { SUPPORT_ROUTE, signUpCopy } from '@/config/copy/onboarding'
 import {
   originQuery,
   pickOrigin,
+  signUpHref,
   signUpSession,
 } from '@/features/signup/signupSession'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -150,12 +151,27 @@ export default function VerifyEmailPage(): React.JSX.Element {
           ) : null}
 
           {outcome === 'used' ? (
-            <Button asChild className={buttonClass}>
-              <Link href="/sign-in">
-                {copy.signIn}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
+            <div className="flex flex-col gap-3">
+              <Button asChild className={buttonClass}>
+                <Link href="/sign-in">
+                  {copy.signIn}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className={buttonClass}>
+                <Link
+                  href={signUpHref(
+                    origin,
+                    validEmail(searchParams.get('email') || ''),
+                  )}
+                >
+                  {copy.startAgain}
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className={buttonClass}>
+                <Link href={SUPPORT_ROUTE}>{copy.contactSupport}</Link>
+              </Button>
+            </div>
           ) : null}
 
           {outcome === 'invalid' ? (
@@ -164,7 +180,12 @@ export default function VerifyEmailPage(): React.JSX.Element {
                 <Link href={SUPPORT_ROUTE}>{copy.contactSupport}</Link>
               </Button>
               <Button asChild variant="outline" className={buttonClass}>
-                <Link href={`/sign-up${originQuery(origin)}`}>
+                <Link
+                  href={signUpHref(
+                    origin,
+                    validEmail(searchParams.get('email') || ''),
+                  )}
+                >
                   {copy.startAgain}
                 </Link>
               </Button>

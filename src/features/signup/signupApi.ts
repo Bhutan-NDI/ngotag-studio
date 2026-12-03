@@ -22,6 +22,30 @@ export type ApiResult<T> =
   | { ok: true; value: T }
   | { ok: false; failure: ApiFailure }
 
+/**
+ * A 2xx whose body still reports a failure in its own `statusCode`. The old
+ * sign-up code checked that field as well as the HTTP status, so a body that
+ * says 4xx/5xx must not be taken as success.
+ */
+function reportedFailure(body: unknown): ApiFailure | null {
+  const { statusCode, message } = (body ?? {}) as {
+    statusCode?: unknown
+    message?: unknown
+  }
+  if (
+    typeof statusCode !== 'number' ||
+    (statusCode >= 200 && statusCode < 300)
+  ) {
+    return null
+  }
+  return {
+    kind: 'http',
+    statusCode,
+    codes: [],
+    message: typeof message === 'string' ? message : undefined,
+  }
+}
+
 /** What GET /users/:email reports about an address (SCR-ONB-01). */
 export interface AddressStatus {
   isEmailVerified: boolean
@@ -40,6 +64,10 @@ export async function checkAddress(
       url: `${apiRoutes.users.checkUser}${encodeURIComponent(email)}`,
       config: getHeaderConfigs(),
     })
+    const reported = reportedFailure(response.data)
+    if (reported) {
+      return { ok: false, failure: reported }
+    }
     const data = response.data?.data ?? {}
     return {
       ok: true,
@@ -65,11 +93,15 @@ export interface SendVerificationInput {
 /**
  * POST /auth/verification-mail — send the verification link (FLOW-ONB-01
  * steps 1–3). `redirectTo` and `invitationId` are baked into the emailed
- * link so the marketplace and invitation round-trips survive it.
+ * link so the marketplace and invitation round-trips survive it. With an
+ * `invitationId` the platform emails a set-password link to the invited
+ * address (`setPasswordLinkSent: true`) rather than a verification link.
  */
 export async function sendVerificationEmail(
   input: SendVerificationInput,
-): Promise<ApiResult<{ isEmailVerified: boolean }>> {
+): Promise<
+  ApiResult<{ isEmailVerified: boolean; setPasswordLinkSent: boolean }>
+> {
   const payload: Record<string, unknown> = {
     email: input.email,
     clientAlias: input.clientAlias,
@@ -88,7 +120,12 @@ export async function sendVerificationEmail(
     })
     return {
       ok: true,
-      value: { isEmailVerified: Boolean(response.data?.data?.isEmailVerified) },
+      value: {
+        isEmailVerified: Boolean(response.data?.data?.isEmailVerified),
+        // An invitation sends a set-password link instead of marking the
+        // address verified; the caller never receives the token.
+        setPasswordLinkSent: Boolean(response.data?.data?.setPasswordLinkSent),
+      },
     }
   } catch (error) {
     return { ok: false, failure: toApiFailure(error) }
@@ -109,6 +146,10 @@ export async function verifyEmailLink(params: {
       url: `${apiRoutes.auth.verifyEmail}?${query.toString()}`,
       config: getHeaderConfigs(),
     })
+    const reported = reportedFailure(response.data)
+    if (reported) {
+      return { ok: false, failure: reported }
+    }
     return {
       ok: true,
       value: { setPasswordToken: readSetPasswordToken(response.data) },
@@ -150,6 +191,10 @@ export async function createAccount(
       payload,
       config: getHeaderConfigs(),
     })
+    const reported = reportedFailure(response.data)
+    if (reported) {
+      return { ok: false, failure: reported }
+    }
     return { ok: true, value: { message: response.data?.message } }
   } catch (error) {
     return { ok: false, failure: toApiFailure(error) }

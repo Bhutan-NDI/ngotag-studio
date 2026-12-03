@@ -1,5 +1,6 @@
 import {
   type ApiFailure,
+  classifyNewLinkFailure,
   classifySignUpFailure,
   classifyVerifyFailure,
   readSetPasswordToken,
@@ -7,11 +8,14 @@ import {
 } from './signupContract'
 import { describe, expect, it } from 'vitest'
 
-const http = (statusCode: number, code?: string): ApiFailure => ({
+const http = (statusCode: number, message?: string): ApiFailure => ({
   kind: 'http',
   statusCode,
-  codes: code ? [code] : [],
+  codes: [],
+  message,
 })
+
+const NOT_VALID = 'This link isn’t valid. Start again.'
 
 describe('classifyVerifyFailure (SCR-ONB-03)', () => {
   it('reads a dropped connection as offline, with the link not used up', () => {
@@ -19,10 +23,15 @@ describe('classifyVerifyFailure (SCR-ONB-03)', () => {
   })
 
   it('reads a replayed link as used (ONB-01/E3)', () => {
-    expect(classifyVerifyFailure(http(409))).toBe('used')
-    expect(classifyVerifyFailure(http(400, 'VERIFICATION_LINK_USED'))).toBe(
+    expect(classifyVerifyFailure(http(409, 'Email already verified'))).toBe(
       'used',
     )
+  })
+
+  it('reads a platform that is down or busy as offline, not as a bad link', () => {
+    expect(classifyVerifyFailure(http(500))).toBe('offline')
+    expect(classifyVerifyFailure(http(502))).toBe('offline')
+    expect(classifyVerifyFailure(http(429))).toBe('offline')
   })
 
   it('reads anything else as not valid, never naming why', () => {
@@ -32,38 +41,48 @@ describe('classifyVerifyFailure (SCR-ONB-03)', () => {
 })
 
 describe('classifySignUpFailure (SCR-ONB-04)', () => {
-  it('offers a new link for an expired or used token (ONB-01/E9)', () => {
-    expect(classifySignUpFailure(http(400, 'SET_PASSWORD_TOKEN_EXPIRED'))).toBe(
-      'tokenExpired',
-    )
-    expect(classifySignUpFailure(http(400, 'SET_PASSWORD_TOKEN_USED'))).toBe(
-      'tokenExpired',
-    )
+  it('offers a new link for an expired token (410, ONB-01/E9)', () => {
+    expect(
+      classifySignUpFailure(
+        http(410, 'This link has expired. Send me a new link.'),
+      ),
+    ).toBe('tokenExpired')
   })
 
-  it('sends a missing or unknown token back to the start (ONB-01/E9)', () => {
-    expect(classifySignUpFailure(http(401, 'SET_PASSWORD_TOKEN_INVALID'))).toBe(
-      'tokenInvalid',
-    )
-    expect(classifySignUpFailure(http(400, 'SET_PASSWORD_TOKEN_MISSING'))).toBe(
+  it('sends a missing, wrong or used token back to the start (400, ONB-01/E9)', () => {
+    expect(classifySignUpFailure(http(400, NOT_VALID))).toBe('tokenInvalid')
+    expect(classifySignUpFailure(http(400, "This link isn't valid."))).toBe(
       'tokenInvalid',
     )
   })
 
-  it('names a password refused by the platform (ONB-01/E8)', () => {
-    expect(classifySignUpFailure(http(400, 'PASSWORD_POLICY'))).toBe(
-      'passwordPolicy',
-    )
+  it('does not mistake another 400 (a refused password) for a bad token', () => {
+    expect(
+      classifySignUpFailure(http(400, 'Password does not meet the policy')),
+    ).toBe('failed')
+    expect(classifySignUpFailure(http(400))).toBe('failed')
   })
 
-  it('treats a server failure as retryable (ONB-01/E5)', () => {
+  it('treats a server failure or a busy platform as retryable (ONB-01/E5)', () => {
     expect(classifySignUpFailure(http(500))).toBe('unavailable')
     expect(classifySignUpFailure(http(503))).toBe('unavailable')
+    expect(classifySignUpFailure(http(429))).toBe('unavailable')
   })
 
   it('separates offline from other failures', () => {
     expect(classifySignUpFailure({ kind: 'network' })).toBe('offline')
     expect(classifySignUpFailure(http(409))).toBe('failed')
+  })
+})
+
+describe('classifyNewLinkFailure', () => {
+  it('says the token is no use when the platform does not know it (400)', () => {
+    expect(classifyNewLinkFailure(http(400, NOT_VALID))).toBe('invalid')
+  })
+
+  it('lets the person try again for anything else', () => {
+    expect(classifyNewLinkFailure(http(500))).toBe('retry')
+    expect(classifyNewLinkFailure({ kind: 'network' })).toBe('retry')
   })
 })
 
@@ -90,12 +109,12 @@ describe('toApiFailure', () => {
   it('keeps the status and the platform error code', () => {
     const err = Object.assign(new Error('expired'), {
       statusCode: 400,
-      errorCode: 'SET_PASSWORD_TOKEN_EXPIRED',
+      errorCode: 'Gone',
     })
     expect(toApiFailure(err)).toEqual({
       kind: 'http',
       statusCode: 400,
-      codes: ['SET_PASSWORD_TOKEN_EXPIRED'],
+      codes: ['Gone'],
       message: 'expired',
     })
   })
@@ -104,12 +123,11 @@ describe('toApiFailure', () => {
     const err = Object.assign(new Error('x'), {
       statusCode: 400,
       errorCode: 'Bad Request',
-      code: 'SET_PASSWORD_TOKEN_EXPIRED',
+      code: 'Gone',
     })
     const failure = toApiFailure(err)
     expect(failure).toMatchObject({
-      codes: ['Bad Request', 'SET_PASSWORD_TOKEN_EXPIRED'],
+      codes: ['Bad Request', 'Gone'],
     })
-    expect(classifySignUpFailure(failure)).toBe('tokenExpired')
   })
 })

@@ -4,41 +4,41 @@
  * FLOW-ONB-01 S7 (first release) adds a single-use set-password token: the
  * platform issues it when the verification link is opened, POST /auth/signup
  * requires it, and a person whose token has expired can ask for a new link.
- * That backend work is Asana "Part 2 — SECURITY: Require proof of email
- * verification when creating an account".
+ * The contract is ngotag-platform PR #158 (Asana "Part 2 — SECURITY: Require
+ * proof of email verification when creating an account"), as sent by Badal on
+ * 2 Dec:
  *
- * ASSUMED until that task publishes its contract: the field names, the route
- * for a new link, and the error codes below. They are kept in this one file
- * so agreeing the real contract is a change here and nowhere else.
+ * - GET /auth/verify returns `data.setPasswordToken` (single-use, 30 minutes);
+ *   an address that is already verified answers 409.
+ * - POST /auth/signup takes `setPasswordToken`. 410 = expired (offer a new
+ *   link); 400 "This link isn't valid. Start again." = missing, wrong, used or
+ *   another address's token.
+ * - POST /auth/set-password-link takes `{ setPasswordToken }`; 400 = unknown or
+ *   already used.
+ * - Errors are `{ statusCode, message }` with no error code, so the screens
+ *   key on the status code (and, for a 400 on sign-up, the message).
+ * - The emailed link is `/sign-up?email=…&setPasswordToken=…`, plus
+ *   `redirectTo`, `clientAlias` and `invitationId` when they apply.
  *
  * Compatibility: until the backend issues a token, GET /auth/verify returns
  * none and the screens fall back to today's behaviour (POST /auth/signup with
  * the email alone), so this can merge before the backend change does.
  */
 
-/** ASSUMED — where GET /auth/verify returns the set-password token (in `data`). */
+/** Where GET /auth/verify returns the set-password token (in `data`). */
 export const SET_PASSWORD_TOKEN_FIELD = 'setPasswordToken'
 
-/** ASSUMED — the request field POST /auth/signup and the new-link route take. */
+/** The request field POST /auth/signup and the new-link route take. */
 export const SET_PASSWORD_TOKEN_REQUEST_FIELD = 'setPasswordToken'
 
-/** ASSUMED — "Request a new set-password link" (FLOW-ONB-01 §7.2, name set in the build). */
+/** "Request a new set-password link" (FLOW-ONB-01 §7.2). */
 export const REQUEST_SET_PASSWORD_LINK_ROUTE = '/auth/set-password-link'
 
-/** ASSUMED — the query parameter carrying the token on an emailed set-password link. */
-export const SET_PASSWORD_LINK_TOKEN_PARAM = 'token'
+/** The query parameter carrying the token on an emailed set-password link. */
+export const SET_PASSWORD_LINK_TOKEN_PARAM = 'setPasswordToken'
 
-/** ASSUMED error codes, read from the response body's `error` or `code`. */
-export const SIGNUP_ERROR_CODES = {
-  /** ONB-01/E9 — expired or already used: a new link can be sent. */
-  tokenExpired: ['SET_PASSWORD_TOKEN_EXPIRED', 'SET_PASSWORD_TOKEN_USED'],
-  /** ONB-01/E9 — missing or unrecognised: there is no address to send to. */
-  tokenInvalid: ['SET_PASSWORD_TOKEN_INVALID', 'SET_PASSWORD_TOKEN_MISSING'],
-  /** ONB-01/E8 — the platform refused the password itself. */
-  passwordPolicy: ['PASSWORD_POLICY'],
-  /** ONB-01/E3 — the verification link has already been used. */
-  verificationLinkUsed: ['VERIFICATION_LINK_USED', 'EMAIL_ALREADY_VERIFIED'],
-} as const
+/** The platform's wording for a token it will not accept (400 on sign-up). */
+const TOKEN_NOT_VALID_MESSAGE = /isn.t valid|start again/i
 
 /** A failed request, as the screens need to see it. */
 export type ApiFailure =
@@ -55,8 +55,9 @@ export type ApiFailure =
       message?: string
     }
 
-const hasCode = (failure: ApiFailure, codes: readonly string[]): boolean =>
-  failure.kind === 'http' && failure.codes.some((code) => codes.includes(code))
+/** A request the platform could not take right now: retrying is safe. */
+const isTemporary = (statusCode: number): boolean =>
+  statusCode === 429 || statusCode >= 500
 
 /** SCR-ONB-03 — what a failed GET /auth/verify means for the person. */
 export type VerifyOutcome = 'used' | 'invalid' | 'offline'
@@ -65,11 +66,13 @@ export function classifyVerifyFailure(failure: ApiFailure): VerifyOutcome {
   if (failure.kind === 'network') {
     return 'offline'
   }
-  if (
-    hasCode(failure, SIGNUP_ERROR_CODES.verificationLinkUsed) ||
-    failure.statusCode === 409
-  ) {
+  if (failure.statusCode === 409) {
     return 'used'
+  }
+  // SCR-ONB-03 Offline/degraded: a platform that is down or busy has not used
+  // the link up, so the person can try again.
+  if (isTemporary(failure.statusCode)) {
+    return 'offline'
   }
   // UX-EW-01 §3.4: unknown and expired render identically. Expiry is
   // deferred from the first release, so both read as "isn't valid".
@@ -80,7 +83,6 @@ export function classifyVerifyFailure(failure: ApiFailure): VerifyOutcome {
 export type SignUpOutcome =
   | 'tokenExpired'
   | 'tokenInvalid'
-  | 'passwordPolicy'
   | 'unavailable'
   | 'offline'
   | 'failed'
@@ -89,21 +91,35 @@ export function classifySignUpFailure(failure: ApiFailure): SignUpOutcome {
   if (failure.kind === 'network') {
     return 'offline'
   }
-  if (hasCode(failure, SIGNUP_ERROR_CODES.tokenExpired)) {
+  // ONB-01/E9 — the token has expired: a new link can be sent.
+  if (failure.statusCode === 410) {
     return 'tokenExpired'
   }
-  if (hasCode(failure, SIGNUP_ERROR_CODES.tokenInvalid)) {
+  // ONB-01/E9 — missing, wrong, used or another address's token. A 400 can
+  // also be the platform refusing the password, so it is the message that
+  // tells them apart.
+  if (
+    failure.statusCode === 400 &&
+    TOKEN_NOT_VALID_MESSAGE.test(failure.message ?? '')
+  ) {
     return 'tokenInvalid'
-  }
-  if (hasCode(failure, SIGNUP_ERROR_CODES.passwordPolicy)) {
-    return 'passwordPolicy'
   }
   // ONB-01/E5 — Keycloak or the platform could not finish; retrying is safe
   // because the token is consumed only once the account exists (step 7).
-  if (failure.statusCode >= 500) {
+  if (isTemporary(failure.statusCode)) {
     return 'unavailable'
   }
   return 'failed'
+}
+
+/** What a failed POST /auth/set-password-link means for the person. */
+export type NewLinkOutcome = 'invalid' | 'retry'
+
+export function classifyNewLinkFailure(failure: ApiFailure): NewLinkOutcome {
+  // 400: the token is unknown or already used, so there is nothing to send to.
+  return failure.kind === 'http' && failure.statusCode === 400
+    ? 'invalid'
+    : 'retry'
 }
 
 /** Read the set-password token out of a successful GET /auth/verify body. */

@@ -93,9 +93,16 @@ export default function EmailVerificationForm({
    * the platform's refusal routes the person to start again.
    */
   const goToSetPasswordWithoutToken = (emailValue: string): void => {
+    // "Change it" keeps the token of the address that was just left; typing
+    // that same address again must not throw it away.
+    const kept = signUpSession.readSetPassword()
+    const token =
+      kept?.token && kept.email?.toLowerCase() === emailValue.toLowerCase()
+        ? kept.token
+        : null
     signUpSession.writeSetPassword({
       email: emailValue,
-      token: null,
+      token,
       ...origin,
     })
     router.push(`/sign-up/password${originQuery(origin)}`)
@@ -112,11 +119,13 @@ export default function EmailVerificationForm({
       setAddFailure(failureMessage(result.failure))
       return
     }
-    if (result.value.isEmailVerified) {
-      // An invitee whose address the invitation already confirmed.
+    if (result.value.isEmailVerified && !result.value.setPasswordLinkSent) {
+      // The platform before set-password tokens: an invitee whose address the
+      // invitation already confirmed carries on without one.
       goToSetPasswordWithoutToken(emailValue)
       return
     }
+    // A verification link, or for an invitee a set-password link, is on its way.
     goToCheckEmail(emailValue)
   }
 

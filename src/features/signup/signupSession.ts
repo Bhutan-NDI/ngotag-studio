@@ -8,6 +8,8 @@
  * address-free states rather than failing.
  */
 
+import { SET_PASSWORD_LINK_TOKEN_PARAM } from './signupContract'
+
 const PENDING_KEY = 'studio.signup.pending'
 const SET_PASSWORD_KEY = 'studio.signup.setPassword'
 
@@ -89,6 +91,32 @@ export function pickOrigin(source: {
   return origin
 }
 
+/**
+ * An emailed set-password link (`/sign-up?email=…&setPasswordToken=…`): move
+ * the token into sessionStorage and report the origin to carry on with, or
+ * null when the address carries no token. The caller must then replace the
+ * address-bar URL at once so the token leaves the history.
+ *
+ * The address comes from the link itself and never from an earlier session,
+ * which could belong to someone else's token.
+ */
+export function adoptSetPasswordLink(source: {
+  get: (key: string) => string | null
+}): SignUpOrigin | null {
+  const token = source.get(SET_PASSWORD_LINK_TOKEN_PARAM)
+  if (!token) {
+    return null
+  }
+  const origin = pickOrigin(source)
+  signUpSession.clearPending()
+  signUpSession.writeSetPassword({
+    email: source.get('email') || null,
+    token,
+    ...origin,
+  })
+  return origin
+}
+
 /** The query string that carries an origin between sign-up pages. */
 export function originQuery(origin: SignUpOrigin): string {
   const params = new URLSearchParams()
@@ -103,6 +131,24 @@ export function originQuery(origin: SignUpOrigin): string {
   }
   const query = params.toString()
   return query ? `?${query}` : ''
+}
+
+/**
+ * Back to the sign-up form. An invitee's address is carried too: the
+ * invitation check on /sign-up only runs with both the invitation and the
+ * address, and without it an invitee is sent to the subscribe page.
+ */
+export function signUpHref(
+  origin: SignUpOrigin,
+  email: string | null | undefined,
+): string {
+  const query = originQuery(origin)
+  if (!origin.invitationId || !email) {
+    return `/sign-up${query}`
+  }
+  const params = new URLSearchParams(query)
+  params.set('email', email)
+  return `/sign-up?${params.toString()}`
 }
 
 /** Where to go once the account exists — the same targets as before Flow 1. */

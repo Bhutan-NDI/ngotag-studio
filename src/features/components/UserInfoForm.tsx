@@ -34,7 +34,8 @@ interface StepUserInfoProps {
   onTokenExpired: () => void
   /** ONB-01/E9 — the token is missing or unknown: start again. */
   onTokenInvalid: () => void
-  onChangeEmail: () => void
+  /** Absent when the address can't be changed (an invitee's is fixed). */
+  onChangeEmail?: () => void
 }
 
 export enum Devices {
@@ -94,6 +95,10 @@ export default function UserInfoForm({
     lastName: string
     password: string
   }): Promise<void> => {
+    // The token is spent once the account exists: a second press would fail.
+    if (success) {
+      return
+    }
     setSuccess(null)
     setFailure(null)
     setLoading(true)
@@ -128,9 +133,6 @@ export default function UserInfoForm({
           return
         case 'offline':
           setFailure(copy.notSent)
-          return
-        case 'passwordPolicy':
-          setFailure(platformMessage || copy.couldNotFinish)
           return
         case 'unavailable':
           setFailure(copy.couldNotFinish)
@@ -182,7 +184,7 @@ export default function UserInfoForm({
                 failure={failure}
                 onDismissFailure={() => setFailure(null)}
                 onChangeEmail={onChangeEmail}
-                loading={loading}
+                loading={loading || Boolean(success)}
                 policyId={POLICY_ID}
               />
             </FormikForm>
@@ -213,13 +215,15 @@ export default function UserInfoForm({
             {email ? (
               <p className="text-muted-foreground text-center text-sm break-all">
                 {email}{' '}
-                <button
-                  type="button"
-                  onClick={onChangeEmail}
-                  className="url-link hover:underline"
-                >
-                  {copy.changeEmail}
-                </button>
+                {onChangeEmail ? (
+                  <button
+                    type="button"
+                    onClick={onChangeEmail}
+                    className="url-link hover:underline"
+                  >
+                    {copy.changeEmail}
+                  </button>
+                ) : null}
               </p>
             ) : null}
 
@@ -352,7 +356,11 @@ export default function UserInfoForm({
               ) : null}
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={loading || Boolean(success)}
+            >
               {loading ? copy.creatingAccount : copy.createAccount}
             </Button>
           </FormikForm>

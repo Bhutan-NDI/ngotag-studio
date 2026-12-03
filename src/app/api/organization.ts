@@ -91,6 +91,23 @@ export const getOrganizations = async (
   }
 }
 
+/**
+ * How many organisations the user belongs to, or null when that couldn't be
+ * found out. The platform answers 404 (not an empty list) when there are
+ * none, so a 404 is a count of zero; any other failure is unknown.
+ */
+export const getOrganisationCount = async (): Promise<number | null> => {
+  const url = `${apiRoutes.organizations.getAll}?pageNumber=1&pageSize=1&search=`
+  try {
+    const response = await axiosGet({ url, config: getHeaderConfigs() })
+    const list = (response.data as { data?: { organizations?: unknown } })?.data
+      ?.organizations
+    return Array.isArray(list) ? list.length : null
+  } catch (error) {
+    return (error as { statusCode?: number })?.statusCode === 404 ? 0 : null
+  }
+}
+
 export const getOrganizationById = async (
   orgId: string,
 ): Promise<AxiosResponse | string> => {
