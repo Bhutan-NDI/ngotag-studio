@@ -20,7 +20,12 @@ interface PageLayoutProps {
 // Sign-in/sign-up already wrap themselves in BhutanndiAuthShell (logo header,
 // two-column marketing layout, its own background + footer) — skip them here
 // so they don't get double-wrapped.
-const authShellManagedRoutes = ['/sign-in', '/sign-up']
+const authShellManagedRoutes = [
+  '/sign-in',
+  '/sign-up',
+  '/sign-up/check-email',
+  '/sign-up/password',
+]
 
 const PageLayout: React.FC<PageLayoutProps> = ({ children }) => {
   const pathname = usePathname()
@@ -29,6 +34,8 @@ const PageLayout: React.FC<PageLayoutProps> = ({ children }) => {
   const excludeLayoutRoutes = [
     '/sign-in',
     '/sign-up',
+    '/sign-up/check-email',
+    '/sign-up/password',
     '/verify-email-success',
     '/reset-password',
   ]

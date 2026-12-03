@@ -3,18 +3,25 @@
 
 import React, { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import DynamicApplicationLogo from './DynamicLogo'
 import Loader from '@/components/Loader'
 import SignUpUser from './SignUpUser'
 import { SubscribeRequired } from '@/components/Marketplace/SubscribeRequired'
-import { useSearchParams } from 'next/navigation'
+import { SET_PASSWORD_LINK_TOKEN_PARAM } from '@/features/signup/signupContract'
+import {
+  adoptSetPasswordLink,
+  originQuery,
+} from '@/features/signup/signupSession'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { verifyInvitationPending } from '@/app/api/Invitation'
-import { isBhutanndiTheme } from '@/lib/active-theme'
 
 type GateStatus = 'loading' | 'valid' | 'invalid' | 'error'
 
 export default function SignInPage(): React.JSX.Element {
+  const router = useRouter()
   const searchParams = useSearchParams()
+  // An emailed set-password link lands here (`/sign-up?…&setPasswordToken=…`):
+  // hand the token to the set-password page and take it out of the address.
+  const hasLinkToken = Boolean(searchParams.get(SET_PASSWORD_LINK_TOKEN_PARAM))
   const redirectTo = searchParams.get('redirectTo') ?? ''
   const invitationId = searchParams.get('invitationId')
   const email = searchParams.get('email') ?? ''
@@ -34,7 +41,15 @@ export default function SignInPage(): React.JSX.Element {
   const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
+    const origin = adoptSetPasswordLink(searchParams)
+    if (origin) {
+      router.replace(`/sign-up/password${originQuery(origin)}`)
+    }
+  }, [searchParams, router])
+
+  useEffect(() => {
     if (
+      hasLinkToken ||
       !invitationId ||
       !email ||
       !marketplaceRequired ||
@@ -59,11 +74,12 @@ export default function SignInPage(): React.JSX.Element {
     marketplaceRequired,
     cameFromMarketplace,
     retryCount,
+    hasLinkToken,
   ])
 
-  if (status === 'loading') {
+  if (hasLinkToken || status === 'loading') {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className="flex min-h-dvh items-center justify-center">
         <Loader isExpand={false} />
       </div>
     )
@@ -71,7 +87,7 @@ export default function SignInPage(): React.JSX.Element {
 
   if (status === 'error') {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
         <p className="text-muted-foreground text-sm">
           Unable to verify your invitation. Please try again.
         </p>
@@ -95,21 +111,7 @@ export default function SignInPage(): React.JSX.Element {
     )
   }
 
-  // Page chrome (logo, gradient backdrop) comes from BhutanndiAuthShell instead,
-  // mounted inside SignUpUser where the step state — and therefore the
-  // per-step rail content — actually lives.
-  if (isBhutanndiTheme()) {
-    return <SignUpUser invitationVerified={status === 'valid'} />
-  }
-
-  return (
-    <div className="relative flex h-screen flex-col overflow-y-auto bg-[image:var(--card-gradient)]">
-      <div className="absolute top-4 left-4 z-20">
-        <DynamicApplicationLogo />
-      </div>
-      <div className="relative flex w-full flex-1 items-center justify-center bg-[image:var(--card-gradient)]">
-        <SignUpUser invitationVerified={status === 'valid'} />
-      </div>
-    </div>
-  )
+  // Page chrome (logo, backdrop, step rail) comes from SignUpFrame, mounted
+  // inside SignUpUser, for every theme.
+  return <SignUpUser invitationVerified={status === 'valid'} />
 }

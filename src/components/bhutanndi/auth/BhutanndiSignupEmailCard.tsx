@@ -12,6 +12,10 @@ import {
 } from '@/components/bhutanndi/ui/formStyles'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { Icon } from '@/components/bhutanndi/ui/icons'
+import { PASSWORD_SYMBOLS } from '@/config/passwordRules'
+import { signUpCopy } from '@/config/copy/onboarding'
+
+const copy = signUpCopy.signUp
 
 interface BhutanndiSignupEmailCardProps {
   email: string
@@ -19,22 +23,16 @@ interface BhutanndiSignupEmailCardProps {
   onChange: React.ChangeEventHandler<HTMLInputElement>
   onBlur: React.FocusEventHandler<HTMLInputElement>
   locked: boolean
-  loading: boolean
-  verifyLoader: boolean
-  emailSent: boolean
+  busy: boolean
   addFailure: string | null
   onDismissFailure: () => void
-  onUseDifferentEmail: () => void
 }
 
 /**
- * Sign-up step one: the address the account will belong to. Reskins
- * EmailVerificationForm.tsx's fields only — the Formik instance, the
- * checkUserExist/sendVerificationMail calls, and the auto-send-on-mount
- * effect for locked (marketplace/invitation) emails all stay in that file.
- * Adapted from BhutanNDI_Studio's SignupEmailStep, but the "check your
- * inbox" and locked states are real states that reference doesn't have —
- * they come straight from EmailVerificationForm's own logic.
+ * SCR-ONB-01 — Sign up, Bhutan NDI theme. Reskins EmailVerificationForm.tsx's
+ * fields only; the Formik instance, the address check and the verification
+ * mail stay in that file. "Check your email" is its own page now
+ * (SCR-ONB-02, /sign-up/check-email).
  */
 export function BhutanndiSignupEmailCard({
   email,
@@ -42,15 +40,10 @@ export function BhutanndiSignupEmailCard({
   onChange,
   onBlur,
   locked,
-  loading,
-  verifyLoader,
-  emailSent,
+  busy,
   addFailure,
   onDismissFailure,
-  onUseDifferentEmail,
 }: BhutanndiSignupEmailCardProps): React.JSX.Element {
-  const busy = loading || verifyLoader
-
   return (
     <>
       {addFailure ? (
@@ -61,68 +54,74 @@ export function BhutanndiSignupEmailCard({
         />
       ) : null}
 
-      {emailSent ? (
-        <div className="border-bhutanndi-grid relative z-[4] flex flex-col gap-3 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-4 py-3.5">
-          <p className="text-bhutanndi-strong m-0 text-[13.5px] font-medium">
-            Check your inbox
-          </p>
-          <p className="text-bhutanndi-muted m-0 text-[12.5px] leading-[1.5]">
-            We sent a verification link to{' '}
-            <span className="text-bhutanndi-strong font-medium">{email}</span>.
-            Open it to continue creating your account — this page reopens
-            automatically when you return.
-          </p>
-          <p className="text-bhutanndi-faint m-0 text-[11.5px]">
-            Don&apos;t see it? Check your spam folder.
-          </p>
-          {!locked ? (
-            <button
-              type="button"
-              onClick={onUseDifferentEmail}
-              className="ndi-plainlink text-bhutanndi-accent self-start text-[12.5px] font-medium"
-            >
-              Use a different email
-            </button>
-          ) : null}
-        </div>
-      ) : (
-        <>
-          <label className={FIELD_BLOCK_CLASS}>
-            <span className={LABEL_CLASS}>Your email</span>
-            <div className="relative flex items-center">
-              <span className="text-bhutanndi-faint pointer-events-none absolute left-[14px]">
-                <Mail className="h-4 w-4" />
-              </span>
-              <input
-                name="email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder="name@company.com"
-                value={email}
-                onChange={onChange}
-                onBlur={onBlur}
-                readOnly={locked}
-                disabled={busy}
-                className={`${FIELD_CLASS} h-12 pl-[42px] ${locked ? 'opacity-60' : ''}`}
-              />
-            </div>
-            {error ? (
-              <span
-                className="text-[12px]"
-                style={{ color: 'var(--bhutanndi-text-danger)' }}
-              >
-                {error}
-              </span>
-            ) : null}
-          </label>
+      <p className="text-bhutanndi-muted relative z-[4] m-0 text-[13.5px] leading-[1.55]">
+        {copy.body}
+      </p>
 
-          <GradientButton type="submit" block disabled={busy} className="mt-1">
-            {busy ? 'Processing…' : 'Continue with email'}
-            {busy ? null : <Icon name="arrowRight" size={16} strokeWidth={2} />}
-          </GradientButton>
-        </>
-      )}
+      <label className={FIELD_BLOCK_CLASS}>
+        <span className={LABEL_CLASS}>{copy.emailLabel}</span>
+        <div className="relative flex items-center">
+          <span className="text-bhutanndi-faint pointer-events-none absolute left-[14px]">
+            <Mail className="h-4 w-4" />
+          </span>
+          <input
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder={copy.emailPlaceholder}
+            value={email}
+            onChange={onChange}
+            onBlur={onBlur}
+            readOnly={locked}
+            disabled={busy}
+            aria-describedby="signup-email-helper"
+            aria-invalid={Boolean(error)}
+            className={`${FIELD_CLASS} min-h-12 pl-[42px] ${locked ? 'opacity-60' : ''}`}
+          />
+        </div>
+        <span
+          id="signup-email-helper"
+          className="text-bhutanndi-faint text-[12px] leading-[1.5]"
+        >
+          {copy.emailHelper}
+        </span>
+        {error ? (
+          <span
+            className="text-[12px]"
+            style={{ color: 'var(--bhutanndi-text-danger)' }}
+          >
+            {error}
+          </span>
+        ) : null}
+      </label>
+
+      <p className="border-bhutanndi-grid text-bhutanndi-muted relative z-[4] m-0 flex items-start gap-2.5 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-3.5 py-3 text-[12.5px] leading-[1.5]">
+        <Icon
+          name="userCheck"
+          size={15}
+          strokeWidth={2}
+          className="mt-px flex-none"
+        />
+        <span className="flex-1">{copy.proxyNotice}</span>
+      </p>
+
+      <p className="text-bhutanndi-muted relative z-[4] m-0 flex items-start gap-2.5 text-[12.5px] leading-[1.5]">
+        <Icon
+          name="lock"
+          size={14}
+          strokeWidth={2}
+          className="mt-px flex-none"
+        />
+        <span className="flex-1">
+          {copy.passwordPolicySummary(PASSWORD_SYMBOLS)}
+        </span>
+      </p>
+
+      <GradientButton type="submit" block disabled={busy} className="mt-1">
+        {busy ? copy.continuing : copy.continue}
+        {busy ? null : <Icon name="arrowRight" size={16} strokeWidth={2} />}
+      </GradientButton>
     </>
   )
 }
