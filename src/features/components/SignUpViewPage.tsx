@@ -6,13 +6,22 @@ import { Button } from '@/components/ui/button'
 import Loader from '@/components/Loader'
 import SignUpUser from './SignUpUser'
 import { SubscribeRequired } from '@/components/Marketplace/SubscribeRequired'
-import { useSearchParams } from 'next/navigation'
+import { SET_PASSWORD_LINK_TOKEN_PARAM } from '@/features/signup/signupContract'
+import {
+  adoptSetPasswordLink,
+  originQuery,
+} from '@/features/signup/signupSession'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { verifyInvitationPending } from '@/app/api/Invitation'
 
 type GateStatus = 'loading' | 'valid' | 'invalid' | 'error'
 
 export default function SignInPage(): React.JSX.Element {
+  const router = useRouter()
   const searchParams = useSearchParams()
+  // An emailed set-password link lands here (`/sign-up?…&setPasswordToken=…`):
+  // hand the token to the set-password page and take it out of the address.
+  const hasLinkToken = Boolean(searchParams.get(SET_PASSWORD_LINK_TOKEN_PARAM))
   const redirectTo = searchParams.get('redirectTo') ?? ''
   const invitationId = searchParams.get('invitationId')
   const email = searchParams.get('email') ?? ''
@@ -32,7 +41,15 @@ export default function SignInPage(): React.JSX.Element {
   const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
+    const origin = adoptSetPasswordLink(searchParams)
+    if (origin) {
+      router.replace(`/sign-up/password${originQuery(origin)}`)
+    }
+  }, [searchParams, router])
+
+  useEffect(() => {
     if (
+      hasLinkToken ||
       !invitationId ||
       !email ||
       !marketplaceRequired ||
@@ -57,9 +74,10 @@ export default function SignInPage(): React.JSX.Element {
     marketplaceRequired,
     cameFromMarketplace,
     retryCount,
+    hasLinkToken,
   ])
 
-  if (status === 'loading') {
+  if (hasLinkToken || status === 'loading') {
     return (
       <div className="flex min-h-dvh items-center justify-center">
         <Loader isExpand={false} />

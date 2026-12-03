@@ -8,6 +8,8 @@
  * address-free states rather than failing.
  */
 
+import { SET_PASSWORD_LINK_TOKEN_PARAM } from './signupContract'
+
 const PENDING_KEY = 'studio.signup.pending'
 const SET_PASSWORD_KEY = 'studio.signup.setPassword'
 
@@ -86,6 +88,32 @@ export function pickOrigin(source: {
   if (invitationId) {
     origin.invitationId = invitationId
   }
+  return origin
+}
+
+/**
+ * An emailed set-password link (`/sign-up?email=…&setPasswordToken=…`): move
+ * the token into sessionStorage and report the origin to carry on with, or
+ * null when the address carries no token. The caller must then replace the
+ * address-bar URL at once so the token leaves the history.
+ *
+ * The address comes from the link itself and never from an earlier session,
+ * which could belong to someone else's token.
+ */
+export function adoptSetPasswordLink(source: {
+  get: (key: string) => string | null
+}): SignUpOrigin | null {
+  const token = source.get(SET_PASSWORD_LINK_TOKEN_PARAM)
+  if (!token) {
+    return null
+  }
+  const origin = pickOrigin(source)
+  signUpSession.clearPending()
+  signUpSession.writeSetPassword({
+    email: source.get('email') || null,
+    token,
+    ...origin,
+  })
   return origin
 }
 

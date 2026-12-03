@@ -65,11 +65,15 @@ export interface SendVerificationInput {
 /**
  * POST /auth/verification-mail — send the verification link (FLOW-ONB-01
  * steps 1–3). `redirectTo` and `invitationId` are baked into the emailed
- * link so the marketplace and invitation round-trips survive it.
+ * link so the marketplace and invitation round-trips survive it. With an
+ * `invitationId` the platform emails a set-password link to the invited
+ * address (`setPasswordLinkSent: true`) rather than a verification link.
  */
 export async function sendVerificationEmail(
   input: SendVerificationInput,
-): Promise<ApiResult<{ isEmailVerified: boolean }>> {
+): Promise<
+  ApiResult<{ isEmailVerified: boolean; setPasswordLinkSent: boolean }>
+> {
   const payload: Record<string, unknown> = {
     email: input.email,
     clientAlias: input.clientAlias,
@@ -88,7 +92,12 @@ export async function sendVerificationEmail(
     })
     return {
       ok: true,
-      value: { isEmailVerified: Boolean(response.data?.data?.isEmailVerified) },
+      value: {
+        isEmailVerified: Boolean(response.data?.data?.isEmailVerified),
+        // An invitation sends a set-password link instead of marking the
+        // address verified; the caller never receives the token.
+        setPasswordLinkSent: Boolean(response.data?.data?.setPasswordLinkSent),
+      },
     }
   } catch (error) {
     return { ok: false, failure: toApiFailure(error) }

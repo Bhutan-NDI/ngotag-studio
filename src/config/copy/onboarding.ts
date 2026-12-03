@@ -66,7 +66,8 @@ export const signUpCopy = {
     continue: 'Continue',
     /** ONB-01/E3 */
     usedHeading: 'This link has already been used',
-    usedBody: 'Sign in, or reset your password.',
+    usedBody:
+      'Sign in — if you have forgotten your password, you can reset it from the sign-in page. If you never finished creating your account, contact support.',
     signIn: 'Sign in',
     /** First release: a malformed or unknown link (expiry is deferred). */
     invalidHeading: "This link isn't valid",
@@ -121,6 +122,11 @@ export const signUpCopy = {
     newLinkFailed: "We couldn't send a new link. Try again.",
     /** ONB-01/E9 — no set-password token, or one the platform does not recognise */
     invalidHeading: "This link isn't valid",
+    /** A confirmed address with no token: the platform can't issue one from here yet. */
+    stuckHeading: "We can't finish this sign-up here",
+    stuckBody:
+      'Your email is confirmed, but we need to send you a new link to set a password. Contact support and we will sort it out.',
+    contactSupport: 'Contact support',
   },
 
   /** SCR-ONB-05 — You're in — what next (empty state) */

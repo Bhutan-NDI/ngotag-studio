@@ -150,12 +150,17 @@ export default function VerifyEmailPage(): React.JSX.Element {
           ) : null}
 
           {outcome === 'used' ? (
-            <Button asChild className={buttonClass}>
-              <Link href="/sign-in">
-                {copy.signIn}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
+            <div className="flex flex-col gap-3">
+              <Button asChild className={buttonClass}>
+                <Link href="/sign-in">
+                  {copy.signIn}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className={buttonClass}>
+                <Link href={SUPPORT_ROUTE}>{copy.contactSupport}</Link>
+              </Button>
+            </div>
           ) : null}
 
           {outcome === 'invalid' ? (

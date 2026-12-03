@@ -109,11 +109,13 @@ export default function EmailVerificationForm({
       setAddFailure(failureMessage(result.failure))
       return
     }
-    if (result.value.isEmailVerified) {
-      // An invitee whose address the invitation already confirmed.
+    if (result.value.isEmailVerified && !result.value.setPasswordLinkSent) {
+      // The platform before set-password tokens: an invitee whose address the
+      // invitation already confirmed carries on without one.
       goToSetPasswordWithoutToken(emailValue)
       return
     }
+    // A verification link, or for an invitee a set-password link, is on its way.
     goToCheckEmail(emailValue)
   }
 
