@@ -13,18 +13,24 @@ let cached: { token: string; result: Promise<PlatformAccount | null> } | null =
 
 const lookUp = (token: string): Promise<PlatformAccount | null> => {
   if (cached?.token !== token) {
-    cached = {
-      token,
-      result: getUserProfile(token)
-        .then((response) => {
-          if (typeof response === 'string') {
-            return null
-          }
-          const { data } = response as AxiosResponse
-          return readPlatformAccount(data?.data)
-        })
-        .catch(() => null),
-    }
+    const result = getUserProfile(token)
+      .then((response) => {
+        if (typeof response === 'string') {
+          return null
+        }
+        const { data } = response as AxiosResponse
+        return readPlatformAccount(data?.data)
+      })
+      .catch(() => null)
+    cached = { token, result }
+    // Only a confirmed account is kept. Someone who isn't confirmed yet goes
+    // off to confirm and comes back, so the next screen must ask again; a
+    // failed lookup is retried for the same reason.
+    void result.then((found) => {
+      if (cached?.result === result && !found?.isIdentityConfirmed) {
+        cached = null
+      }
+    })
   }
   return cached.result
 }

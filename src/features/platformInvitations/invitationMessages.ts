@@ -2,15 +2,33 @@ import type { InvitationProblem } from './invitationContract'
 import { invitationCopy } from '@/config/copy/invitations'
 
 /**
- * Where "Confirm your identity" (SCR-ONB-06) lives. That screen is a separate
- * task ("Part 2 — Build the Confirm your identity screen"); until its route is
- * agreed this stays null, and E15 explains instead of linking to a dead page.
- * The screen is expected to take `returnTo` and send the person back.
+ * Where "Confirm your identity" (SCR-ONB-06, PR #54) lives. It takes
+ * `returnTo` and `action` and sends the person back when they are done.
+ * Once #54 is merged this can import its own path constant instead.
  */
-export const CONFIRM_IDENTITY_ROUTE: string | null = null
+export const CONFIRM_IDENTITY_ROUTE = '/profile/confirm-identity'
 
 /** Which blocked action an E15 interrupted, for its wording and safety line. */
 export type IdentityAction = 'create' | 'approve' | 'accept'
+
+/** The names #54 accepts for the action the person was about to take. */
+const CONFIRM_IDENTITY_ACTION: Record<IdentityAction, string> = {
+  create: 'invite',
+  approve: 'approve-invitation',
+  accept: 'accept-invitation',
+}
+
+/** The "Confirm your identity" address for an interrupted action. */
+export function confirmIdentityHref(
+  returnTo: string,
+  action: IdentityAction,
+): string {
+  const params = new URLSearchParams({
+    returnTo,
+    action: CONFIRM_IDENTITY_ACTION[action],
+  })
+  return `${CONFIRM_IDENTITY_ROUTE}?${params.toString()}`
+}
 
 export function identityPrompt(action: IdentityAction): {
   message: string

@@ -45,15 +45,21 @@ function ApprovalCard({
   isMine,
   readOnly,
   onDone,
+  onStale,
 }: {
   invitation: OrganisationInvitation
   isMine: boolean
   readOnly: boolean
   onDone: (message: string) => void
+  /** The invitation has moved on since the list was read: read it again. */
+  onStale: () => void
 }): React.JSX.Element {
   const [mode, setMode] = useState<Mode>('idle')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState<'approve' | 'refuse' | 'ask' | null>(null)
+  // Answered: the controls stay off until the list is read again and the
+  // card goes (or is redrawn), so a second press can't repeat it.
+  const [answered, setAnswered] = useState(false)
   const [problem, setProblem] = useState<InvitationProblem | null>(null)
   // The platform may also refuse with E11 (e.g. the profile hadn't loaded).
   const [refusedAsSelf, setRefusedAsSelf] = useState(false)
@@ -75,6 +81,10 @@ function ApprovalCard({
       return
     }
     setProblem(found)
+    // Expired, revoked, already decided: what is on screen is out of date.
+    if (found === 'E4' || found === 'E5' || found === 'WRONG_STATE') {
+      onStale()
+    }
   }
 
   const approve = async (): Promise<void> => {
@@ -86,6 +96,7 @@ function ApprovalCard({
       fail(result.failure)
       return
     }
+    setAnswered(true)
     onDone(
       result.value.delivered === false
         ? copy.approvedNotDelivered(invitation.email)
@@ -107,6 +118,7 @@ function ApprovalCard({
         fail(result.failure)
         return
       }
+      setAnswered(true)
       onDone(copy.refused)
     } else {
       setBusy('ask')
@@ -116,6 +128,9 @@ function ApprovalCard({
         fail(result.failure)
         return
       }
+      // Asking leaves the invitation open: back to the three choices.
+      setText('')
+      setMode('idle')
       onDone(copy.asked)
     }
   }
@@ -240,14 +255,14 @@ function ApprovalCard({
                 <>
                   <GradientButton
                     type="button"
-                    disabled={readOnly || busy !== null}
+                    disabled={readOnly || answered || busy !== null}
                     onClick={() => void approve()}
                   >
                     {busy === 'approve' ? copy.approving : copy.approve}
                   </GradientButton>
                   <HairlineButton
                     type="button"
-                    disabled={readOnly || busy !== null}
+                    disabled={readOnly || answered || busy !== null}
                     onClick={() => {
                       setText('')
                       setMode('refusing')
@@ -257,7 +272,7 @@ function ApprovalCard({
                   </HairlineButton>
                   <HairlineButton
                     type="button"
-                    disabled={readOnly || busy !== null}
+                    disabled={readOnly || answered || busy !== null}
                     onClick={() => {
                       setText('')
                       setMode('asking')
@@ -271,7 +286,9 @@ function ApprovalCard({
                   {/* E16: refusing needs a reason, so the button waits for one. */}
                   <GradientButton
                     type="button"
-                    disabled={readOnly || busy !== null || !text.trim()}
+                    disabled={
+                      readOnly || answered || busy !== null || !text.trim()
+                    }
                     onClick={() => void submitText()}
                   >
                     {mode === 'refusing'
@@ -297,9 +314,11 @@ function ApprovalCard({
 
 function ApprovalsQueue({
   myId,
+  accountUnknown,
   needsIdentity,
 }: {
   myId: string | null
+  accountUnknown: boolean
   needsIdentity: boolean
 }): React.JSX.Element {
   const { state, reload } = useInvitationList({ status: 'PENDING_APPROVAL' })
@@ -307,8 +326,9 @@ function ApprovalsQueue({
 
   const items =
     state.kind === 'ready' || state.kind === 'error' ? state.items : []
-  // Offline, or P9 not met yet: show everything, decide nothing.
-  const readOnly = state.kind === 'error' || needsIdentity
+  // Offline, P9 not met yet, or who is signed in unknown: show everything,
+  // decide nothing.
+  const readOnly = state.kind === 'error' || needsIdentity || accountUnknown
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -365,6 +385,7 @@ function ApprovalsQueue({
           invitation={invitation}
           isMine={myId !== null && invitation.createdBy === myId}
           readOnly={readOnly}
+          onStale={reload}
           onDone={(message) => {
             setNotice(message)
             reload()
@@ -389,6 +410,16 @@ export function ApprovalsView(): React.JSX.Element {
   const account = usePlatformAccount()
   const isRoot = account?.isRootAccount === true
 
+  // Who is signed in decides what each card offers (E11) and whether root
+  // sees the queue at all (E13), so nothing is drawn before it is known.
+  if (account === undefined) {
+    return (
+      <div className="flex justify-center p-10">
+        <Loader />
+      </div>
+    )
+  }
+
   // E13: never offered to the root account; this covers a direct visit.
   if (isRoot) {
     return (
@@ -407,6 +438,8 @@ export function ApprovalsView(): React.JSX.Element {
   return (
     <ApprovalsQueue
       myId={account?.id ?? null}
+      // The profile couldn't be read: show the queue, decide nothing.
+      accountUnknown={account === null}
       needsIdentity={account?.isIdentityConfirmed === false}
     />
   )

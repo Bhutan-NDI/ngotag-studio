@@ -2,6 +2,7 @@ import {
   INVITATION_ERROR,
   classifyInvitationFailure,
   daysLeft,
+  dedupeById,
   inviteeStateOf,
   readInvitationPage,
   readPlatformAccount,
@@ -35,6 +36,44 @@ describe('classifyInvitationFailure', () => {
     expect(classifyInvitationFailure(http(503))).toBe('unavailable')
     expect(classifyInvitationFailure(http(404))).toBe('NOT_FOUND')
     expect(classifyInvitationFailure(http(418))).toBe('unknown')
+  })
+
+  it('treats a missing failure as unknown, not a crash', () => {
+    expect(classifyInvitationFailure(undefined)).toBe('unknown')
+  })
+
+  it('reads a malformed id (a bare 400 from the UUID check) as not found', () => {
+    expect(
+      classifyInvitationFailure({
+        kind: 'http',
+        statusCode: 400,
+        codes: [],
+        message: 'Validation failed (uuid is expected)',
+      }),
+    ).toBe('NOT_FOUND')
+    expect(classifyInvitationFailure(http(400))).toBe('unknown')
+  })
+})
+
+describe('dedupeById', () => {
+  it('keeps the first of each id, in order', () => {
+    expect(
+      dedupeById([
+        { id: 'a', n: 1 },
+        { id: 'b', n: 2 },
+        { id: 'a', n: 3 },
+      ]),
+    ).toEqual([
+      { id: 'a', n: 1 },
+      { id: 'b', n: 2 },
+    ])
+  })
+})
+
+describe('readPlatformAccount email', () => {
+  it('reads the address, or null when the profile has none', () => {
+    expect(readPlatformAccount({ email: 'a@b.bt' }).email).toBe('a@b.bt')
+    expect(readPlatformAccount({}).email).toBeNull()
   })
 })
 
@@ -80,6 +119,7 @@ describe('readPlatformAccount (GET /users/profile, ngotag-platform #157)', () =>
       }),
     ).toEqual({
       id: 'root-1',
+      email: null,
       isRootAccount: true,
       isPlatformAdmin: true,
       isIdentityConfirmed: true,
@@ -99,6 +139,7 @@ describe('readPlatformAccount (GET /users/profile, ngotag-platform #157)', () =>
   it('treats a profile without the flags as an ordinary account', () => {
     expect(readPlatformAccount({ id: 'u' })).toEqual({
       id: 'u',
+      email: null,
       isRootAccount: false,
       isPlatformAdmin: false,
       isIdentityConfirmed: true,

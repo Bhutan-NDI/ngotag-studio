@@ -111,13 +111,16 @@ function InvitationRow({
   const awaitingReply = Boolean(
     invitation.infoRequest && !invitation.infoResponse,
   )
-  const days = daysLeft(invitation.expiresAt)
-
   // PR #159: before approval only the inviter may withdraw an invitation; once
   // it is sent any platform administrator may cancel it. Only the inviter
   // resends. The platform enforces this (E1); the screen just doesn't offer
   // what would be refused.
   const awaitingApproval = invitation.status === 'PENDING_APPROVAL'
+  // What is running down: the invitation's expiry once sent, the approvers'
+  // deadline while it waits for approval.
+  const days = daysLeft(
+    awaitingApproval ? invitation.approvalDeadline : invitation.expiresAt,
+  )
   const canCancel = awaitingApproval ? isMine : true
   const canResend = isMine && invitation.status === 'PENDING'
 
@@ -260,7 +263,7 @@ function InvitationRow({
       </td>
       <td>{formatDate(invitation.lastSentAt ?? invitation.sentAt)}</td>
       <td>
-        {invitation.status === 'PENDING' && days !== null
+        {(invitation.status === 'PENDING' || awaitingApproval) && days !== null
           ? copy.daysUnit(days)
           : formatDate(invitation.expiresAt)}
       </td>
@@ -268,7 +271,11 @@ function InvitationRow({
         {live && !actionsOff && !confirming && !replying ? (
           <div className="flex flex-wrap justify-end gap-2">
             {isMine && awaitingReply ? (
-              <HairlineButton type="button" onClick={() => setReplying(true)}>
+              <HairlineButton
+                type="button"
+                disabled={busy}
+                onClick={() => setReplying(true)}
+              >
                 {copy.replyLabel}
               </HairlineButton>
             ) : null}
@@ -297,12 +304,14 @@ function InvitationRow({
               <>
                 <HairlineButton
                   type="button"
+                  disabled={busy}
                   onClick={() => setConfirming('correct')}
                 >
                   {copy.correctAddress}
                 </HairlineButton>
                 <HairlineButton
                   type="button"
+                  disabled={busy}
                   onClick={() => setConfirming('revoke')}
                 >
                   {copy.revoke}

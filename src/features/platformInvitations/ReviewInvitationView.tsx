@@ -19,6 +19,7 @@ import { IdentityRequired } from './IdentityRequired'
 import Loader from '@/components/Loader'
 import { invitationCopy } from '@/config/copy/invitations'
 import { logoutUser } from '@/utils/session'
+import { sendVerificationEmail } from '@/features/signup/signupApi'
 import { useAppSelector } from '@/lib/hooks'
 import { usePlatformAccount } from './usePlatformAccount'
 import { useSession } from 'next-auth/react'
@@ -113,12 +114,64 @@ function ClosedState({
   }
 }
 
+/**
+ * E18: the signed-in address isn't verified. Not a dead end: a new
+ * verification email can be asked for, or they can sign in as someone else.
+ */
+function EmailNotVerified({
+  email,
+}: {
+  email: string | null
+}): React.JSX.Element {
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>(
+    'idle',
+  )
+
+  const resend = async (): Promise<void> => {
+    if (!email) {
+      setState('failed')
+      return
+    }
+    setState('sending')
+    const result = await sendVerificationEmail({
+      email,
+      clientAlias: process.env.NEXT_PUBLIC_PLATFORM_NAME,
+    })
+    setState(result.ok ? 'sent' : 'failed')
+  }
+
+  return (
+    <>
+      <FrameText tone="body">{copy.emailNotVerified}</FrameText>
+      {state === 'sent' ? <FrameText>{copy.verificationSent}</FrameText> : null}
+      {state === 'failed' ? (
+        <FrameText tone="danger">{copy.verificationNotSent}</FrameText>
+      ) : null}
+      <GradientButton
+        type="button"
+        block
+        disabled={state === 'sending' || state === 'sent'}
+        onClick={() => void resend()}
+      >
+        {state === 'sending'
+          ? copy.resendingVerification
+          : copy.resendVerification}
+      </GradientButton>
+      <HairlineButton type="button" block onClick={() => void logoutUser()}>
+        {copy.signInAsSomeoneElse}
+      </HairlineButton>
+    </>
+  )
+}
+
 /** The invitation could not be read. Never shows its contents (S3). */
 function ProblemCard({
   problem,
+  email,
   onRetry,
 }: {
   problem: InvitationProblem
+  email: string | null
   onRetry: () => void
 }): React.JSX.Element {
   switch (problem) {
@@ -134,7 +187,7 @@ function ProblemCard({
     case 'E18':
       return (
         <InvitationFrame>
-          <FrameText tone="body">{copy.emailNotVerified}</FrameText>
+          <EmailNotVerified email={email} />
         </InvitationFrame>
       )
     case 'E4':
@@ -200,7 +253,9 @@ export function ReviewInvitationView(): React.JSX.Element {
   const { status } = useSession()
   const token = useAppSelector((state) => state.auth.token)
   // P9: a Kind O or Kind A invitee confirms their identity before accepting.
-  const needsIdentity = usePlatformAccount()?.isIdentityConfirmed === false
+  const account = usePlatformAccount()
+  const needsIdentity = account?.isIdentityConfirmed === false
+  const email = account?.email ?? null
   const [screen, setScreen] = useState<Screen>({ kind: 'loading' })
   const [busy, setBusy] = useState<'ACCEPT' | 'DECLINE' | null>(null)
   const [actionProblem, setActionProblem] = useState<InvitationProblem | null>(
@@ -239,15 +294,17 @@ export function ReviewInvitationView(): React.JSX.Element {
     setBusy(decision)
     setActionProblem(null)
     const result = await respondToInvitation(id, decision)
+    if (result.ok && decision === 'ACCEPT') {
+      // Stay busy until the next screen takes over, so a second press can't
+      // answer an invitation that has already been accepted.
+      router.push(
+        `/organisation-invitations/${encodeURIComponent(id)}/accepted`,
+      )
+      return
+    }
     setBusy(null)
     if (result.ok) {
-      if (decision === 'ACCEPT') {
-        router.push(
-          `/organisation-invitations/${encodeURIComponent(id)}/accepted`,
-        )
-      } else {
-        setScreen({ ...screen, state: 'declined' })
-      }
+      setScreen({ ...screen, state: 'declined' })
       return
     }
     const problem = classifyInvitationFailure(result.failure)
@@ -308,7 +365,13 @@ export function ReviewInvitationView(): React.JSX.Element {
   }
 
   if (screen.kind === 'problem') {
-    return <ProblemCard problem={screen.problem} onRetry={() => void load()} />
+    return (
+      <ProblemCard
+        problem={screen.problem}
+        email={email}
+        onRetry={() => void load()}
+      />
+    )
   }
 
   const { view, state } = screen
@@ -355,13 +418,10 @@ export function ReviewInvitationView(): React.JSX.Element {
       {actionProblem === 'E15' || needsIdentity ? (
         <IdentityRequired action="accept" />
       ) : null}
-      {actionProblem && actionProblem !== 'E15' ? (
+      {actionProblem === 'E18' ? <EmailNotVerified email={email} /> : null}
+      {actionProblem && actionProblem !== 'E15' && actionProblem !== 'E18' ? (
         <FrameText tone="danger">
-          {actionProblem === 'E17'
-            ? copy.differentAddress
-            : actionProblem === 'E18'
-              ? copy.emailNotVerified
-              : copy.notCompleted}
+          {actionProblem === 'E17' ? copy.differentAddress : copy.notCompleted}
         </FrameText>
       ) : null}
 

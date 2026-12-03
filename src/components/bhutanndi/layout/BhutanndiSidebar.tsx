@@ -133,15 +133,18 @@ export function BhutanndiSidebar({
   // A platform admin always sees all of Studio and the mobile verifier.
   const isPlatformAdmin = useIsPlatformAdmin() === true
   // SCR-INV-02 is never offered to the root account (FLOW-ONB-02 E13).
-  const isRootAccount = usePlatformAccount()?.isRootAccount === true
+  // Until the account is known it can't be told apart from root, so the link
+  // waits for it rather than flashing up for the root account.
+  const platformAccount = usePlatformAccount()
+  const mayApprove = Boolean(platformAccount) && !platformAccount?.isRootAccount
   const platformAdminLinks = useMemo(() => {
-    if (!isRootAccount) {
+    if (mayApprove) {
       return PLATFORM_ADMIN_LINKS
     }
     return PLATFORM_ADMIN_LINKS.filter(
       (link) => link.href !== '/platform/approvals',
     )
-  }, [isRootAccount])
+  }, [mayApprove])
   const mobileVerifierOnly = useIsMobileVerifierOnly() && !isPlatformAdmin
   const mobileVerifierAdmin = useIsMobileVerifierAdmin()
   // The Mobile Verifier section is shown only with Manage Mobile Verifier.

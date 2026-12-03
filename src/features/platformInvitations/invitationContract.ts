@@ -166,8 +166,11 @@ export type InvitationProblem =
   | 'unknown'
 
 export function classifyInvitationFailure(
-  failure: ApiFailure,
+  failure: ApiFailure | undefined,
 ): InvitationProblem {
+  if (!failure) {
+    return 'unknown'
+  }
   if (failure.kind === 'network') {
     return 'offline'
   }
@@ -183,6 +186,11 @@ export function classifyInvitationFailure(
     return 'unavailable'
   }
   if (failure.statusCode === 404) {
+    return 'NOT_FOUND'
+  }
+  // A malformed id is refused by the platform's UUID check with a bare 400:
+  // there is no such invitation, so retrying can never help.
+  if (failure.statusCode === 400 && /uuid/i.test(failure.message ?? '')) {
     return 'NOT_FOUND'
   }
   return 'unknown'
@@ -251,12 +259,27 @@ export interface PlatformAccount {
   isRootAccount: boolean
   isPlatformAdmin: boolean
   isIdentityConfirmed: boolean
+  /** The address the account signs in with, for "resend verification". */
+  email: string | null
+}
+
+/** Keep the first of each id: pages read one after another can overlap. */
+export function dedupeById<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>()
+  return items.filter((item) => {
+    if (seen.has(item.id)) {
+      return false
+    }
+    seen.add(item.id)
+    return true
+  })
 }
 
 export function readPlatformAccount(profile: unknown): PlatformAccount {
   const p = (profile ?? {}) as Record<string, unknown>
   return {
     id: typeof p.id === 'string' ? p.id : null,
+    email: typeof p.email === 'string' ? p.email : null,
     isRootAccount: p.isRootAccount === true,
     isPlatformAdmin: p.isPlatformAdmin === true,
     // Absent means an older platform without the flag: don't block on it,

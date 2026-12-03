@@ -250,6 +250,12 @@ export const invitationCopy = {
     signInAsSomeoneElse: 'Sign in as someone else',
     /** v0.8 E18 */
     emailNotVerified: 'Verify your email address to open this invitation.',
+    resendVerification: 'Resend verification email',
+    resendingVerification: 'Sending…',
+    verificationSent:
+      'We’ve sent a verification email. Open the link in it, then come back to this invitation.',
+    verificationNotSent:
+      'We couldn’t send it just now. If you already asked for one, check your inbox, or try again shortly.',
     notFound: 'We can’t find this invitation. Check the link in your email.',
   },
 
@@ -264,6 +270,7 @@ export const invitationCopy = {
     bodyAdmin:
       'You can invite agencies and administrators, and approve what other administrators propose.',
     goToAdminConsole: 'Go to the admin console',
+    signOut: 'Sign out',
   },
 
   /** E15 → SCR-ONB-06, Confirm your identity (Wangchuk's screen). */
@@ -279,8 +286,6 @@ export const invitationCopy = {
     safeApproval: 'Nothing has been approved.',
     safeProposal: 'Your invitation hasn’t been sent.',
     safeAcceptance: 'Nothing has been accepted.',
-    comingSoon:
-      'Confirming your identity with your NDI wallet isn’t available here yet. Ask the NDI platform team.',
   },
 
   /** Shared errors (§3.5, ONB-02). */

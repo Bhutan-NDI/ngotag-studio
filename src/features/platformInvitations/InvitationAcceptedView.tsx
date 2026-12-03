@@ -1,17 +1,20 @@
 'use client'
 
 import { FrameHeading, FrameText, InvitationFrame } from './InvitationFrame'
+import { type InviteeView, inviteeStateOf } from './invitationContract'
 import React, { useEffect, useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
 
 import { ADD_ORGANISATION_ROUTE } from '@/features/signup/AccountReadyCard'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
-import type { InviteeView } from './invitationContract'
+import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import Loader from '@/components/Loader'
 import { hardNavigate } from '@/utils/navigation'
 import { invitationCopy } from '@/config/copy/invitations'
+import { logoutUser } from '@/utils/session'
 import { readMyInvitation } from './invitationApi'
 import { useAppSelector } from '@/lib/hooks'
-import { useParams } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 
 /** Where an accepted platform admin goes (SCR-INV-05 Kind A). */
 export const ADMIN_CONSOLE_ROUTE = '/platform/invitations'
@@ -28,22 +31,51 @@ const copy = invitationCopy.accepted
  */
 export function InvitationAcceptedView(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+  const { status } = useSession()
   const token = useAppSelector((state) => state.auth.token)
   const [view, setView] = useState<InviteeView | null>(null)
   const [failed, setFailed] = useState(false)
+
+  const invitationPath = `/organisation-invitations/${encodeURIComponent(id)}`
 
   useEffect(() => {
     if (!token) {
       return
     }
     void readMyInvitation(id).then((result) => {
-      if (result.ok) {
-        setView(result.value)
-      } else {
+      if (!result.ok) {
         setFailed(true)
+        return
       }
+      // "You're in" is only true of an accepted invitation. For any other the
+      // invitation's own screen says where it stands.
+      if (inviteeStateOf(result.value.status) !== 'accepted') {
+        router.replace(invitationPath)
+        return
+      }
+      setView(result.value)
     })
-  }, [id, token])
+  }, [id, token, router, invitationPath])
+
+  if (status === 'unauthenticated') {
+    return (
+      <InvitationFrame>
+        <FrameText tone="body">{invitationCopy.errors.signedOut}</FrameText>
+        <GradientButton
+          type="button"
+          block
+          onClick={() =>
+            hardNavigate(
+              `/sign-in?redirectTo=${encodeURIComponent(`${invitationPath}/accepted`)}`,
+            )
+          }
+        >
+          {invitationCopy.review.signIn}
+        </GradientButton>
+      </InvitationFrame>
+    )
+  }
 
   if (failed) {
     return (
@@ -82,6 +114,9 @@ export function InvitationAcceptedView(): React.JSX.Element {
         >
           {copy.goToAdminConsole}
         </GradientButton>
+        <HairlineButton type="button" block onClick={() => void logoutUser()}>
+          {copy.signOut}
+        </HairlineButton>
       </InvitationFrame>
     )
   }
@@ -99,6 +134,9 @@ export function InvitationAcceptedView(): React.JSX.Element {
       >
         {copy.registerOrganisation}
       </GradientButton>
+      <HairlineButton type="button" block onClick={() => void logoutUser()}>
+        {copy.signOut}
+      </HairlineButton>
     </InvitationFrame>
   )
 }

@@ -1,8 +1,8 @@
 'use client'
 
 import {
-  CONFIRM_IDENTITY_ROUTE,
   type IdentityAction,
+  confirmIdentityHref,
   identityPrompt,
 } from './invitationMessages'
 
@@ -42,23 +42,13 @@ export function IdentityRequired({
         <span>{message}</span>
       </p>
       <p className="text-bhutanndi-muted m-0">{safety}</p>
-      {CONFIRM_IDENTITY_ROUTE ? (
-        <GradientButton
-          type="button"
-          className="self-start"
-          onClick={() =>
-            hardNavigate(
-              `${CONFIRM_IDENTITY_ROUTE}?returnTo=${encodeURIComponent(pathname)}`,
-            )
-          }
-        >
-          {invitationCopy.identity.confirm}
-        </GradientButton>
-      ) : (
-        <p className="text-bhutanndi-faint m-0 text-[12.5px]">
-          {invitationCopy.identity.comingSoon}
-        </p>
-      )}
+      <GradientButton
+        type="button"
+        className="self-start"
+        onClick={() => hardNavigate(confirmIdentityHref(pathname, action))}
+      >
+        {invitationCopy.identity.confirm}
+      </GradientButton>
     </div>
   )
 }

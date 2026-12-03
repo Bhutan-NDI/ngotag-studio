@@ -5,6 +5,7 @@ import {
   type InvitationStatus,
   type InviteeView,
   type OrganisationInvitation,
+  dedupeById,
   readInvitationPage,
 } from './invitationContract'
 import { axiosGet, axiosPost } from '@/services/apiRequests'
@@ -134,7 +135,7 @@ export const listInvitations = async (
       break
     }
   }
-  return { ok: true, value: all }
+  return { ok: true, value: dedupeById(all) }
 }
 
 export const resendInvitation = (
