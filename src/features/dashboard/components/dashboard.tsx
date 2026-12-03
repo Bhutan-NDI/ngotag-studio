@@ -6,6 +6,7 @@ import {
 } from '@/features/organization/components/interfaces/organization'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { getOrganizationById, getOrganizations } from '@/app/api/organization'
 import {
   getUserEcosystemInvitations,
   getUserInvitations,
@@ -28,12 +29,12 @@ import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { WaveBanner } from '@/components/bhutanndi/ui/WaveBanner'
 import { apiStatusCodes } from '@/config/CommonConstant'
 import { getEcosystemEnableStausApi } from '@/app/api/ecosystem'
-import { getOrganizationById } from '@/app/api/organization'
 import { hardNavigate } from '@/utils/navigation'
 import { isBhutanndiTheme } from '@/lib/active-theme'
 import { pathRoutes } from '@/config/pathRoutes'
 import { setEcosystemEnableStatus } from '@/lib/ecosystemSlice'
 import { setLedgerId } from '@/lib/orgSlice'
+import { useIsPlatformAdmin } from '@/lib/useOrgRoleAccess'
 
 const initialPageState = {
   pageNumber: 1,
@@ -47,6 +48,10 @@ export default function Dashboard(): React.JSX.Element {
     '',
   )
   const [hasOrganization, setHasOrganization] = useState<boolean>(false)
+  const [organisationCount, setOrganisationCount] = useState<number | null>(
+    null,
+  )
+  const isPlatformAdmin = useIsPlatformAdmin()
   const [viewButton, setViewButton] = useState<boolean>(false)
   const [ecoMessage, setEcoMessage] = useState<string | null>('')
   const [activeTab, setActiveTab] = useState('Overview')
@@ -173,6 +178,30 @@ export default function Dashboard(): React.JSX.Element {
     }
   }, [orgId, fetchOrganizationDetails])
 
+  // How many organisations the user belongs to; null until known.
+  useEffect(() => {
+    if (orgId) {
+      return undefined
+    }
+    let cancelled = false
+    const loadOrganisationCount = async (): Promise<void> => {
+      const response = await getOrganizations(1, 1)
+      if (cancelled) {
+        return
+      }
+      const list =
+        typeof response === 'string'
+          ? null
+          : (response.data as { data?: { organizations?: unknown } })?.data
+              ?.organizations
+      setOrganisationCount(Array.isArray(list) ? list.length : null)
+    }
+    void loadOrganisationCount()
+    return () => {
+      cancelled = true
+    }
+  }, [orgId])
+
   const handleCreateWallet = (): void => {
     if (!orgId) {
       setIsWalletSetupLoading(false)
@@ -186,8 +215,15 @@ export default function Dashboard(): React.JSX.Element {
   const [currentWallet] = walletData || []
 
   // SCR-ONB-05 — an account with no organisation can do nothing yet; say so
-  // and offer the one next step instead of an empty-looking dashboard.
-  const showAccountReady = !walletLoading && !hasOrganization
+  // and offer the one next step instead of an empty-looking dashboard. Only
+  // once it is known: no organisation selected is not the same as having none
+  // (an org member before one is picked, a platform admin), and while the
+  // lookups are still out, or have failed, the dashboard stays.
+  const showAccountReady =
+    !walletLoading &&
+    !hasOrganization &&
+    organisationCount === 0 &&
+    isPlatformAdmin === false
 
   let walletSection: React.ReactNode = null
 

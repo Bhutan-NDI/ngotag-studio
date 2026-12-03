@@ -6,6 +6,7 @@ import {
   type SetPasswordSession,
   adoptSetPasswordLink,
   originQuery,
+  signUpHref,
   signUpSession,
 } from './signupSession'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -64,9 +65,24 @@ export function SetPasswordView(): React.JSX.Element {
     setPhase('form')
   }, [searchParams, router])
 
+  const signUpPath = (): string => {
+    if (!session) {
+      return '/sign-up'
+    }
+    return signUpHref(session, session.email)
+  }
+
+  // The token is no use any more: forget it and begin again.
   const startAgain = (): void => {
     signUpSession.clearSetPassword()
-    router.push(`/sign-up${session ? originQuery(session) : ''}`)
+    router.push(signUpPath())
+  }
+
+  // "Change it": the token is kept, because it is the only copy and the link
+  // it came from can't be opened twice. It is replaced when another address
+  // is confirmed, and is picked up again if the same address is.
+  const changeAddress = (): void => {
+    router.push(signUpPath())
   }
 
   const sendNewLink = async (): Promise<void> => {
@@ -211,7 +227,7 @@ export function SetPasswordView(): React.JSX.Element {
             signUpSession.clearSetPassword()
             setPhase(noToken ? 'stuck' : 'invalid')
           }}
-          onChangeEmail={startAgain}
+          onChangeEmail={changeAddress}
         />
       ) : null}
     </SignUpFrame>

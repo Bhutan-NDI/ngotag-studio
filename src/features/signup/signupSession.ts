@@ -133,6 +133,24 @@ export function originQuery(origin: SignUpOrigin): string {
   return query ? `?${query}` : ''
 }
 
+/**
+ * Back to the sign-up form. An invitee's address is carried too: the
+ * invitation check on /sign-up only runs with both the invitation and the
+ * address, and without it an invitee is sent to the subscribe page.
+ */
+export function signUpHref(
+  origin: SignUpOrigin,
+  email: string | null | undefined,
+): string {
+  const query = originQuery(origin)
+  if (!origin.invitationId || !email) {
+    return `/sign-up${query}`
+  }
+  const params = new URLSearchParams(query)
+  params.set('email', email)
+  return `/sign-up?${params.toString()}`
+}
+
 /** Where to go once the account exists — the same targets as before Flow 1. */
 export function signInAfterSignUp(
   email: string | null,

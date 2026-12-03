@@ -90,9 +90,16 @@ export default function EmailVerificationForm({
    * the platform's refusal routes the person to start again.
    */
   const goToSetPasswordWithoutToken = (emailValue: string): void => {
+    // "Change it" keeps the token of the address that was just left; typing
+    // that same address again must not throw it away.
+    const kept = signUpSession.readSetPassword()
+    const token =
+      kept?.token && kept.email?.toLowerCase() === emailValue.toLowerCase()
+        ? kept.token
+        : null
     signUpSession.writeSetPassword({
       email: emailValue,
-      token: null,
+      token,
       ...origin,
     })
     router.push(`/sign-up/password${originQuery(origin)}`)

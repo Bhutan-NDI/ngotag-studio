@@ -12,6 +12,7 @@ import { SUPPORT_ROUTE, signUpCopy } from '@/config/copy/onboarding'
 import {
   originQuery,
   pickOrigin,
+  signUpHref,
   signUpSession,
 } from '@/features/signup/signupSession'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -169,7 +170,12 @@ export default function VerifyEmailPage(): React.JSX.Element {
                 <Link href={SUPPORT_ROUTE}>{copy.contactSupport}</Link>
               </Button>
               <Button asChild variant="outline" className={buttonClass}>
-                <Link href={`/sign-up${originQuery(origin)}`}>
+                <Link
+                  href={signUpHref(
+                    origin,
+                    validEmail(searchParams.get('email') || ''),
+                  )}
+                >
                   {copy.startAgain}
                 </Link>
               </Button>
