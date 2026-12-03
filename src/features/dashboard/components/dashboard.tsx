@@ -15,6 +15,10 @@ import {
   getUserInvitations,
 } from '@/app/api/Invitation'
 import { useAppDispatch, useAppSelector } from '@/lib/hooks'
+import {
+  useIsPlatformAdmin,
+  useSyncPlatformAdmin,
+} from '@/lib/useOrgRoleAccess'
 
 import { AccountReadyCard } from '@/features/signup/AccountReadyCard'
 import { AlertComponent } from '@/components/AlertComponent'
@@ -37,7 +41,6 @@ import { isBhutanndiTheme } from '@/lib/active-theme'
 import { pathRoutes } from '@/config/pathRoutes'
 import { setEcosystemEnableStatus } from '@/lib/ecosystemSlice'
 import { setLedgerId } from '@/lib/orgSlice'
-import { useSyncPlatformAdmin } from '@/lib/useOrgRoleAccess'
 
 const initialPageState = {
   pageNumber: 1,
@@ -54,9 +57,12 @@ export default function Dashboard(): React.JSX.Element {
   const [organisationCount, setOrganisationCount] = useState<number | null>(
     null,
   )
-  // The lookup is shared with any other caller, so this works in every theme
-  // and not only where the route guard is mounted.
-  const isPlatformAdmin = useSyncPlatformAdmin()
+  // Start the platform-admin lookup (shared with any other caller, so this
+  // works in every theme and not only where the route guard is mounted), but
+  // read the flag itself: it stays null if the lookup fails, whereas the
+  // hook's own answer would count a failure as "not an admin".
+  useSyncPlatformAdmin()
+  const isPlatformAdmin = useIsPlatformAdmin()
   const [viewButton, setViewButton] = useState<boolean>(false)
   const [ecoMessage, setEcoMessage] = useState<string | null>('')
   const [activeTab, setActiveTab] = useState('Overview')
