@@ -29,6 +29,7 @@ import {
   currentMockScenario,
   isIdentityConfirmationMocked,
   mockProfileFlags,
+  toMockScenario,
 } from '@/features/identity/mockIdentityConfirmation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -103,6 +104,12 @@ export function useConfirmIdentityFlow({
   ready: boolean
   /** Checking has gone on longer than expected: offer "Check again". */
   stalled: boolean
+  /** Decides who to ask in No wallet and Not a citizenship ID. */
+  isPlatformAdmin: boolean
+  /** "I don't have the NDI wallet app" (SCR-ONB-06 No wallet). */
+  showNoWallet: () => void
+  /** "I have it now": back to Default. */
+  backToDefault: () => void
   start: () => Promise<void>
   retry: () => void
   checkAgain: () => void
@@ -117,6 +124,7 @@ export function useConfirmIdentityFlow({
   const [verifiedName, setVerifiedName] = useState<string | undefined>()
   const [ready, setReady] = useState(Boolean(returned))
   const [stalled, setStalled] = useState(false)
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
   /* On the return page, the blocked action comes back from session storage. */
   const [pending, setPending] = useState<PendingConfirmation | null>(null)
   const begun = useRef(false)
@@ -133,14 +141,28 @@ export function useConfirmIdentityFlow({
     }
   }, [])
 
-  /* An anchored account, or a role account, is not offered the request. */
+  /*
+   * An anchored account, or a role account, is not offered the request. The
+   * flags also say who to ask; on the return page they are read for that only,
+   * and never change the state.
+   */
   useEffect(() => {
-    if (returned) {
-      return
+    const apply = (profile: IdentityProfileFlags): void => {
+      setIsPlatformAdmin(Boolean(profile.isPlatformAdmin))
+      if (!returned) {
+        const initial = initialStateFor(profile)
+        setState((current) => (current === 'default' ? initial : current))
+      }
     }
     if (isIdentityConfirmationMocked) {
-      const mocked = mockProfileFlags()
-      setState(initialStateFor(mocked))
+      /* On the return page the address has no ?mock=: use the scenario stored at start. */
+      apply(
+        mockProfileFlags(
+          returned
+            ? toMockScenario(readPending()?.mockScenario)
+            : currentMockScenario(),
+        ),
+      )
       setReady(true)
       return
     }
@@ -156,9 +178,7 @@ export function useConfirmIdentityFlow({
           typeof response !== 'string' &&
           response?.data?.statusCode === apiStatusCodes.API_STATUS_SUCCESS
         ) {
-          const profile = response.data.data as IdentityProfileFlags
-          const initial = initialStateFor(profile)
-          setState((current) => (current === 'default' ? initial : current))
+          apply(response.data.data as IdentityProfileFlags)
         }
       })
       .catch(() => undefined)
@@ -368,6 +388,14 @@ export function useConfirmIdentityFlow({
     }
   }, [pollWhileChecking])
 
+  const showNoWallet = useCallback((): void => {
+    setState('no_wallet')
+  }, [])
+
+  const backToDefault = useCallback((): void => {
+    setState('default')
+  }, [])
+
   const goBack = useCallback((): void => {
     router.push(back)
   }, [router, back])
@@ -388,6 +416,9 @@ export function useConfirmIdentityFlow({
     action,
     ready,
     stalled,
+    isPlatformAdmin,
+    showNoWallet,
+    backToDefault,
     start,
     retry,
     checkAgain,

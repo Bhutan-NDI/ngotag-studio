@@ -23,8 +23,9 @@ export const confirmIdentityText = {
   body: 'Bhutan NDI Studio will ask your NDI wallet for your name and citizenship ID. We keep your name and a protected reference to your citizenship ID, so this account can only ever be yours.',
   // SPEC: primary button.
   confirm: 'Confirm with my NDI wallet',
-  // SPEC: secondary action.
+  // SPEC: secondary actions.
   notNow: 'Not now',
+  noWalletLink: 'I don’t have the NDI wallet app',
 
   // NOT IN SPEC: the line under the heading, from the Entity Wallet prototype.
   pageLead:
@@ -42,6 +43,7 @@ export const confirmIdentityText = {
     cancelled: 'Request cancelled',
     notAccepted: 'Not confirmed',
     notCitizenshipId: 'This ID can’t be used',
+    noWallet: 'No NDI wallet app',
     alreadyUsed: 'Already linked to another account',
     offline: 'You’re offline',
     serviceUnavailable: 'Service unavailable',
@@ -73,17 +75,29 @@ export const confirmIdentityText = {
   // SPEC (Not accepted): never says why the answer was refused.
   notAccepted:
     'We couldn’t confirm your identity from that answer. Nothing was saved.',
-  // NOT IN SPEC: a passport or work permit was shared. Avoids "citizenship ID",
-  // which UXD-06 and UXD-61 keep to the body.
+  // SPEC: Not a citizenship ID; UXD-61 allows "citizenship ID" here. Followed
+  // by who to ask, by role, as for No wallet.
   notCitizenshipId:
-    'Only the ID of a Bhutanese citizen can confirm an account. The ID you shared can’t be used for this. Nothing was saved.',
+    'This needs your citizenship ID. A passport or work permit can’t be used here. Nothing was saved.',
+  // SPEC: No wallet.
+  noWallet:
+    'You need the NDI wallet app for this — there’s no other way to confirm your identity.',
+  // SPEC (by role): another Platform Admin or NDI support for an administrator;
+  // NDI support for an organisation's official.
+  whoToAskAdmin: 'If you need help, ask another Platform Admin or NDI support.',
+  whoToAskOfficial: 'If you need help, ask NDI support.',
+  // SPEC: where to get the app.
+  getTheApp: 'Get the NDI wallet app:',
+  googlePlay: 'Google Play',
+  appStore: 'App Store',
+  // SPEC: No wallet action.
+  haveItNow: 'I have it now',
   // SPEC: Already used; names neither the other account nor its address.
   alreadyUsed: 'This identity is already linked to another account.',
   signInExisting: 'Sign in to the account you already have',
   contactSupport: 'Contact support',
-  // SPEC: Offline banner.
+  // SPEC: Offline banner; its action is Try again (b4ca706).
   offline: 'Nothing was saved.',
-  retry: 'Retry',
   // SPEC: Service unavailable.
   serviceUnavailable:
     'We can’t check your identity right now. Nothing was saved — try again shortly.',
@@ -134,6 +148,12 @@ export const safetyLine: Record<BlockedAction, string> = {
   'accept-invitation':
     'Nothing has been accepted. Your invitation is still waiting.',
 }
+
+/** Where the No wallet state sends people to get the app. */
+export const walletStoreLinks = {
+  googlePlay: 'https://play.google.com/store/search?q=bhutan%20ndi',
+  appStore: 'https://apps.apple.com/search?term=bhutan%20ndi',
+} as const
 
 /** "Contact support": Bhutan NDI support, not Studio's marketplace support. */
 export const ndiSupportEmail =

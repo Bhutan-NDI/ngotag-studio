@@ -84,8 +84,15 @@ describe('back from the hosted page', () => {
 
   it('reads an unanswered request as timed out or cancelled from the hint', () => {
     expect(stateFromErrorHint('expired')).toBe('timed_out')
+    expect(stateFromErrorHint('declined')).toBe('declined')
     expect(stateFromErrorHint('cancelled')).toBe('cancelled')
-    expect(stateFromErrorHint(undefined)).toBe('cancelled')
+  })
+
+  it('shows failed, unavailable, an unknown reason and none as service unavailable', () => {
+    expect(stateFromErrorHint('failed')).toBe('service_unavailable')
+    expect(stateFromErrorHint('unavailable')).toBe('service_unavailable')
+    expect(stateFromErrorHint('something_new')).toBe('service_unavailable')
+    expect(stateFromErrorHint(undefined)).toBe('service_unavailable')
   })
 
   it('keeps only a plain reason from error=', () => {
@@ -322,6 +329,21 @@ describe('SCR-ONB-06 copy', () => {
     )
     expect(confirmIdentityText.alreadyUsed).toBe(
       'This identity is already linked to another account.',
+    )
+  })
+
+  it('says what a passport or work permit means, and what having no wallet means, in the spec’s words', () => {
+    expect(confirmIdentityText.notCitizenshipId).toBe(
+      'This needs your citizenship ID. A passport or work permit can’t be used here. Nothing was saved.',
+    )
+    expect(confirmIdentityText.noWallet).toBe(
+      'You need the NDI wallet app for this — there’s no other way to confirm your identity.',
+    )
+    expect(confirmIdentityText.whoToAskAdmin).toBe(
+      'If you need help, ask another Platform Admin or NDI support.',
+    )
+    expect(confirmIdentityText.whoToAskOfficial).toBe(
+      'If you need help, ask NDI support.',
     )
   })
 })

@@ -159,6 +159,8 @@ export type ConfirmIdentityState =
   | 'not_accepted'
   /** A passport or work permit, not a citizen's ID. */
   | 'not_citizenship_id'
+  /** The person chose "I don't have the NDI wallet app". */
+  | 'no_wallet'
   /** The identity is already anchored to another account. */
   | 'already_used'
   /** The request could not be sent. */
@@ -240,14 +242,26 @@ export function stateFromError(error: unknown): ConfirmIdentityState {
 }
 
 /**
- * The state for an `error=` the hosted page returned with, used only when the
- * platform still reports the request as open: then it is cancelled
- * server-side first, so the QR code still on screen can't be answered later.
+ * The state for an `error=` the hosted page returned with, once the platform
+ * has said the confirmation did not complete. #161's status does not ask NDI,
+ * so the request then still reads WAITING and is cancelled first. The hosted
+ * page returns `expired`, `declined`, `cancelled`, `failed` or `unavailable`
+ * (HVP-DL DL-019); SCR-ONB-06 shows `failed`, `unavailable`, an unknown reason
+ * and none at all as service unavailable.
  */
 export function stateFromErrorHint(
   hint: string | null | undefined,
 ): ConfirmIdentityState {
-  return hint === 'expired' ? 'timed_out' : 'cancelled'
+  switch (hint) {
+    case 'expired':
+      return 'timed_out'
+    case 'declined':
+      return 'declined'
+    case 'cancelled':
+      return 'cancelled'
+    default:
+      return 'service_unavailable'
+  }
 }
 
 /**

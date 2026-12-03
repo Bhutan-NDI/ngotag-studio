@@ -10,6 +10,7 @@ import {
   PLAIN_LINK,
   PrimaryButton,
   SecondaryButton,
+  StoreLinks,
 } from './ConfirmIdentityParts'
 import {
   type HostedReturn,
@@ -48,11 +49,6 @@ function tryAgainOutcome(
       return { heading: t.statusHeading.timedOut, message: t.timedOut }
     case 'cancelled':
       return { heading: t.statusHeading.cancelled, message: t.cancelled }
-    case 'not_citizenship_id':
-      return {
-        heading: t.statusHeading.notCitizenshipId,
-        message: t.notCitizenshipId,
-      }
     case 'service_unavailable':
       return {
         heading: t.statusHeading.serviceUnavailable,
@@ -88,6 +84,9 @@ export default function ConfirmIdentity(
     action,
     ready,
     stalled,
+    isPlatformAdmin,
+    showNoWallet,
+    backToDefault,
     start,
     retry,
     checkAgain,
@@ -104,6 +103,12 @@ export default function ConfirmIdentity(
       </PrimaryButton>
       <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
     </>
+  )
+  const notNow = <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+  const whoToAsk = (
+    <p className="text-bhutanndi-body m-0">
+      {isPlatformAdmin ? t.whoToAskAdmin : t.whoToAskOfficial}
+    </p>
   )
   const supportLink = (
     <a className={PLAIN_LINK} href={`mailto:${ndiSupportEmail}`}>
@@ -144,7 +149,14 @@ export default function ConfirmIdentity(
                 {t.statusHeading.default}
               </p>
               <PrimaryButton onClick={start}>{t.confirm}</PrimaryButton>
-              <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+              {notNow}
+              <button
+                type="button"
+                className={PLAIN_LINK}
+                onClick={showNoWallet}
+              >
+                {t.noWalletLink}
+              </button>
             </div>
           ) : null}
 
@@ -196,6 +208,38 @@ export default function ConfirmIdentity(
             </Outcome>
           ) : null}
 
+          {state === 'not_citizenship_id' ? (
+            <Outcome
+              tone="alert"
+              heading={t.statusHeading.notCitizenshipId}
+              safety={safety}
+              actions={tryAgainActions}
+            >
+              <p className="m-0">{t.notCitizenshipId}</p>
+              {whoToAsk}
+            </Outcome>
+          ) : null}
+
+          {state === 'no_wallet' ? (
+            <Outcome
+              tone="alert"
+              heading={t.statusHeading.noWallet}
+              safety={safety}
+              actions={
+                <>
+                  <PrimaryButton onClick={backToDefault}>
+                    {t.haveItNow}
+                  </PrimaryButton>
+                  {notNow}
+                </>
+              }
+            >
+              <p className="m-0">{t.noWallet}</p>
+              {whoToAsk}
+              <StoreLinks />
+            </Outcome>
+          ) : null}
+
           {state === 'not_accepted' ? (
             <Outcome
               tone="alert"
@@ -221,8 +265,8 @@ export default function ConfirmIdentity(
               safety={safety}
               actions={
                 <>
-                  <PrimaryButton onClick={retry}>{t.retry}</PrimaryButton>
-                  <SecondaryButton onClick={goBack}>{t.notNow}</SecondaryButton>
+                  <PrimaryButton onClick={retry}>{t.tryAgain}</PrimaryButton>
+                  {notNow}
                 </>
               }
             >
@@ -241,6 +285,7 @@ export default function ConfirmIdentity(
                     {t.signInExisting}
                   </PrimaryButton>
                   {supportLink}
+                  {notNow}
                 </>
               }
             >
