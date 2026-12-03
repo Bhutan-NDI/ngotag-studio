@@ -18,6 +18,17 @@ const CONFIRM_IDENTITY_ACTION: Record<IdentityAction, string> = {
   accept: 'accept-invitation',
 }
 
+/**
+ * The page the person is on, query string included, as the way back from
+ * "Confirm your identity". Without the query, a form that is filled from it
+ * (such as "Correct the address") comes back empty. `search` is the browser's
+ * own, with or without its leading "?".
+ */
+export function returnPathOf(pathname: string, search: string): string {
+  const query = search.startsWith('?') ? search.slice(1) : search
+  return query ? `${pathname}?${query}` : pathname
+}
+
 /** The "Confirm your identity" address for an interrupted action. */
 export function confirmIdentityHref(
   returnTo: string,

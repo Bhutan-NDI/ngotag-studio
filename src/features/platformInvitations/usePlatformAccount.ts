@@ -58,6 +58,9 @@ export function usePlatformAccount(): PlatformAccount | null | undefined {
       const giveUp = setTimeout(() => setAccount(null), NO_TOKEN_WAIT_MS)
       return () => clearTimeout(giveUp)
     }
+    // A token that arrives after the wait above starts a new lookup: back to
+    // "loading", so the screens don't act on the earlier "couldn't be read".
+    setAccount(undefined)
     let cancelled = false
     void lookUp(token).then((found) => {
       if (!cancelled) {

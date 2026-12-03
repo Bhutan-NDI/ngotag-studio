@@ -4,6 +4,7 @@ import {
   type IdentityAction,
   confirmIdentityHref,
   identityPrompt,
+  returnPathOf,
 } from './invitationMessages'
 
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
@@ -45,7 +46,14 @@ export function IdentityRequired({
       <GradientButton
         type="button"
         className="self-start"
-        onClick={() => hardNavigate(confirmIdentityHref(pathname, action))}
+        onClick={() =>
+          hardNavigate(
+            confirmIdentityHref(
+              returnPathOf(pathname, window.location.search),
+              action,
+            ),
+          )
+        }
       >
         {invitationCopy.identity.confirm}
       </GradientButton>
