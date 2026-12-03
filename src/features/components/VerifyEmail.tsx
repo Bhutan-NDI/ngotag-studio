@@ -159,6 +159,16 @@ export default function VerifyEmailPage(): React.JSX.Element {
                 </Link>
               </Button>
               <Button asChild variant="outline" className={buttonClass}>
+                <Link
+                  href={signUpHref(
+                    origin,
+                    validEmail(searchParams.get('email') || ''),
+                  )}
+                >
+                  {copy.startAgain}
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className={buttonClass}>
                 <Link href={SUPPORT_ROUTE}>{copy.contactSupport}</Link>
               </Button>
             </div>

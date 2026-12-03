@@ -67,7 +67,7 @@ export const signUpCopy = {
     /** ONB-01/E3 */
     usedHeading: 'This link has already been used',
     usedBody:
-      'Sign in — if you have forgotten your password, you can reset it from the sign-in page. If you never finished creating your account, contact support.',
+      'Sign in — if you have forgotten your password, you can reset it from the sign-in page. If you never finished creating your account, start again or contact support.',
     signIn: 'Sign in',
     /** First release: a malformed or unknown link (expiry is deferred). */
     invalidHeading: "This link isn't valid",

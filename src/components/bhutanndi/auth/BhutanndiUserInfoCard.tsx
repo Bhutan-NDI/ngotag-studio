@@ -41,7 +41,7 @@ interface BhutanndiUserInfoCardProps {
   onDismissSuccess: () => void
   failure: string | null
   onDismissFailure: () => void
-  onChangeEmail: () => void
+  onChangeEmail?: () => void
   loading: boolean
   /** id of the policy list, which the password field is described by. */
   policyId: string
@@ -108,13 +108,15 @@ export function BhutanndiUserInfoCard({
         <span className="border-bhutanndi-grid text-bhutanndi-body relative z-[4] inline-flex max-w-full flex-wrap items-center gap-2.5 self-center rounded-full border bg-[var(--bhutanndi-mint-04)] px-4 py-2 text-[13px]">
           <CheckCircle2 className="text-bhutanndi-accent h-3.5 w-3.5 flex-none" />
           <span className="break-all">{email}</span>
-          <button
-            type="button"
-            onClick={onChangeEmail}
-            className="ndi-plainlink text-bhutanndi-accent text-[12.5px]"
-          >
-            {copy.changeEmail}
-          </button>
+          {onChangeEmail ? (
+            <button
+              type="button"
+              onClick={onChangeEmail}
+              className="ndi-plainlink text-bhutanndi-accent text-[12.5px]"
+            >
+              {copy.changeEmail}
+            </button>
+          ) : null}
         </span>
       ) : null}
 

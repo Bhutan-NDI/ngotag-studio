@@ -6,7 +6,10 @@ import {
 } from '@/features/organization/components/interfaces/organization'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { getOrganizationById, getOrganizations } from '@/app/api/organization'
+import {
+  getOrganisationCount,
+  getOrganizationById,
+} from '@/app/api/organization'
 import {
   getUserEcosystemInvitations,
   getUserInvitations,
@@ -34,7 +37,7 @@ import { isBhutanndiTheme } from '@/lib/active-theme'
 import { pathRoutes } from '@/config/pathRoutes'
 import { setEcosystemEnableStatus } from '@/lib/ecosystemSlice'
 import { setLedgerId } from '@/lib/orgSlice'
-import { useIsPlatformAdmin } from '@/lib/useOrgRoleAccess'
+import { useSyncPlatformAdmin } from '@/lib/useOrgRoleAccess'
 
 const initialPageState = {
   pageNumber: 1,
@@ -51,7 +54,9 @@ export default function Dashboard(): React.JSX.Element {
   const [organisationCount, setOrganisationCount] = useState<number | null>(
     null,
   )
-  const isPlatformAdmin = useIsPlatformAdmin()
+  // The lookup is shared with any other caller, so this works in every theme
+  // and not only where the route guard is mounted.
+  const isPlatformAdmin = useSyncPlatformAdmin()
   const [viewButton, setViewButton] = useState<boolean>(false)
   const [ecoMessage, setEcoMessage] = useState<string | null>('')
   const [activeTab, setActiveTab] = useState('Overview')
@@ -185,16 +190,10 @@ export default function Dashboard(): React.JSX.Element {
     }
     let cancelled = false
     const loadOrganisationCount = async (): Promise<void> => {
-      const response = await getOrganizations(1, 1)
-      if (cancelled) {
-        return
+      const count = await getOrganisationCount()
+      if (!cancelled) {
+        setOrganisationCount(count)
       }
-      const list =
-        typeof response === 'string'
-          ? null
-          : (response.data as { data?: { organizations?: unknown } })?.data
-              ?.organizations
-      setOrganisationCount(Array.isArray(list) ? list.length : null)
     }
     void loadOrganisationCount()
     return () => {

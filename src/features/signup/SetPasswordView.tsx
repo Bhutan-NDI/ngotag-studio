@@ -227,7 +227,7 @@ export function SetPasswordView(): React.JSX.Element {
             signUpSession.clearSetPassword()
             setPhase(noToken ? 'stuck' : 'invalid')
           }}
-          onChangeEmail={changeAddress}
+          onChangeEmail={session.invitationId ? undefined : changeAddress}
         />
       ) : null}
     </SignUpFrame>

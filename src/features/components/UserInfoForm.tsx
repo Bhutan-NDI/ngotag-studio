@@ -34,7 +34,8 @@ interface StepUserInfoProps {
   onTokenExpired: () => void
   /** ONB-01/E9 — the token is missing or unknown: start again. */
   onTokenInvalid: () => void
-  onChangeEmail: () => void
+  /** Absent when the address can't be changed (an invitee's is fixed). */
+  onChangeEmail?: () => void
 }
 
 export enum Devices {
@@ -214,13 +215,15 @@ export default function UserInfoForm({
             {email ? (
               <p className="text-muted-foreground text-center text-sm break-all">
                 {email}{' '}
-                <button
-                  type="button"
-                  onClick={onChangeEmail}
-                  className="url-link hover:underline"
-                >
-                  {copy.changeEmail}
-                </button>
+                {onChangeEmail ? (
+                  <button
+                    type="button"
+                    onClick={onChangeEmail}
+                    className="url-link hover:underline"
+                  >
+                    {copy.changeEmail}
+                  </button>
+                ) : null}
               </p>
             ) : null}
 
