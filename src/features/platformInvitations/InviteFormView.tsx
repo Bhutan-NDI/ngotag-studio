@@ -113,8 +113,11 @@ export function InviteFormView(): React.JSX.Element {
   // this form with everything but the address filled in again.
   const prefill = useSearchParams()
   // The invitation this one corrects: cancelled only once the new one exists,
-  // so leaving the form leaves it as it was.
-  const replaces = prefill.get('replaces')
+  // so leaving the form leaves it as it was. Dropped once it has been
+  // cancelled, so a second send can't try to cancel it again.
+  const [replaces, setReplaces] = useState<string | null>(
+    prefill.get('replaces'),
+  )
   const prefillPurpose = prefill.get('purpose') as InvitationPurpose | null
   const [kind, setKind] = useState<InvitationKind>(
     prefill.get('kind') === 'PLATFORM_ADMIN'
@@ -201,6 +204,9 @@ export function InviteFormView(): React.JSX.Element {
       // failure here leaves both open, which the admin is told.
       if (replaces && invitation.id !== replaces) {
         const cancelled = await revokeInvitation(replaces)
+        if (cancelled.ok) {
+          setReplaces(null)
+        }
         outcomeNow = {
           tone: cancelled.ok ? outcomeNow.tone : 'danger',
           message: `${outcomeNow.message} ${

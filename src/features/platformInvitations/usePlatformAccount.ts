@@ -7,6 +7,8 @@ import type { AxiosResponse } from 'axios'
 import { getUserProfile } from '@/app/api/Auth'
 import { useAppSelector } from '@/lib/hooks'
 
+const NO_TOKEN_WAIT_MS = 4000
+
 // One lookup per token, shared by every component that asks at once.
 let cached: { token: string; result: Promise<PlatformAccount | null> } | null =
   null
@@ -50,7 +52,11 @@ export function usePlatformAccount(): PlatformAccount | null | undefined {
 
   useEffect(() => {
     if (!token) {
-      return undefined
+      // The token is filled in a moment after the page loads. If it still
+      // hasn't come, nobody is signed in: report "couldn't be read" so the
+      // screens stop waiting instead of showing a loader for good.
+      const giveUp = setTimeout(() => setAccount(null), NO_TOKEN_WAIT_MS)
+      return () => clearTimeout(giveUp)
     }
     let cancelled = false
     void lookUp(token).then((found) => {
