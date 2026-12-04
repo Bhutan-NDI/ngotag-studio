@@ -15,6 +15,8 @@ import { useSearchParams } from 'next/navigation'
 
 interface SignUpUserProps {
   invitationVerified?: boolean
+  /** The platform refused the sign-up because public sign-up is off. */
+  onSignUpDisabled?: () => void
 }
 
 const copy = signUpCopy.signUp
@@ -25,6 +27,7 @@ const copy = signUpCopy.signUp
  */
 export default function SignUpUser({
   invitationVerified,
+  onSignUpDisabled,
 }: SignUpUserProps): React.JSX.Element {
   const searchParam = useSearchParams()
   const userEmail = searchParam.get('email')
@@ -70,6 +73,7 @@ export default function SignUpUser({
       <EmailVerificationForm
         email={userEmail ?? rememberedEmail}
         locked={emailLocked}
+        onSignUpDisabled={onSignUpDisabled}
       />
 
       <p

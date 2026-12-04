@@ -5,6 +5,10 @@ import * as Yup from 'yup'
 import { Formik, Form as FormikForm } from 'formik'
 import React, { useEffect, useRef, useState } from 'react'
 import {
+  arrivedFromInvitation,
+  isSignUpDisabledFailure,
+} from '@/features/signup/signUpAvailability'
+import {
   checkAddress,
   sendVerificationEmail,
 } from '@/features/signup/signupApi'
@@ -30,6 +34,9 @@ interface StepEmailProps {
   // When true the email is fixed (e.g. the Microsoft Marketplace purchaser email):
   // the field is read-only and the next step is resolved automatically on mount.
   readonly locked?: boolean
+  // The platform refused because public sign-up is off: the page swaps to the
+  // invitation-only state instead of showing a bare error.
+  readonly onSignUpDisabled?: () => void
 }
 
 const copy = signUpCopy.signUp
@@ -48,6 +55,7 @@ const validationSchema = Yup.object().shape({
 export default function EmailVerificationForm({
   email,
   locked = false,
+  onSignUpDisabled,
 }: StepEmailProps): React.ReactElement {
   const [busy, setBusy] = useState(false)
   const [addFailure, setAddFailure] = useState<string | null>(null)
@@ -62,6 +70,20 @@ export default function EmailVerificationForm({
       return copy.notSent
     }
     return failure.message || copy.genericFailure
+  }
+
+  // An invitee is never shown the invitation-only state, whatever the
+  // platform says: their own message stays.
+  const showFailure = (failure: ApiFailure): void => {
+    if (
+      onSignUpDisabled &&
+      isSignUpDisabledFailure(failure) &&
+      !arrivedFromInvitation(origin)
+    ) {
+      onSignUpDisabled()
+      return
+    }
+    setAddFailure(failureMessage(failure))
   }
 
   // Send an existing/fully-registered account to sign-in (preserving the marketplace
@@ -116,7 +138,7 @@ export default function EmailVerificationForm({
       invitationId: origin.invitationId,
     })
     if (!result.ok) {
-      setAddFailure(failureMessage(result.failure))
+      showFailure(result.failure)
       return
     }
     if (result.value.isEmailVerified && !result.value.setPasswordLinkSent) {
@@ -135,7 +157,7 @@ export default function EmailVerificationForm({
     try {
       const status = await checkAddress(emailValue)
       if (!status.ok) {
-        setAddFailure(failureMessage(status.failure))
+        showFailure(status.failure)
         return
       }
       const { isEmailVerified, isRegistrationCompleted, userId, message } =

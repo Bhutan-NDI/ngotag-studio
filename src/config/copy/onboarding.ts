@@ -41,6 +41,20 @@ export const signUpCopy = {
       'You already have an account — sign in to accept this invitation.',
   },
 
+  /**
+   * SCR-ONB-01 — "Disabled / no permission": public sign-up is switched off
+   * and the person did not come from an invitation.
+   */
+  signUpClosed: {
+    heading: 'Sign-up is by invitation',
+    body: 'New accounts are created by invitation for now. If you have been invited, open the link in your invitation email to create your account.',
+    request:
+      'No invitation yet? Contact support and tell us who you are and why you need access.',
+    contactSupport: 'Contact support',
+    alreadyHaveAccount: 'Already have an account?',
+    signIn: 'Sign in',
+  },
+
   /** SCR-ONB-02 — Check your email */
   checkEmail: {
     heading: 'Check your email',
