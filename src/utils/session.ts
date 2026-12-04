@@ -13,12 +13,16 @@ export async function logoutUser(): Promise<void> {
 
   const searchParam = new URLSearchParams(window.location.search)
   // If the session ends while following a wallet move, come back to it after
-  // signing in (UX-NGOTAG-WM-01 §2.3).
+  // signing in (UX-NGOTAG-WM-01 §2.3). An invitation link comes back to the
+  // same invitation, so the invitee isn't lost on the way (FLOW-ONB-02 A1).
+  const { pathname } = window.location
   const redirectTo =
     searchParam.get('redirectTo') ??
-    (window.location.pathname.startsWith('/wallet-migration')
+    (pathname.startsWith('/wallet-migration')
       ? '/wallet-migration'
-      : null)
+      : pathname.startsWith('/organisation-invitations/')
+        ? pathname
+        : null)
   const signInUrl = redirectTo
     ? `/sign-in?redirectTo=${encodeURIComponent(redirectTo)}`
     : '/sign-in'

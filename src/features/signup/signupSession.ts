@@ -92,6 +92,17 @@ export function pickOrigin(source: {
 }
 
 /**
+ * A sign-up that started from an agency or administrator invitation
+ * (SCR-INV-04 sends `redirectTo=/organisation-invitations/<id>`). The invitee
+ * has no marketplace subscription to show, and the platform checks the
+ * invitation against their address when they open it, so the subscribe gate
+ * is not for them. Only a same-origin path under that prefix counts.
+ */
+export function isInvitationReturn(redirectTo: string | null): boolean {
+  return Boolean(redirectTo?.startsWith('/organisation-invitations/'))
+}
+
+/**
  * An emailed set-password link (`/sign-up?email=…&setPasswordToken=…`): move
  * the token into sessionStorage and report the origin to carry on with, or
  * null when the address carries no token. The caller must then replace the
@@ -168,6 +179,10 @@ export function signInAfterSignUp(
     params.set('signup', 'true')
     params.set('redirectTo', origin.redirectTo)
     params.set('clientAlias', origin.clientAlias)
+  } else if (origin.redirectTo) {
+    // e.g. back to an agency or admin invitation (FLOW-ONB-02 A1). The
+    // session manager follows only same-origin paths (safeInternalRedirect).
+    params.set('redirectTo', origin.redirectTo)
   }
   return `/sign-in?${params.toString()}`
 }

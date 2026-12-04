@@ -1,13 +1,16 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import {
+  isInvitationReturn,
+  signUpSession,
+} from '@/features/signup/signupSession'
 
 import EmailVerificationForm from './EmailVerificationForm'
 import Link from 'next/link'
 import { SignUpFrame } from '@/features/signup/SignUpFrame'
 import { isBhutanndiTheme } from '@/lib/active-theme'
 import { signUpCopy } from '@/config/copy/onboarding'
-import { signUpSession } from '@/features/signup/signupSession'
 import { useSearchParams } from 'next/navigation'
 
 interface SignUpUserProps {
@@ -37,10 +40,14 @@ export default function SignUpUser({
     }
   }, [userEmail])
 
-  const signInUrl =
-    redirectTo && clientAlias
-      ? `/sign-in?redirectTo=${encodeURIComponent(redirectTo)}&clientAlias=${clientAlias}`
-      : '/sign-in'
+  // "Already have an account?" keeps where the person was headed: the
+  // marketplace round-trip (with its client), or back to their invitation.
+  let signInUrl = '/sign-in'
+  if (redirectTo && clientAlias) {
+    signInUrl = `/sign-in?redirectTo=${encodeURIComponent(redirectTo)}&clientAlias=${clientAlias}`
+  } else if (isInvitationReturn(redirectTo)) {
+    signInUrl = `/sign-in?redirectTo=${encodeURIComponent(redirectTo ?? '')}`
+  }
 
   // Returning from marketplace landing means the user has a purchase token —
   // show the sign-up form. Otherwise SignUpViewPage already handled the gate.
