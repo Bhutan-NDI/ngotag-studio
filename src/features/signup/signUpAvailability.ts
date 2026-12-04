@@ -17,8 +17,10 @@ import { isInvitationReturn } from './signupSession'
  * off, so a setting that doesn't match the platform still lands on the
  * invitation-only screen.
  *
- * TODO: confirm the value with Badal (ngotag-platform). It is a guess until
- * he names it; nothing else in Studio depends on the spelling.
+ * Confirmed by the platform (ngotag-platform #174): POST /auth/verification-mail
+ * answers an uninvited address with 403 and this code. That includes an
+ * uninvited address that already has an account, so the invitation-only screen
+ * covers it too.
  */
 export const SIGN_UP_DISABLED_CODE = 'SIGN_UP_DISABLED'
 
