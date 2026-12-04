@@ -12,6 +12,8 @@ import {
   isInvitationReturn,
   originQuery,
 } from '@/features/signup/signupSession'
+import { SignUpClosed } from '@/features/signup/SignUpClosed'
+import { signUpClosedFor } from '@/features/signup/signUpAvailability'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { verifyInvitationPending } from '@/app/api/Invitation'
 
@@ -43,6 +45,11 @@ export default function SignInPage(): React.JSX.Element {
     needsBackendCheck ? 'loading' : 'invalid',
   )
   const [retryCount, setRetryCount] = useState(0)
+  // The platform turned a sign-up away because public sign-up is off, though
+  // Studio's own setting says it is on: show the same invitation-only state.
+  const [platformClosed, setPlatformClosed] = useState(false)
+  const signUpClosed =
+    platformClosed || signUpClosedFor({ redirectTo, invitationId })
 
   useEffect(() => {
     const origin = adoptSetPasswordLink(searchParams)
@@ -89,6 +96,12 @@ export default function SignInPage(): React.JSX.Element {
     )
   }
 
+  // Public sign-up is off and this is not an invitee. The route still loads,
+  // and says why, instead of a form that would be refused.
+  if (signUpClosed) {
+    return <SignUpClosed />
+  }
+
   if (status === 'error') {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
@@ -122,5 +135,10 @@ export default function SignInPage(): React.JSX.Element {
 
   // Page chrome (logo, backdrop, step rail) comes from SignUpFrame, mounted
   // inside SignUpUser, for every theme.
-  return <SignUpUser invitationVerified={status === 'valid'} />
+  return (
+    <SignUpUser
+      invitationVerified={status === 'valid'}
+      onSignUpDisabled={() => setPlatformClosed(true)}
+    />
+  )
 }
