@@ -36,6 +36,8 @@ export const apiRoutes = {
     update: '/users',
     recentActivity: '/users/activity',
     platformSettings: '/users/platform-settings',
+    // "Confirm your identity" (ADR-001). Proposed route: see src/features/identity/identityConfirmation.ts.
+    identityConfirmation: '/users/identity-confirmation',
   },
 
   Ecosystem: {
@@ -141,6 +143,18 @@ export const apiRoutes = {
     organizations: '/orgs/public-profile',
     organizationDetails: '/orgs/public-profiles',
   },
+  // Organisation wallet migration (platform org-migration gateway routes),
+  // prefixed with /orgs/:orgId by the wrappers.
+  walletMigration: {
+    root: '/agents/migrate',
+    preflight: '/preflight',
+    rehearse: '/rehearse',
+    schedule: '/schedule',
+    cancel: '/cancel',
+    // Platform admins: not under /orgs/:orgId, see listMigrations.
+    listAll: '/agents/migrations',
+    disasterRestore: '/disaster-restore',
+  },
   Agent: {
     checkAgentHealth: '/agents/health',
     agentDedicatedSpinup: '/agents/spinup',
@@ -155,5 +169,18 @@ export const apiRoutes = {
 
   setting: {
     setting: '/client_credentials',
+  },
+
+  // mobile-verifier's own gateway routes are not org-scoped in the URL — org
+  // identity travels in the caller's JWT instead, unlike most routes above.
+  mobileVerifier: {
+    proofTemplate: '/proof-template',
+    proofTemplateRole: '/proof-template/role',
+    verifierRole: '/verifier-role',
+    verifierRoleCreate: '/verifier-role/verifier-roles',
+    verifierUser: '/verifier-user',
+    verifierUserCreate: '/verifier-user/verifier-users',
+    webhookRegister: '/verifier-webhook',
+    webhook: '/verifier-webhook',
   },
 }

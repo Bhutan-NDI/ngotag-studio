@@ -14,6 +14,10 @@ import {
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { Icon } from '@/components/bhutanndi/ui/icons'
 import Loader from '@/components/Loader'
+import { PasswordPolicyList } from '@/features/signup/PasswordPolicyList'
+import { signUpCopy } from '@/config/copy/onboarding'
+
+const copy = signUpCopy.setPassword
 
 interface UserInfoValues {
   firstName: string
@@ -23,7 +27,7 @@ interface UserInfoValues {
 }
 
 interface BhutanndiUserInfoCardProps {
-  email: string
+  email: string | null
   values: UserInfoValues
   errors: FormikErrors<UserInfoValues>
   touched: FormikTouched<UserInfoValues>
@@ -37,20 +41,32 @@ interface BhutanndiUserInfoCardProps {
   onDismissSuccess: () => void
   failure: string | null
   onDismissFailure: () => void
-  onChangeEmail: () => void
+  onChangeEmail?: () => void
   loading: boolean
+  /** id of the policy list, which the password field is described by. */
+  policyId: string
+}
+
+function FieldError({
+  message,
+}: {
+  message?: string
+}): React.JSX.Element | null {
+  return message ? (
+    <span
+      className="text-[12px]"
+      style={{ color: 'var(--bhutanndi-text-danger)' }}
+    >
+      {message}
+    </span>
+  ) : null
 }
 
 /**
- * Sign-up step two: name and password. Reskins UserInfoForm.tsx's fields
- * only — the Formik instance, the Yup schema (min 8 chars, one upper/lower/
- * number/special char), and the addPasswordDetails() call all stay there.
- *
- * The reference's SignupDetailsStep shows a live client-side password
- * checklist against its own invented rules (>=12 chars, etc) instead of the
- * real backend validation. Per the same reasoning the sign-in port used —
- * real per-field errors over a fake single string — this shows the real
- * Formik/Yup errors.password message instead of reinventing that checklist.
+ * SCR-ONB-04 — Set your password, Bhutan NDI theme. Reskins UserInfoForm.tsx's
+ * fields only — the Formik instance, the validation and the account creation
+ * stay there. The policy is shown before anyone types, and each rule is
+ * ticked as it is met (UX-EW-01 SCR-ONB-04).
  */
 export function BhutanndiUserInfoCard({
   email,
@@ -69,6 +85,7 @@ export function BhutanndiUserInfoCard({
   onDismissFailure,
   onChangeEmail,
   loading,
+  policyId,
 }: BhutanndiUserInfoCardProps): React.JSX.Element {
   return (
     <>
@@ -87,21 +104,25 @@ export function BhutanndiUserInfoCard({
         />
       ) : null}
 
-      <span className="border-bhutanndi-grid text-bhutanndi-body relative z-[4] inline-flex items-center gap-2.5 self-center rounded-full border bg-[var(--bhutanndi-mint-04)] px-4 py-2 text-[13px]">
-        <CheckCircle2 className="text-bhutanndi-accent h-3.5 w-3.5" />
-        {email}
-        <button
-          type="button"
-          onClick={onChangeEmail}
-          className="ndi-plainlink text-bhutanndi-accent text-[12.5px]"
-        >
-          Change
-        </button>
-      </span>
+      {email ? (
+        <span className="border-bhutanndi-grid text-bhutanndi-body relative z-[4] inline-flex max-w-full flex-wrap items-center gap-2.5 self-center rounded-full border bg-[var(--bhutanndi-mint-04)] px-4 py-2 text-[13px]">
+          <CheckCircle2 className="text-bhutanndi-accent h-3.5 w-3.5 flex-none" />
+          <span className="break-all">{email}</span>
+          {onChangeEmail ? (
+            <button
+              type="button"
+              onClick={onChangeEmail}
+              className="ndi-plainlink text-bhutanndi-accent text-[12.5px]"
+            >
+              {copy.changeEmail}
+            </button>
+          ) : null}
+        </span>
+      ) : null}
 
-      <div className="flex gap-3">
-        <label className={`${FIELD_BLOCK_CLASS} flex-1`}>
-          <span className={LABEL_CLASS}>First name</span>
+      <div className="flex flex-wrap gap-3">
+        <label className={`${FIELD_BLOCK_CLASS} min-w-[140px] flex-1`}>
+          <span className={LABEL_CLASS}>{copy.firstNameLabel}</span>
           <div className="relative flex items-center">
             <span className="text-bhutanndi-faint pointer-events-none absolute left-[14px]">
               <User className="h-4 w-4" />
@@ -110,25 +131,19 @@ export function BhutanndiUserInfoCard({
               name="firstName"
               required
               autoComplete="given-name"
-              placeholder="First name"
               value={values.firstName}
               onChange={onChange}
               onBlur={onBlur}
-              className={`${FIELD_CLASS} h-12 pl-[42px]`}
+              className={`${FIELD_CLASS} min-h-12 pl-[42px]`}
             />
           </div>
-          {errors.firstName && touched.firstName ? (
-            <span
-              className="text-[12px]"
-              style={{ color: 'var(--bhutanndi-text-danger)' }}
-            >
-              {errors.firstName}
-            </span>
-          ) : null}
+          <FieldError
+            message={touched.firstName ? errors.firstName : undefined}
+          />
         </label>
 
-        <label className={`${FIELD_BLOCK_CLASS} flex-1`}>
-          <span className={LABEL_CLASS}>Last name</span>
+        <label className={`${FIELD_BLOCK_CLASS} min-w-[140px] flex-1`}>
+          <span className={LABEL_CLASS}>{copy.lastNameLabel}</span>
           <div className="relative flex items-center">
             <span className="text-bhutanndi-faint pointer-events-none absolute left-[14px]">
               <User className="h-4 w-4" />
@@ -137,26 +152,26 @@ export function BhutanndiUserInfoCard({
               name="lastName"
               required
               autoComplete="family-name"
-              placeholder="Last name"
               value={values.lastName}
               onChange={onChange}
               onBlur={onBlur}
-              className={`${FIELD_CLASS} h-12 pl-[42px]`}
+              className={`${FIELD_CLASS} min-h-12 pl-[42px]`}
             />
           </div>
-          {errors.lastName && touched.lastName ? (
-            <span
-              className="text-[12px]"
-              style={{ color: 'var(--bhutanndi-text-danger)' }}
-            >
-              {errors.lastName}
-            </span>
-          ) : null}
+          <FieldError
+            message={touched.lastName ? errors.lastName : undefined}
+          />
         </label>
       </div>
 
+      <PasswordPolicyList
+        id={policyId}
+        heading={copy.passwordPolicyHeading}
+        password={values.password}
+      />
+
       <label className={FIELD_BLOCK_CLASS}>
-        <span className={LABEL_CLASS}>Password</span>
+        <span className={LABEL_CLASS}>{copy.passwordLabel}</span>
         <div className="relative flex items-center">
           <span className="text-bhutanndi-faint pointer-events-none absolute left-[14px]">
             <LockKeyhole className="h-4 w-4" />
@@ -166,16 +181,17 @@ export function BhutanndiUserInfoCard({
             type={showPassword ? 'text' : 'password'}
             required
             autoComplete="new-password"
-            placeholder="Choose a strong password"
+            placeholder={copy.passwordPlaceholder}
+            aria-describedby={policyId}
             value={values.password}
             onChange={onChange}
             onBlur={onBlur}
-            className={`${FIELD_CLASS} h-12 pr-[42px] pl-[42px]`}
+            className={`${FIELD_CLASS} min-h-12 pr-[42px] pl-[42px]`}
           />
           <button
             type="button"
             onClick={onToggleShowPassword}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-label={showPassword ? copy.hidePassword : copy.showPassword}
             className="ndi-plainlink text-bhutanndi-faint absolute right-[14px]"
           >
             {showPassword ? (
@@ -185,18 +201,11 @@ export function BhutanndiUserInfoCard({
             )}
           </button>
         </div>
-        {errors.password && touched.password ? (
-          <span
-            className="text-[12px]"
-            style={{ color: 'var(--bhutanndi-text-danger)' }}
-          >
-            {errors.password}
-          </span>
-        ) : null}
+        <FieldError message={touched.password ? errors.password : undefined} />
       </label>
 
       <label className={FIELD_BLOCK_CLASS}>
-        <span className={LABEL_CLASS}>Confirm password</span>
+        <span className={LABEL_CLASS}>{copy.confirmPasswordLabel}</span>
         <div className="relative flex items-center">
           <span className="text-bhutanndi-faint pointer-events-none absolute left-[14px]">
             <LockKeyhole className="h-4 w-4" />
@@ -206,16 +215,18 @@ export function BhutanndiUserInfoCard({
             type={showConfirmPassword ? 'text' : 'password'}
             required
             autoComplete="new-password"
-            placeholder="Re-enter your password"
+            placeholder={copy.confirmPasswordPlaceholder}
             value={values.confirmPassword}
             onChange={onChange}
             onBlur={onBlur}
-            className={`${FIELD_CLASS} h-12 pr-[42px] pl-[42px]`}
+            className={`${FIELD_CLASS} min-h-12 pr-[42px] pl-[42px]`}
           />
           <button
             type="button"
             onClick={onToggleShowConfirmPassword}
-            aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+            aria-label={
+              showConfirmPassword ? copy.hidePassword : copy.showPassword
+            }
             className="ndi-plainlink text-bhutanndi-faint absolute right-[14px]"
           >
             {showConfirmPassword ? (
@@ -225,19 +236,14 @@ export function BhutanndiUserInfoCard({
             )}
           </button>
         </div>
-        {errors.confirmPassword && touched.confirmPassword ? (
-          <span
-            className="text-[12px]"
-            style={{ color: 'var(--bhutanndi-text-danger)' }}
-          >
-            {errors.confirmPassword}
-          </span>
-        ) : null}
+        <FieldError
+          message={touched.confirmPassword ? errors.confirmPassword : undefined}
+        />
       </label>
 
       <GradientButton type="submit" block disabled={loading} className="mt-1">
         {loading && <Loader size={20} isExpand={false} />}
-        {loading ? 'Creating account…' : 'Create account'}
+        {loading ? copy.creatingAccount : copy.createAccount}
         {!loading && <Icon name="arrowRight" size={16} strokeWidth={2} />}
       </GradientButton>
     </>

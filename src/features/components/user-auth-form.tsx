@@ -31,6 +31,7 @@ import { isBhutanndiTheme } from '@/lib/active-theme'
 import { safeInternalRedirect } from '@/utils/safeRedirect'
 import { setProfile } from '@/lib/profileSlice'
 import { signIn } from 'next-auth/react'
+import { signUpLinkFor } from '@/features/signup/signUpAvailability'
 import { startAuthentication } from '@simplewebauthn/browser'
 import { useAppSelector } from '@/lib/hooks'
 import { useDispatch } from 'react-redux'
@@ -74,10 +75,8 @@ export default function SignInViewPage(): React.JSX.Element {
   const redirectTo = searchParams?.get('redirectTo')
   const clientAlias = searchParams?.get('clientAlias')
 
-  const signUpUrl =
-    redirectTo && clientAlias
-      ? `/sign-up?redirectTo=${encodeURIComponent(redirectTo)}&clientAlias=${clientAlias}`
-      : '/sign-up'
+  // Null while public sign-up is off, except on the way back to an invitation.
+  const signUpUrl = signUpLinkFor({ redirectTo, clientAlias })
 
   const handleSignIn = async (values: {
     email: string
@@ -499,14 +498,16 @@ export default function SignInViewPage(): React.JSX.Element {
               </>
             )}
 
-            <div className="mt-4 text-center text-xs md:text-sm">
-              <span className="text-muted-foreground">
-                Don’t have an account?{' '}
-              </span>
-              <Link href={signUpUrl} className="url-link">
-                Create one
-              </Link>
-            </div>
+            {signUpUrl ? (
+              <div className="mt-4 text-center text-xs md:text-sm">
+                <span className="text-muted-foreground">
+                  Don’t have an account?{' '}
+                </span>
+                <Link href={signUpUrl} className="url-link">
+                  Create one
+                </Link>
+              </div>
+            ) : null}
           </form>
         </Form>
       </div>

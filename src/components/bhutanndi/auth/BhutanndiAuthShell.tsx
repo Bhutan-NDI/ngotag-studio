@@ -24,6 +24,11 @@ interface BhutanndiAuthShellProps {
  * one below 901px, and the real app footer. The form itself is passed in as
  * `children` — this component only supplies the chrome and the bordered card
  * frame around it, matching how the reference's AuthShell wraps its steps.
+ *
+ * The shell is its own scroll container (h-dvh + overflow-y-auto), like
+ * BhutanndiBareShell and BhutanndiAppShell: <body> is overflow-hidden for the
+ * whole app, so a page taller than the window — a small laptop, a phone, or
+ * 200% zoom (UX-EW-01 §2.3) — would otherwise cut off its own form.
  */
 export function BhutanndiAuthShell({
   children,
@@ -32,7 +37,7 @@ export function BhutanndiAuthShell({
   scene,
 }: BhutanndiAuthShellProps): React.JSX.Element {
   return (
-    <div className="relative flex min-h-dvh flex-col bg-[var(--bhutanndi-surface-canvas)]">
+    <div className="relative flex h-dvh flex-col overflow-y-auto bg-[var(--bhutanndi-surface-canvas)]">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0"
@@ -53,11 +58,11 @@ export function BhutanndiAuthShell({
         </div>
       </header>
 
-      <main className="relative z-[1] mx-auto flex w-full max-w-[1200px] flex-1 items-center px-5 py-14 min-[641px]:px-8 min-[901px]:py-20">
+      <main className="relative z-[1] mx-auto flex w-full max-w-[1200px] flex-1 items-center px-5 py-6 min-[641px]:px-8">
         <div className="grid w-full items-center gap-12 min-[901px]:grid-cols-[1.05fr_1fr] min-[901px]:gap-20">
           {/* Left rail — hidden on phones, where the form is the whole job. */}
           <section className="hidden min-[901px]:block">
-            <div className="mb-10 max-w-[440px]">{scene}</div>
+            <div className="mb-8 max-w-[440px]">{scene}</div>
             <Eyebrow>— {appTitle}</Eyebrow>
             <h1 className="text-bhutanndi-strong font-display mt-4 max-w-[460px] text-[clamp(30px,3.4vw,42px)] leading-[1.08] font-semibold tracking-[-0.03em] [text-wrap:balance]">
               {title}
@@ -66,7 +71,7 @@ export function BhutanndiAuthShell({
               {lead}
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-2.5">
+            <div className="mt-6 flex flex-wrap gap-2.5">
               {['Verified credentials', 'End-to-end encrypted'].map((label) => (
                 <span
                   key={label}
@@ -83,7 +88,7 @@ export function BhutanndiAuthShell({
           <section className="w-full justify-self-center min-[901px]:justify-self-end">
             <div
               data-bhutanndi-panel="1"
-              className="border-bhutanndi-grid relative mx-auto w-full max-w-[440px] rounded-[16px] border p-5 min-[561px]:p-7 min-[901px]:rounded-[20px] min-[901px]:p-8"
+              className="border-bhutanndi-grid relative mx-auto w-full max-w-[440px] rounded-[16px] border p-5 min-[561px]:p-6 min-[901px]:rounded-[20px] min-[901px]:p-7"
             >
               {children}
             </div>

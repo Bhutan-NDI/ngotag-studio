@@ -4,174 +4,208 @@ import * as Yup from 'yup'
 
 import { Formik, Form as FormikForm } from 'formik'
 import React, { useEffect, useRef, useState } from 'react'
-import { apiStatusCodes, emailRegex } from '@/config/CommonConstant'
-import { checkUserExist, sendVerificationMail } from '@/app/api/Auth'
+import {
+  checkAddress,
+  sendVerificationEmail,
+} from '@/features/signup/signupApi'
+import {
+  originQuery,
+  pickOrigin,
+  signUpSession,
+} from '@/features/signup/signupSession'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 import { AlertComponent } from '@/components/AlertComponent'
-import { AxiosResponse } from 'axios'
+import type { ApiFailure } from '@/features/signup/signupContract'
 import { BhutanndiSignupEmailCard } from '@/components/bhutanndi/auth/BhutanndiSignupEmailCard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PASSWORD_SYMBOLS } from '@/config/passwordRules'
+import { emailRegex } from '@/config/CommonConstant'
 import { isBhutanndiTheme } from '@/lib/active-theme'
+import { showsInvitationOnlyFor } from '@/features/signup/signUpAvailability'
+import { signUpCopy } from '@/config/copy/onboarding'
 
 interface StepEmailProps {
   readonly email: string
-  readonly setEmail: (value: string) => void
-  readonly goToNext: () => void
   // When true the email is fixed (e.g. the Microsoft Marketplace purchaser email):
-  // the field is read-only and the verification mail is sent automatically on mount.
+  // the field is read-only and the next step is resolved automatically on mount.
   readonly locked?: boolean
+  // The platform refused because public sign-up is off: the page swaps to the
+  // invitation-only state instead of showing a bare error.
+  readonly onSignUpDisabled?: () => void
 }
 
+const copy = signUpCopy.signUp
+
+const validationSchema = Yup.object().shape({
+  email: Yup.string()
+    .required(copy.emailRequired)
+    .email(copy.emailInvalid)
+    .matches(emailRegex, copy.emailInvalid),
+})
+
+/**
+ * SCR-ONB-01 — Sign up. Collects the address and starts verification
+ * (FLOW-ONB-01 steps 1–3), then hands over to SCR-ONB-02 on its own page.
+ */
 export default function EmailVerificationForm({
   email,
-  setEmail,
-  goToNext,
   locked = false,
+  onSignUpDisabled,
 }: StepEmailProps): React.ReactElement {
-  const [loading, setLoading] = useState(false)
-  const [verifyLoader, setVerifyLoader] = useState(false)
-  const [emailSent, setEmailSent] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [addFailure, setAddFailure] = useState<string | null>(null)
   const autoSentRef = useRef(false)
 
   const router = useRouter()
   const searchParams = useSearchParams()
-  const clientAliasValue = searchParams?.get('clientAlias')
-  const redirectTo = searchParams?.get('redirectTo')
-  const invitationId = searchParams?.get('invitationId')
+  const origin = pickOrigin(searchParams)
+
+  const failureMessage = (failure: ApiFailure): string => {
+    if (failure.kind === 'network') {
+      return copy.notSent
+    }
+    return failure.message || copy.genericFailure
+  }
+
+  // An invitee is never shown the invitation-only state, whatever the
+  // platform says: their own message stays.
+  const showFailure = (failure: ApiFailure): void => {
+    if (onSignUpDisabled && showsInvitationOnlyFor(failure, origin)) {
+      onSignUpDisabled()
+      return
+    }
+    setAddFailure(failureMessage(failure))
+  }
 
   // Send an existing/fully-registered account to sign-in (preserving the marketplace
   // redirectTo + clientAlias, or the invitation redirectTo) instead of dead-ending on
   // an error or a redundant signup.
   const redirectToSignIn = (emailValue: string): void => {
-    if (redirectTo && clientAliasValue) {
-      router.push(
-        `/sign-in?redirectTo=${encodeURIComponent(redirectTo)}&clientAlias=${clientAliasValue}&email=${encodeURIComponent(emailValue)}`,
-      )
-    } else if (invitationId) {
-      router.push(
-        `/sign-in?redirectTo=${encodeURIComponent('/invitations')}&email=${encodeURIComponent(emailValue)}`,
-      )
-    } else {
-      router.push(`/sign-in?email=${encodeURIComponent(emailValue)}`)
+    const params = new URLSearchParams({ email: emailValue })
+    if (origin.redirectTo && origin.clientAlias) {
+      params.set('redirectTo', origin.redirectTo)
+      params.set('clientAlias', origin.clientAlias)
+    } else if (origin.invitationId) {
+      params.set('redirectTo', '/invitations')
+    } else if (origin.redirectTo) {
+      // e.g. back to an agency or admin invitation (FLOW-ONB-02 A1).
+      params.set('redirectTo', origin.redirectTo)
     }
+    router.push(`/sign-in?${params.toString()}`)
   }
 
-  const validationSchema = Yup.object().shape({
-    email: Yup.string()
-      .email('Invalid email address')
-      .required('Email is required')
-      .matches(emailRegex, 'Invalid email address '),
-  })
+  const goToCheckEmail = (emailValue: string): void => {
+    signUpSession.writePending({ email: emailValue, locked, ...origin })
+    router.push(`/sign-up/check-email${originQuery(origin)}`)
+  }
 
-  const handleSendVerificationEmail = async (email: string): Promise<void> => {
+  /**
+   * The address is already confirmed, so only the password is missing. Until
+   * the platform issues set-password tokens (FLOW-ONB-01 S7) this continues
+   * as before; once it does, the set-password page has no token to submit and
+   * the platform's refusal routes the person to start again.
+   */
+  const goToSetPasswordWithoutToken = (emailValue: string): void => {
+    // "Change it" keeps the token of the address that was just left; typing
+    // that same address again must not throw it away.
+    const kept = signUpSession.readSetPassword()
+    const token =
+      kept?.token && kept.email?.toLowerCase() === emailValue.toLowerCase()
+        ? kept.token
+        : null
+    signUpSession.writeSetPassword({
+      email: emailValue,
+      token,
+      ...origin,
+    })
+    router.push(`/sign-up/password${originQuery(origin)}`)
+  }
+
+  const sendLink = async (emailValue: string): Promise<void> => {
+    const result = await sendVerificationEmail({
+      email: emailValue,
+      clientAlias: origin.clientAlias || process.env.NEXT_PUBLIC_PLATFORM_NAME,
+      redirectTo: origin.redirectTo,
+      invitationId: origin.invitationId,
+    })
+    if (!result.ok) {
+      showFailure(result.failure)
+      return
+    }
+    if (result.value.isEmailVerified && !result.value.setPasswordLinkSent) {
+      // The platform before set-password tokens: an invitee whose address the
+      // invitation already confirmed carries on without one.
+      goToSetPasswordWithoutToken(emailValue)
+      return
+    }
+    // A verification link, or for an invitee a set-password link, is on its way.
+    goToCheckEmail(emailValue)
+  }
+
+  const handleContinue = async (emailValue: string): Promise<void> => {
+    setBusy(true)
+    setAddFailure(null)
     try {
-      setVerifyLoader(true)
-
-      const payload = {
-        email,
-        clientAlias: clientAliasValue
-          ? clientAliasValue
-          : process.env.NEXT_PUBLIC_PLATFORM_NAME,
-        // Pass the return path so the backend bakes it into the verification email link
-        // and the marketplace token survives the round-trip back to onboarding.
-        ...(redirectTo ? { redirectTo } : {}),
-        // Pass the invitation ID so the backend bakes it into the verification email link
-        // and the gate bypass survives the email round-trip for new invited users.
-        ...(invitationId ? { invitationId } : {}),
-      }
-
-      const userRsp = await sendVerificationMail(payload)
-
-      // On error the API wrapper returns a string message, not an AxiosResponse. Guard
-      // before reading .data — this branch now gates goToNext(), so the cast is load-bearing.
-      if (typeof userRsp === 'string') {
-        setAddFailure(userRsp)
+      const status = await checkAddress(emailValue)
+      if (!status.ok) {
+        showFailure(status.failure)
         return
       }
+      const { isEmailVerified, isRegistrationCompleted, userId, message } =
+        status.value
 
-      const { data } = userRsp
-
-      if (data?.statusCode === apiStatusCodes.API_STATUS_CREATED) {
-        setAddFailure(null)
-        if (data?.data?.isEmailVerified) {
-          // Invited users are already verified via their invitation link — skip the
-          // "check your inbox" step and go straight to the name/password step.
-          setEmail(email)
-          goToNext()
+      if (isEmailVerified && isRegistrationCompleted) {
+        // ONB-01/E1 (first release keeps the platform's message) and A1.
+        if (origin.redirectTo || origin.invitationId) {
+          redirectToSignIn(emailValue)
         } else {
-          setEmailSent(true)
+          setAddFailure(message || copy.genericFailure)
         }
-      } else {
-        setAddFailure(data?.data?.message ?? 'Something went wrong.')
+        return
       }
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error('Error during sending verification email:', err)
-      setAddFailure('An error occurred while sending verification email.')
+      if (isEmailVerified) {
+        goToSetPasswordWithoutToken(emailValue)
+        return
+      }
+      if (userId) {
+        // A record exists but is unverified, so a link was already sent. The
+        // platform refuses a second one (409) while resend is deferred, so
+        // "check your email" is shown again. The one answer that changes this
+        // is the platform closing sign-up to an uninvited address: asking
+        // again is how Studio finds out, so an old record is not told a link
+        // is on its way when none will come. Anything else is as before.
+        const again = await sendVerificationEmail({
+          email: emailValue,
+          clientAlias:
+            origin.clientAlias || process.env.NEXT_PUBLIC_PLATFORM_NAME,
+          redirectTo: origin.redirectTo,
+          invitationId: origin.invitationId,
+        })
+        if (
+          !again.ok &&
+          onSignUpDisabled &&
+          showsInvitationOnlyFor(again.failure, origin)
+        ) {
+          onSignUpDisabled()
+          return
+        }
+        goToCheckEmail(emailValue)
+        return
+      }
+      await sendLink(emailValue)
     } finally {
-      setVerifyLoader(false)
+      setBusy(false)
     }
   }
 
-  const handleVerifyEmail = async (emailValue: string): Promise<void> => {
-    setLoading(true)
-    setAddFailure(null)
-
-    try {
-      const userRsp = await checkUserExist(emailValue)
-      const { data } = userRsp as AxiosResponse
-      const { isEmailVerified, isRegistrationCompleted, userId } =
-        data?.data ?? {}
-
-      if (data?.statusCode === apiStatusCodes.API_STATUS_SUCCESS) {
-        if (isEmailVerified) {
-          if (isRegistrationCompleted) {
-            // In the marketplace funnel, send an existing/complete account to sign-in
-            // (carrying the redirectTo) so they can continue onboarding. Outside that
-            // funnel, preserve the original inline "already exists" message.
-            if (redirectTo || invitationId) {
-              redirectToSignIn(emailValue)
-            } else {
-              setAddFailure(data?.data?.message)
-            }
-          } else {
-            setEmail(emailValue)
-            goToNext()
-          }
-        } else if (userId) {
-          // A user record already exists but is unverified, so a verification link was
-          // already sent on a previous attempt. The backend refuses to send a second one
-          // (409), so don't re-POST — just show the "check your inbox" state. This is what
-          // caused the confusing "verification already sent" error when a buyer clicked
-          // "Continue with email" twice or returned to this step before verifying.
-          setEmailSent(true)
-        } else {
-          // Brand-new address (no record yet): send the initial verification mail.
-          await handleSendVerificationEmail(emailValue)
-        }
-      } else {
-        setAddFailure(data?.data?.message ?? 'Something went wrong.')
-      }
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error('Unexpected error during email verification:', err)
-      setAddFailure('An unexpected error occurred. Please try again.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // For the marketplace path the email is the fixed purchaser address. Resolve the right
-  // next step on mount instead of blindly sending a mail: an existing account → sign-in,
-  // an already-verified address (returning from the email link) → straight to step 2,
-  // and a brand-new address → send the verification mail so it is waiting in their inbox.
+  // For the marketplace path the email is the fixed purchaser address: resolve
+  // the next step on mount instead of waiting for a press.
   useEffect(() => {
     if (locked && email && !autoSentRef.current) {
       autoSentRef.current = true
-      void handleVerifyEmail(email)
+      void handleContinue(email)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked, email])
@@ -179,126 +213,89 @@ export default function EmailVerificationForm({
   return (
     <Formik
       initialValues={{ email }}
+      enableReinitialize
       validationSchema={validationSchema}
       onSubmit={async (values) => {
-        await handleVerifyEmail(values.email)
+        await handleContinue(values.email.trim())
       }}
       validateOnChange
       validateOnBlur
     >
       {({ errors, touched, handleChange, handleBlur, values }) => {
-        const handleEmailChange = (
-          e: React.ChangeEvent<HTMLInputElement>,
-        ): void => {
-          handleChange(e)
-          setEmail(e.target.value)
-        }
-
         if (isBhutanndiTheme()) {
           return (
             <FormikForm
               noValidate
-              className="relative z-[4] flex flex-col gap-[18px]"
+              className="relative z-[4] flex flex-col gap-[14px]"
             >
               <BhutanndiSignupEmailCard
                 email={values.email}
                 error={touched.email ? errors.email : undefined}
-                onChange={handleEmailChange}
+                onChange={handleChange}
                 onBlur={handleBlur}
                 locked={locked}
-                loading={loading}
-                verifyLoader={verifyLoader}
-                emailSent={emailSent}
+                busy={busy}
                 addFailure={addFailure}
                 onDismissFailure={() => setAddFailure(null)}
-                onUseDifferentEmail={() => {
-                  setEmailSent(false)
-                  setAddFailure(null)
-                }}
               />
             </FormikForm>
           )
         }
 
         return (
-          <FormikForm className="space-y-4">
-            {addFailure && (
+          <FormikForm noValidate className="space-y-4">
+            <p className="text-muted-foreground text-sm">{copy.body}</p>
+
+            {addFailure ? (
               <div className="w-full" role="alert">
                 <AlertComponent
                   message={addFailure}
                   type={'failure'}
-                  onAlertClose={() => {
-                    if (addFailure) {
-                      setAddFailure(null)
-                    }
-                  }}
+                  onAlertClose={() => setAddFailure(null)}
                 />
               </div>
-            )}
+            ) : null}
 
-            {emailSent ? (
-              <div className="space-y-4">
-                <div className="rounded-md border p-4">
-                  <p className="font-medium">Check your inbox</p>
-                  <p className="text-muted-foreground mt-1 text-sm">
-                    We sent a verification link to{' '}
-                    <span className="text-foreground font-medium">
-                      {values.email}
-                    </span>
-                    . Open it to continue creating your account — this page
-                    reopens automatically when you return.
-                  </p>
-                  <p className="text-muted-foreground mt-2 text-xs">
-                    Don&apos;t see it? Check your spam folder.
-                  </p>
-                </div>
-                {!locked && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => {
-                      setEmailSent(false)
-                      setAddFailure(null)
-                    }}
-                  >
-                    Use a different email
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <>
-                <div className="h-12">
-                  <Input
-                    placeholder="Enter your email"
-                    type="email"
-                    name="email"
-                    value={values.email}
-                    onChange={handleEmailChange}
-                    onBlur={handleBlur}
-                    readOnly={locked}
-                    className={
-                      locked ? 'bg-muted cursor-not-allowed' : undefined
-                    }
-                  />
-                  {touched.email && errors.email && (
-                    <div className="text-destructive mt-1 text-sm">
-                      {errors.email}
-                    </div>
-                  )}
-                </div>
+            <div>
+              <label htmlFor="signup-email" className="mb-1 block text-sm">
+                {copy.emailLabel}
+              </label>
+              <Input
+                id="signup-email"
+                placeholder={copy.emailPlaceholder}
+                type="email"
+                name="email"
+                autoComplete="email"
+                value={values.email}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                readOnly={locked}
+                aria-describedby="signup-email-helper"
+                aria-invalid={Boolean(touched.email && errors.email)}
+                className={locked ? 'bg-muted cursor-not-allowed' : undefined}
+              />
+              <p
+                id="signup-email-helper"
+                className="text-muted-foreground mt-1 text-xs"
+              >
+                {copy.emailHelper}
+              </p>
+              {touched.email && errors.email ? (
+                <p className="text-destructive mt-1 text-sm">{errors.email}</p>
+              ) : null}
+            </div>
 
-                <Button
-                  type="submit"
-                  className="mt-6 w-full"
-                  disabled={loading || verifyLoader}
-                >
-                  {loading || verifyLoader
-                    ? 'Processing...'
-                    : 'Continue with email'}
-                </Button>
-              </>
-            )}
+            <p className="text-muted-foreground rounded-md border p-3 text-xs leading-relaxed">
+              {copy.proxyNotice}
+            </p>
+
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              {copy.passwordPolicySummary(PASSWORD_SYMBOLS)}
+            </p>
+
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy ? copy.continuing : copy.continue}
+            </Button>
           </FormikForm>
         )
       }}

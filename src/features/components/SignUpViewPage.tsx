@@ -3,22 +3,35 @@
 
 import React, { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import DynamicApplicationLogo from './DynamicLogo'
 import Loader from '@/components/Loader'
 import SignUpUser from './SignUpUser'
 import { SubscribeRequired } from '@/components/Marketplace/SubscribeRequired'
-import { useSearchParams } from 'next/navigation'
+import { SET_PASSWORD_LINK_TOKEN_PARAM } from '@/features/signup/signupContract'
+import {
+  adoptSetPasswordLink,
+  isInvitationReturn,
+  originQuery,
+} from '@/features/signup/signupSession'
+import { SignUpClosed } from '@/features/signup/SignUpClosed'
+import { signUpClosedFor } from '@/features/signup/signUpAvailability'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { verifyInvitationPending } from '@/app/api/Invitation'
-import { isBhutanndiTheme } from '@/lib/active-theme'
 
 type GateStatus = 'loading' | 'valid' | 'invalid' | 'error'
 
 export default function SignInPage(): React.JSX.Element {
+  const router = useRouter()
   const searchParams = useSearchParams()
+  // An emailed set-password link lands here (`/sign-up?…&setPasswordToken=…`):
+  // hand the token to the set-password page and take it out of the address.
+  const hasLinkToken = Boolean(searchParams.get(SET_PASSWORD_LINK_TOKEN_PARAM))
   const redirectTo = searchParams.get('redirectTo') ?? ''
   const invitationId = searchParams.get('invitationId')
   const email = searchParams.get('email') ?? ''
   const cameFromMarketplace = redirectTo.includes('/marketplace/landing')
+  // An agency or administrator invitee comes back to their invitation: no
+  // subscription is expected of them.
+  const cameFromInvitation = isInvitationReturn(redirectTo)
   const marketplaceRequired =
     process.env.NEXT_PUBLIC_MARKETPLACE_REQUIRED === 'true'
 
@@ -32,9 +45,22 @@ export default function SignInPage(): React.JSX.Element {
     needsBackendCheck ? 'loading' : 'invalid',
   )
   const [retryCount, setRetryCount] = useState(0)
+  // The platform turned a sign-up away because public sign-up is off, though
+  // Studio's own setting says it is on: show the same invitation-only state.
+  const [platformClosed, setPlatformClosed] = useState(false)
+  const signUpClosed =
+    platformClosed || signUpClosedFor({ redirectTo, invitationId })
+
+  useEffect(() => {
+    const origin = adoptSetPasswordLink(searchParams)
+    if (origin) {
+      router.replace(`/sign-up/password${originQuery(origin)}`)
+    }
+  }, [searchParams, router])
 
   useEffect(() => {
     if (
+      hasLinkToken ||
       !invitationId ||
       !email ||
       !marketplaceRequired ||
@@ -59,19 +85,26 @@ export default function SignInPage(): React.JSX.Element {
     marketplaceRequired,
     cameFromMarketplace,
     retryCount,
+    hasLinkToken,
   ])
 
-  if (status === 'loading') {
+  if (hasLinkToken || status === 'loading') {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className="flex min-h-dvh items-center justify-center">
         <Loader isExpand={false} />
       </div>
     )
   }
 
+  // Public sign-up is off and this is not an invitee. The route still loads,
+  // and says why, instead of a form that would be refused.
+  if (signUpClosed) {
+    return <SignUpClosed />
+  }
+
   if (status === 'error') {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
         <p className="text-muted-foreground text-sm">
           Unable to verify your invitation. Please try again.
         </p>
@@ -85,7 +118,12 @@ export default function SignInPage(): React.JSX.Element {
   // Full-page subscribe gate — rendered standalone so the absolute logo overlay
   // and h-screen scroll wrapper from the normal sign-up layout don't interfere.
   // Invited users bypass the gate — their org already has a subscription.
-  if (marketplaceRequired && !cameFromMarketplace && status !== 'valid') {
+  if (
+    marketplaceRequired &&
+    !cameFromMarketplace &&
+    !cameFromInvitation &&
+    status !== 'valid'
+  ) {
     return (
       <SubscribeRequired
         fullPage
@@ -95,21 +133,12 @@ export default function SignInPage(): React.JSX.Element {
     )
   }
 
-  // Page chrome (logo, gradient backdrop) comes from BhutanndiAuthShell instead,
-  // mounted inside SignUpUser where the step state — and therefore the
-  // per-step rail content — actually lives.
-  if (isBhutanndiTheme()) {
-    return <SignUpUser invitationVerified={status === 'valid'} />
-  }
-
+  // Page chrome (logo, backdrop, step rail) comes from SignUpFrame, mounted
+  // inside SignUpUser, for every theme.
   return (
-    <div className="relative flex h-screen flex-col overflow-y-auto bg-[image:var(--card-gradient)]">
-      <div className="absolute top-4 left-4 z-20">
-        <DynamicApplicationLogo />
-      </div>
-      <div className="relative flex w-full flex-1 items-center justify-center bg-[image:var(--card-gradient)]">
-        <SignUpUser invitationVerified={status === 'valid'} />
-      </div>
-    </div>
+    <SignUpUser
+      invitationVerified={status === 'valid'}
+      onSignUpDisabled={() => setPlatformClosed(true)}
+    />
   )
 }

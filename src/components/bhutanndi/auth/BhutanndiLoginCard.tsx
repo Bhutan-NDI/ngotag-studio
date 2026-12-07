@@ -36,7 +36,8 @@ interface BhutanndiLoginCardProps {
   onDismissSuccess: () => void
   forgetPasswordLoading: boolean
   onForgotPassword: () => void
-  signUpUrl: string
+  /** Null hides "Create one": public sign-up is off. */
+  signUpUrl: string | null
 }
 
 /**
@@ -223,15 +224,17 @@ export function BhutanndiLoginCard({
         </form>
       </Form>
 
-      <p className="text-bhutanndi-muted relative z-[4] m-0 mt-5 text-center text-[13.5px]">
-        Don&rsquo;t have an account?{' '}
-        <Link
-          href={signUpUrl}
-          className="ndi-plainlink text-bhutanndi-accent font-medium"
-        >
-          Create one
-        </Link>
-      </p>
+      {signUpUrl ? (
+        <p className="text-bhutanndi-muted relative z-[4] m-0 mt-5 text-center text-[13.5px]">
+          Don&rsquo;t have an account?{' '}
+          <Link
+            href={signUpUrl}
+            className="ndi-plainlink text-bhutanndi-accent font-medium"
+          >
+            Create one
+          </Link>
+        </p>
+      ) : null}
     </>
   )
 }
