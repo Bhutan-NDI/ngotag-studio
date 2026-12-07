@@ -93,3 +93,14 @@ export function isSignUpDisabledFailure(failure: ApiFailure): boolean {
     failure.kind === 'http' && failure.codes.includes(SIGN_UP_DISABLED_CODE)
   )
 }
+
+/**
+ * The platform's refusal should become the invitation-only page. An invitee is
+ * never shown it, whatever the platform says: their own message stays.
+ */
+export function showsInvitationOnlyFor(
+  failure: ApiFailure,
+  arrival: Arrival,
+): boolean {
+  return isSignUpDisabledFailure(failure) && !arrivedFromInvitation(arrival)
+}
