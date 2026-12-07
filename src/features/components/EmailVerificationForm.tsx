@@ -5,10 +5,6 @@ import * as Yup from 'yup'
 import { Formik, Form as FormikForm } from 'formik'
 import React, { useEffect, useRef, useState } from 'react'
 import {
-  arrivedFromInvitation,
-  isSignUpDisabledFailure,
-} from '@/features/signup/signUpAvailability'
-import {
   checkAddress,
   sendVerificationEmail,
 } from '@/features/signup/signupApi'
@@ -27,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { PASSWORD_SYMBOLS } from '@/config/passwordRules'
 import { emailRegex } from '@/config/CommonConstant'
 import { isBhutanndiTheme } from '@/lib/active-theme'
+import { showsInvitationOnlyFor } from '@/features/signup/signUpAvailability'
 import { signUpCopy } from '@/config/copy/onboarding'
 
 interface StepEmailProps {
@@ -75,11 +72,7 @@ export default function EmailVerificationForm({
   // An invitee is never shown the invitation-only state, whatever the
   // platform says: their own message stays.
   const showFailure = (failure: ApiFailure): void => {
-    if (
-      onSignUpDisabled &&
-      isSignUpDisabledFailure(failure) &&
-      !arrivedFromInvitation(origin)
-    ) {
+    if (onSignUpDisabled && showsInvitationOnlyFor(failure, origin)) {
       onSignUpDisabled()
       return
     }
@@ -179,7 +172,25 @@ export default function EmailVerificationForm({
       if (userId) {
         // A record exists but is unverified, so a link was already sent. The
         // platform refuses a second one (409) while resend is deferred, so
-        // don't re-send — show "check your email" again.
+        // "check your email" is shown again. The one answer that changes this
+        // is the platform closing sign-up to an uninvited address: asking
+        // again is how Studio finds out, so an old record is not told a link
+        // is on its way when none will come. Anything else is as before.
+        const again = await sendVerificationEmail({
+          email: emailValue,
+          clientAlias:
+            origin.clientAlias || process.env.NEXT_PUBLIC_PLATFORM_NAME,
+          redirectTo: origin.redirectTo,
+          invitationId: origin.invitationId,
+        })
+        if (
+          !again.ok &&
+          onSignUpDisabled &&
+          showsInvitationOnlyFor(again.failure, origin)
+        ) {
+          onSignUpDisabled()
+          return
+        }
         goToCheckEmail(emailValue)
         return
       }

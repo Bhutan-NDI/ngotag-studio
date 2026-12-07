@@ -3,6 +3,7 @@ import {
   arrivedFromInvitation,
   isSignUpDisabledFailure,
   selfServiceSignUpEnabled,
+  showsInvitationOnlyFor,
   signUpClosedFor,
   signUpLinkFor,
 } from './signUpAvailability'
@@ -118,5 +119,34 @@ describe('isSignUpDisabledFailure', () => {
       isSignUpDisabledFailure({ kind: 'http', statusCode: 409, codes: [] }),
     ).toBe(false)
     expect(isSignUpDisabledFailure({ kind: 'network' })).toBe(false)
+  })
+})
+
+describe('showsInvitationOnlyFor', () => {
+  const refused = {
+    kind: 'http' as const,
+    statusCode: 403,
+    codes: [SIGN_UP_DISABLED_CODE],
+  }
+
+  it('shows the page when an uninvited person is refused', () => {
+    expect(showsInvitationOnlyFor(refused, {})).toBe(true)
+    expect(showsInvitationOnlyFor(refused, { redirectTo: '/x' })).toBe(true)
+  })
+
+  it('never shows it to someone who came from an invitation', () => {
+    expect(showsInvitationOnlyFor(refused, { invitationId: 'abc' })).toBe(false)
+    expect(
+      showsInvitationOnlyFor(refused, {
+        redirectTo: '/organisation-invitations/abc',
+      }),
+    ).toBe(false)
+  })
+
+  it('does not treat any other failure as the invitation-only state', () => {
+    expect(
+      showsInvitationOnlyFor({ kind: 'http', statusCode: 409, codes: [] }, {}),
+    ).toBe(false)
+    expect(showsInvitationOnlyFor({ kind: 'network' }, {})).toBe(false)
   })
 })
