@@ -79,11 +79,15 @@ function focusReturnTarget(element: Element | null): HTMLElement | null {
 
 function DialogContent({
   className,
+  overlayClassName,
   children,
   onOpenAutoFocus,
   onCloseAutoFocus,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  /** For a dialog that has to sit above the Studio header and sidebar. */
+  overlayClassName?: string
+}) {
   // Radix returns focus only to a DialogTrigger. Most dialogs here open from
   // state instead, which left focus on the page body after closing, so a
   // keyboard user had to start again from the top of the page.
@@ -94,7 +98,7 @@ function DialogContent({
 
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
