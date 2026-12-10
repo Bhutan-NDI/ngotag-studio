@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import {
+  canCreatePrimaryDid,
   isMobileVerifierAdmin,
   isMobileVerifierMember,
   isMobileVerifierOnly,
@@ -7,6 +7,7 @@ import {
   mobileVerifierHome,
   orgLandingPage,
 } from './orgRoleRules'
+import { describe, expect, it } from 'vitest'
 
 const MMV = 'ALLOW_VERIFIER'
 const PROOF = 'ALLOW_PROOF_TEMPLATE'
@@ -127,4 +128,20 @@ describe('orgLandingPage', () => {
   it('sends a platform admin to the Dashboard whatever their roles', () => {
     expect(orgLandingPage(['member', MMV], true)).toBe('/dashboard')
   })
+})
+
+describe('canCreatePrimaryDid', () => {
+  it.each([[['owner']], [['admin']], [['owner', 'issuer']], [[]]])(
+    'lets %j ask for a primary DID',
+    (roles) => {
+      expect(canCreatePrimaryDid(roles)).toBe(true)
+    },
+  )
+
+  it.each([[['issuer']], [['verifier']], [['member']], [['issuer', 'member']]])(
+    'does not let %j',
+    (roles) => {
+      expect(canCreatePrimaryDid(roles)).toBe(false)
+    },
+  )
 })
