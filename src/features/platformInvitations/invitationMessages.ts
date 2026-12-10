@@ -1,8 +1,8 @@
 import type {
   CreateInvitationResult,
   InvitationProblem,
+  SentOutcome,
 } from './invitationContract'
-import type { SentOutcome } from './InvitationSentDialog'
 import { invitationCopy } from '@/config/copy/invitations'
 
 /**

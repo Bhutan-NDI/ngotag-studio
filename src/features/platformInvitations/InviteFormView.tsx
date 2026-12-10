@@ -9,9 +9,9 @@ import {
   type InvitationKind,
   type InvitationProblem,
   type InvitationPurpose,
+  type SentOutcome,
   classifyInvitationFailure,
 } from './invitationContract'
-import { InvitationSentDialog, type SentOutcome } from './InvitationSentDialog'
 import React, { useState } from 'react'
 import { adminProblemMessage, sentOutcome } from './invitationMessages'
 import { createInvitation, revokeInvitation } from './invitationApi'
@@ -22,6 +22,7 @@ import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { IdentityRequired } from './IdentityRequired'
+import { InvitationSentDialog } from './InvitationSentDialog'
 import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'

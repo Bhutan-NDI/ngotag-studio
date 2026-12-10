@@ -12,15 +12,10 @@ import {
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import React from 'react'
+import type { SentOutcome } from './invitationContract'
 import { invitationCopy } from '@/config/copy/invitations'
 
 const copy = invitationCopy.invite
-
-export interface SentOutcome {
-  tone: 'success' | 'danger'
-  title: string
-  message: string
-}
 
 /**
  * The pop-up that says what happened to the invitation just sent: sent,

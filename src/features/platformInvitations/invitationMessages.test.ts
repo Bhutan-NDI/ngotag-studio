@@ -1,10 +1,14 @@
+import type {
+  CreateInvitationResult,
+  InvitationStatus,
+  OrganisationInvitation,
+} from './invitationContract'
 import {
   confirmIdentityHref,
   returnPathOf,
   sentOutcome,
 } from './invitationMessages'
 import { describe, expect, it } from 'vitest'
-import type { CreateInvitationResult } from './invitationContract'
 import { invitationCopy } from '@/config/copy/invitations'
 
 const query = (href: string): URLSearchParams =>
@@ -49,18 +53,43 @@ describe('confirmIdentityHref', () => {
 
 describe('sentOutcome', () => {
   const copy = invitationCopy.invite
+  const invitation = (status: InvitationStatus): OrganisationInvitation => ({
+    id: 'inv-1',
+    createDateTime: '2026-12-10T00:00:00.000Z',
+    createdBy: 'admin-1',
+    kind: 'ORGANISATION',
+    email: 'someone@example.com',
+    status,
+    orgName: 'Some Org',
+    registrationNumber: null,
+    purpose: 'FOUNDATIONAL_ISSUER',
+    purposeNote: null,
+    requiresApproval: status === 'PENDING_APPROVAL',
+    approvedBy: null,
+    approvedAt: null,
+    approvalDeadline: null,
+    rejectedBy: null,
+    rejectedAt: null,
+    rejectReason: null,
+    infoRequestedBy: null,
+    infoRequestedAt: null,
+    infoRequest: null,
+    infoRespondedAt: null,
+    infoResponse: null,
+    issuedByRoot: false,
+    sentAt: null,
+    lastSentAt: null,
+    expiresAt: null,
+    acceptedAt: null,
+    declinedAt: null,
+    revokedAt: null,
+    voidedAt: null,
+  })
   const result = (
-    over: Partial<CreateInvitationResult> & { status?: string } = {},
+    over: Partial<CreateInvitationResult> & { status?: InvitationStatus } = {},
   ): CreateInvitationResult => {
     const { status = 'PENDING', ...rest } = over
-    return {
-      invitation: {
-        email: 'someone@example.com',
-        status,
-      } as CreateInvitationResult['invitation'],
-      created: true,
-      ...rest,
-    }
+    return { invitation: invitation(status), created: true, ...rest }
   }
 
   it('says an open invitation already exists', () => {
