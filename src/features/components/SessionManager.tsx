@@ -41,6 +41,7 @@ const preventRedirectOnPaths = [
   '/mobile-verifier',
   '/platform',
   '/organisation-invitations',
+  '/authority',
 ]
 const excludeRouteForSessionCheck = [
   '/verify-email-success',

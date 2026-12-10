@@ -1,0 +1,413 @@
+'use client'
+
+import {
+  AUTHORITY_ROUTE,
+  reviewRoute,
+  useAuthorityAccess,
+  useAuthorityConsole,
+} from './useAuthority'
+import {
+  type AuthorityConsole,
+  type StopChoice,
+  choiceAvailability,
+  classifyAdoptionFailure,
+  liveEntityTypes,
+  needsEntityType,
+} from './adoptionContract'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  FIELD_BLOCK_CLASS,
+  FIELD_CLASS,
+  LABEL_CLASS,
+} from '@/components/bhutanndi/ui/formStyles'
+import {
+  NOTHING_UNVERIFIED,
+  adoptionCopy,
+  stopConfirmation,
+  stopDone,
+  stopOutcome,
+} from '@/config/copy/adoption'
+import React, { useId, useState } from 'react'
+import { pauseNdiAccess, stopEntityType } from './adoptionApi'
+
+import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
+import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
+import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
+import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
+import Loader from '@/components/Loader'
+import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
+import { Panel } from '@/components/bhutanndi/ui/Panel'
+import { useRouter } from 'next/navigation'
+
+const copy = adoptionCopy.stop
+
+/** Option A is first: it is the one most often wanted (UC-12). */
+const CHOICES: StopChoice[] = [
+  'PAUSE_NDI',
+  'STOP_ENTITY_TYPE',
+  'CHANGE_REQUEST',
+]
+
+function titleOf(choice: StopChoice): string {
+  return choice === 'PAUSE_NDI'
+    ? copy.pauseTitle
+    : choice === 'STOP_ENTITY_TYPE'
+      ? copy.stopTitle
+      : copy.changeTitle
+}
+
+function bodyOf(choice: StopChoice, entityType: string): string {
+  return choice === 'PAUSE_NDI'
+    ? copy.pauseBody
+    : choice === 'STOP_ENTITY_TYPE'
+      ? copy.stopBody(entityType)
+      : copy.changeBody(entityType)
+}
+
+interface Done {
+  choice: StopChoice
+  entityType: string
+  entityTypeLabel: string
+}
+
+/** One option card: what it stops, what carries on, and how to undo it. */
+function OptionCard({
+  choice,
+  console: data,
+  entityTypeLabel,
+  checked,
+  onSelect,
+}: {
+  choice: StopChoice
+  console: AuthorityConsole
+  entityTypeLabel: string
+  checked: boolean
+  onSelect: () => void
+}): React.JSX.Element {
+  const availability = choiceAvailability(choice, data)
+  const disabled = availability !== 'available'
+  const outcome = stopOutcome(choice, entityTypeLabel)
+  const titleId = useId()
+  const bodyId = useId()
+
+  return (
+    <div
+      role="radio"
+      aria-checked={checked}
+      aria-disabled={disabled}
+      aria-labelledby={titleId}
+      aria-describedby={bodyId}
+      tabIndex={disabled ? -1 : 0}
+      onClick={() => (disabled ? undefined : onSelect())}
+      onKeyDown={(e) => {
+        if (!disabled && (e.key === ' ' || e.key === 'Enter')) {
+          e.preventDefault()
+          onSelect()
+        }
+      }}
+      data-bhutanndi-panel="1"
+      className={`border-bhutanndi-grid relative flex flex-col gap-3 rounded-[16px] border p-5 outline-offset-2 min-[641px]:p-6 ${
+        disabled ? 'cursor-not-allowed opacity-60' : 'ndi-lift cursor-pointer'
+      }`}
+      style={
+        checked
+          ? {
+              borderColor: 'var(--bhutanndi-accent)',
+              background: 'var(--bhutanndi-mint-08)',
+            }
+          : undefined
+      }
+    >
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="border-bhutanndi-grid mt-1 inline-flex h-4 w-4 flex-none items-center justify-center rounded-full border"
+        >
+          {checked ? (
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ background: 'var(--bhutanndi-accent)' }}
+            />
+          ) : null}
+        </span>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h2
+            id={titleId}
+            className="font-display text-bhutanndi-strong m-0 text-[16px] font-semibold"
+          >
+            {titleOf(choice)}
+          </h2>
+          <div id={bodyId} className="flex flex-col gap-2">
+            <p className="text-bhutanndi-body m-0 text-[13.5px] leading-[1.6]">
+              {bodyOf(choice, entityTypeLabel)}
+            </p>
+            {disabled ? (
+              <p className="text-bhutanndi-muted m-0 text-[13px] leading-[1.55]">
+                {availability === 'ndi-already-paused'
+                  ? copy.ndiAlreadyPaused
+                  : copy.noneLive}
+              </p>
+            ) : (
+              <dl className="m-0 grid gap-x-4 gap-y-1 text-[13px] leading-[1.55] min-[641px]:grid-cols-[max-content_1fr]">
+                <dt className="text-bhutanndi-faint">{copy.whatStops}</dt>
+                <dd className="text-bhutanndi-body m-0">{outcome.stops}</dd>
+                <dt className="text-bhutanndi-faint">{copy.whatContinues}</dt>
+                <dd className="text-bhutanndi-body m-0">{outcome.continues}</dd>
+                <dt className="text-bhutanndi-faint">{copy.howToUndo}</dt>
+                <dd className="text-bhutanndi-body m-0">{outcome.undo}</dd>
+              </dl>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * SCR-ADO-04 — "Stop something". Opens with nothing selected (UC-12): the
+ * officer picks what to stop, sees what stops and what carries on, and
+ * confirms with the consequence restated. Option C stops the entity type
+ * and sends the officer to review the next version (EW-FLOW5-SD/D19).
+ */
+export function StopView(): React.JSX.Element {
+  const { state, reload } = useAuthorityConsole()
+  const { orgId, role } = useAuthorityAccess()
+  const router = useRouter()
+  const [choice, setChoice] = useState<StopChoice | null>(null)
+  const [entityType, setEntityType] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [working, setWorking] = useState(false)
+  const [done, setDone] = useState<Done | null>(null)
+  const selectId = useId()
+  const groupLabelId = useId()
+
+  const crumbs = [
+    { label: adoptionCopy.console.title, href: AUTHORITY_ROUTE },
+    { label: copy.title },
+  ]
+
+  if (done) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader crumbs={crumbs} title={copy.successTitle} />
+        <Panel>
+          <EmptyState
+            icon="check"
+            title={copy.successTitle}
+            message={stopDone(done.choice, done.entityTypeLabel)}
+            action={
+              done.choice === 'CHANGE_REQUEST' ? (
+                <GradientButton
+                  onClick={() => router.push(reviewRoute(done.entityType))}
+                >
+                  {copy.adoptNewVersion}
+                </GradientButton>
+              ) : (
+                <GradientButton onClick={() => router.push(AUTHORITY_ROUTE)}>
+                  {copy.goToConsole}
+                </GradientButton>
+              )
+            }
+          />
+        </Panel>
+        <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
+          {NOTHING_UNVERIFIED}
+        </p>
+      </div>
+    )
+  }
+
+  const data =
+    state.kind === 'ready'
+      ? state.console
+      : state.kind === 'error'
+        ? state.console
+        : null
+  const live = data ? liveEntityTypes(data) : []
+  const selected = live.find((t) => t.entityType === entityType) ?? null
+  const label = selected?.entityTypeLabel ?? copy.anEntityType
+  const owner = role === 'owner'
+
+  const proceed = (): void => {
+    if (!choice) {
+      setError(copy.chooseFirst)
+      return
+    }
+    if (needsEntityType(choice) && !selected) {
+      setError(copy.chooseEntityType)
+      return
+    }
+    setError(null)
+    setConfirming(true)
+  }
+
+  const confirm = async (): Promise<void> => {
+    if (!choice) {
+      return
+    }
+    setWorking(true)
+    const result =
+      choice === 'PAUSE_NDI'
+        ? await pauseNdiAccess(orgId)
+        : await stopEntityType(orgId, entityType, choice === 'CHANGE_REQUEST')
+    setWorking(false)
+    setConfirming(false)
+    if (result.ok) {
+      setDone({ choice, entityType, entityTypeLabel: label })
+      return
+    }
+    const problem = classifyAdoptionFailure(result.failure)
+    setError(
+      problem === 'OFFLINE' || problem === 'UNKNOWN'
+        ? copy.failed
+        : adoptionCopy.problem(problem, label),
+    )
+    reload()
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader crumbs={crumbs} title={copy.title} />
+
+      {state.kind === 'loading' ? <Loader /> : null}
+
+      {state.kind === 'unavailable' ? (
+        <Panel>
+          <EmptyState
+            icon="building"
+            title={adoptionCopy.console.unavailableTitle}
+            message={adoptionCopy.console.unavailableMessage}
+          />
+        </Panel>
+      ) : null}
+
+      {state.kind === 'error' && !data ? (
+        <AuthAlert
+          variant="danger"
+          message={adoptionCopy.problem(state.problem, copy.anEntityType)}
+          onDismiss={reload}
+        />
+      ) : null}
+
+      {data ? (
+        <>
+          <p className="text-bhutanndi-body m-0 max-w-[68ch] text-[14.5px] leading-[1.6] font-medium">
+            {NOTHING_UNVERIFIED}
+          </p>
+
+          {!owner ? (
+            <p className="text-bhutanndi-muted m-0 text-[13.5px]">
+              {copy.notOwner(adoptionCopy.console.ownerFallback)}
+            </p>
+          ) : null}
+
+          {error ? (
+            <AuthAlert
+              variant="danger"
+              message={error}
+              onDismiss={() => setError(null)}
+            />
+          ) : null}
+
+          <h2
+            id={groupLabelId}
+            className="font-display text-bhutanndi-strong m-0 text-[18px] font-semibold"
+          >
+            {copy.heading}
+          </h2>
+
+          <div
+            role="radiogroup"
+            aria-labelledby={groupLabelId}
+            aria-disabled={!owner}
+            className={`grid gap-4 ${owner ? '' : 'pointer-events-none'}`}
+          >
+            {CHOICES.map((c) => (
+              <OptionCard
+                key={c}
+                choice={c}
+                console={data}
+                entityTypeLabel={needsEntityType(c) ? label : copy.anEntityType}
+                checked={choice === c}
+                onSelect={() => {
+                  setChoice(c)
+                  setError(null)
+                }}
+              />
+            ))}
+          </div>
+
+          {owner && choice && needsEntityType(choice) ? (
+            <div className={`${FIELD_BLOCK_CLASS} max-w-[420px]`}>
+              <label htmlFor={selectId} className={LABEL_CLASS}>
+                {copy.whichEntityType}
+              </label>
+              <select
+                id={selectId}
+                className={`${FIELD_CLASS} h-12 capitalize`}
+                value={entityType}
+                onChange={(e) => {
+                  setEntityType(e.target.value)
+                  setError(null)
+                }}
+              >
+                <option value="">—</option>
+                {live.map((t) => (
+                  <option key={t.entityType} value={t.entityType}>
+                    {t.entityTypeLabel}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          {owner ? (
+            <div className="flex flex-wrap gap-3">
+              <GradientButton onClick={proceed}>{copy.continue}</GradientButton>
+              <HairlineButton onClick={() => router.push(AUTHORITY_ROUTE)}>
+                {copy.cancel}
+              </HairlineButton>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      <Dialog
+        open={confirming}
+        onOpenChange={(open) => (working ? undefined : setConfirming(open))}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{copy.confirmTitle}</DialogTitle>
+            <DialogDescription>
+              {choice ? stopConfirmation(choice, label) : null}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
+            {NOTHING_UNVERIFIED}
+          </p>
+          <DialogFooter className="flex flex-wrap gap-3">
+            <HairlineButton
+              onClick={() => setConfirming(false)}
+              disabled={working}
+            >
+              {copy.confirmBack}
+            </HairlineButton>
+            <GradientButton onClick={() => void confirm()} disabled={working}>
+              {copy.confirmAction}
+            </GradientButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
