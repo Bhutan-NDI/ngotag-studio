@@ -1,19 +1,19 @@
 'use client'
 
 import {
-  type CreateInvitationResult,
+  FIELD_BLOCK_CLASS,
+  FIELD_CLASS,
+  LABEL_CLASS,
+} from '@/components/bhutanndi/ui/formStyles'
+import {
   type InvitationKind,
   type InvitationProblem,
   type InvitationPurpose,
   classifyInvitationFailure,
 } from './invitationContract'
-import {
-  FIELD_BLOCK_CLASS,
-  FIELD_CLASS,
-  LABEL_CLASS,
-} from '@/components/bhutanndi/ui/formStyles'
 import { InvitationSentDialog, type SentOutcome } from './InvitationSentDialog'
 import React, { useState } from 'react'
+import { adminProblemMessage, sentOutcome } from './invitationMessages'
 import { createInvitation, revokeInvitation } from './invitationApi'
 import { invitationCopy, purposeLabel } from '@/config/copy/invitations'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -26,11 +26,11 @@ import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { Select } from '@/components/bhutanndi/ui/Select'
-import { adminProblemMessage } from './invitationMessages'
 import { emailRegex } from '@/config/CommonConstant'
 import { usePlatformAccount } from './usePlatformAccount'
 
 export const PENDING_ROUTE = '/platform/invitations'
+const INVITE_ROUTE = '/platform/invitations/new'
 
 const copy = invitationCopy.invite
 
@@ -64,45 +64,6 @@ const MAX_CUSTODIANS = 10
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 type Outcome = SentOutcome | null
-
-/**
- * What to tell the admin about an invitation that was just sent or queued.
- * It is shown in a pop-up, because on a long form a banner at the top is
- * scrolled out of sight and the admin can't tell whether anything was sent.
- */
-function sentOutcome({
-  invitation,
-  created,
-  delivered,
-}: CreateInvitationResult): NonNullable<Outcome> {
-  if (!created) {
-    return {
-      tone: 'success',
-      title: copy.alreadyLiveTitle,
-      message: copy.alreadyLive,
-    }
-  }
-  if (invitation.status === 'PENDING_APPROVAL') {
-    return {
-      tone: 'success',
-      title: copy.sentQueuedTitle,
-      message: copy.sentQueued,
-    }
-  }
-  if (delivered === false) {
-    // E8 is not an error: the invitation exists, the email didn't arrive.
-    return {
-      tone: 'danger',
-      title: copy.sentNotDeliveredTitle,
-      message: copy.sentNotDelivered(invitation.email),
-    }
-  }
-  return {
-    tone: 'success',
-    title: copy.sentDeliveredTitle,
-    message: copy.sentDelivered,
-  }
-}
 
 /**
  * SCR-INV-01 — Invite someone, for Kind O (an agency official) and Kind A
@@ -250,14 +211,23 @@ export function InviteFormView(): React.JSX.Element {
 
   // Closes the pop-up on an empty form, so the invitation just sent isn't
   // sent a second time by pressing the button again.
+  // Everything goes, including what a correction or the root account carried
+  // in: a leftover `replaces` would cancel an unrelated invitation on the next
+  // send, and leftover custodians would be reused without being seen.
   const startAnother = (): void => {
     setOutcome(null)
+    setProblem(null)
+    setReplaces(null)
     setEmail('')
     setOrgName('')
     setRegistrationNumber('')
     setPurpose('')
     setPurposeNote('')
+    setCustodians([''])
+    setRootReason('')
     setFieldErrors({})
+    // The correction's prefill is in the address bar too.
+    router.replace(INVITE_ROUTE)
   }
 
   const fieldError = (name: string): React.JSX.Element | null => {

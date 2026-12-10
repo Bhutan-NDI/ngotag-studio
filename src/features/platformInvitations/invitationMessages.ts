@@ -1,4 +1,8 @@
-import type { InvitationProblem } from './invitationContract'
+import type {
+  CreateInvitationResult,
+  InvitationProblem,
+} from './invitationContract'
+import type { SentOutcome } from './InvitationSentDialog'
 import { invitationCopy } from '@/config/copy/invitations'
 
 /**
@@ -90,5 +94,46 @@ export function adminProblemMessage(
       return errors.signedOut
     default:
       return platformMessage || errors.generic
+  }
+}
+
+const inviteCopy = invitationCopy.invite
+
+/**
+ * What to tell the admin about an invitation that was just sent or queued.
+ * It is shown in a pop-up, because on a long form a banner at the top is
+ * scrolled out of sight and the admin can't tell whether anything was sent.
+ */
+export function sentOutcome({
+  invitation,
+  created,
+  delivered,
+}: CreateInvitationResult): SentOutcome {
+  if (!created) {
+    return {
+      tone: 'success',
+      title: inviteCopy.alreadyLiveTitle,
+      message: inviteCopy.alreadyLive,
+    }
+  }
+  if (invitation.status === 'PENDING_APPROVAL') {
+    return {
+      tone: 'success',
+      title: inviteCopy.sentQueuedTitle,
+      message: inviteCopy.sentQueued,
+    }
+  }
+  if (delivered === false) {
+    // E8 is not an error: the invitation exists, the email didn't arrive.
+    return {
+      tone: 'danger',
+      title: inviteCopy.sentNotDeliveredTitle,
+      message: inviteCopy.sentNotDelivered(invitation.email),
+    }
+  }
+  return {
+    tone: 'success',
+    title: inviteCopy.sentDeliveredTitle,
+    message: inviteCopy.sentDelivered,
   }
 }

@@ -296,7 +296,9 @@ function InvitationRow({
                 <MoreHorizontal className="size-4" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            {/* Above the fixed top bar (z-60), so a row near the top of the
+                list doesn't open its menu behind it. */}
+            <DropdownMenuContent align="end" className="z-[70]">
               {isMine && awaitingReply ? (
                 <DropdownMenuItem
                   className="cursor-pointer"
