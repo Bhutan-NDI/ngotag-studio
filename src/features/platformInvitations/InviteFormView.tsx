@@ -1,18 +1,19 @@
 'use client'
 
 import {
-  type CreateInvitationResult,
-  type InvitationKind,
-  type InvitationProblem,
-  type InvitationPurpose,
-  classifyInvitationFailure,
-} from './invitationContract'
-import {
   FIELD_BLOCK_CLASS,
   FIELD_CLASS,
   LABEL_CLASS,
 } from '@/components/bhutanndi/ui/formStyles'
+import {
+  type InvitationKind,
+  type InvitationProblem,
+  type InvitationPurpose,
+  type SentOutcome,
+  classifyInvitationFailure,
+} from './invitationContract'
 import React, { useState } from 'react'
+import { adminProblemMessage, sentOutcome } from './invitationMessages'
 import { createInvitation, revokeInvitation } from './invitationApi'
 import { invitationCopy, purposeLabel } from '@/config/copy/invitations'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -21,16 +22,16 @@ import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { IdentityRequired } from './IdentityRequired'
-import Link from 'next/link'
+import { InvitationSentDialog } from './InvitationSentDialog'
 import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { Select } from '@/components/bhutanndi/ui/Select'
-import { adminProblemMessage } from './invitationMessages'
 import { emailRegex } from '@/config/CommonConstant'
 import { usePlatformAccount } from './usePlatformAccount'
 
 export const PENDING_ROUTE = '/platform/invitations'
+const INVITE_ROUTE = '/platform/invitations/new'
 
 const copy = invitationCopy.invite
 
@@ -63,29 +64,7 @@ const MAX_CUSTODIANS = 10
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-type Outcome = { tone: 'success' | 'danger'; message: string } | null
-
-/** What to tell the admin about an invitation that was just sent or queued. */
-function sentOutcome({
-  invitation,
-  created,
-  delivered,
-}: CreateInvitationResult): NonNullable<Outcome> {
-  if (!created) {
-    return { tone: 'success', message: copy.alreadyLive }
-  }
-  if (invitation.status === 'PENDING_APPROVAL') {
-    return { tone: 'success', message: copy.sentQueued }
-  }
-  if (delivered === false) {
-    // E8 is not an error: the invitation exists, the email didn't arrive.
-    return {
-      tone: 'danger',
-      message: copy.sentNotDelivered(invitation.email),
-    }
-  }
-  return { tone: 'success', message: copy.sentDelivered }
-}
+type Outcome = SentOutcome | null
 
 /**
  * SCR-INV-01 — Invite someone, for Kind O (an agency official) and Kind A
@@ -209,6 +188,7 @@ export function InviteFormView(): React.JSX.Element {
         }
         outcomeNow = {
           tone: cancelled.ok ? outcomeNow.tone : 'danger',
+          title: outcomeNow.title,
           message: `${outcomeNow.message} ${
             cancelled.ok
               ? copy.correctedOriginalCancelled
@@ -228,6 +208,27 @@ export function InviteFormView(): React.JSX.Element {
       return
     }
     setProblem(found)
+  }
+
+  // Closes the pop-up on an empty form, so the invitation just sent isn't
+  // sent a second time by pressing the button again.
+  // Everything goes, including what a correction or the root account carried
+  // in: a leftover `replaces` would cancel an unrelated invitation on the next
+  // send, and leftover custodians would be reused without being seen.
+  const startAnother = (): void => {
+    setOutcome(null)
+    setProblem(null)
+    setReplaces(null)
+    setEmail('')
+    setOrgName('')
+    setRegistrationNumber('')
+    setPurpose('')
+    setPurposeNote('')
+    setCustodians([''])
+    setRootReason('')
+    setFieldErrors({})
+    // The correction's prefill is in the address bar too.
+    router.replace(INVITE_ROUTE)
   }
 
   const fieldError = (name: string): React.JSX.Element | null => {
@@ -275,23 +276,6 @@ export function InviteFormView(): React.JSX.Element {
             onSubmit={(e) => void submit(e)}
             className="relative z-[4] flex flex-col gap-5"
           >
-            {outcome ? (
-              <AuthAlert
-                variant={outcome.tone}
-                message={
-                  <>
-                    {outcome.message}{' '}
-                    <Link
-                      href={PENDING_ROUTE}
-                      className="ndi-plainlink font-medium underline"
-                    >
-                      {copy.goToPending}
-                    </Link>
-                  </>
-                }
-                onDismiss={() => setOutcome(null)}
-              />
-            ) : null}
             {replaces && !outcome ? (
               <p className="border-bhutanndi-grid text-bhutanndi-body m-0 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-4 py-3 text-[13.5px] leading-[1.55]">
                 {copy.correctingNotice}
@@ -457,6 +441,7 @@ export function InviteFormView(): React.JSX.Element {
                 <div className={FIELD_BLOCK_CLASS}>
                   <Select
                     label={copy.purposeLabel}
+                    className="w-full"
                     value={purpose}
                     onChange={(value) => setPurpose(value as InvitationPurpose)}
                     options={PURPOSES.map((p) => ({
@@ -518,6 +503,13 @@ export function InviteFormView(): React.JSX.Element {
           </div>
         </Panel>
       </div>
+
+      <InvitationSentDialog
+        outcome={outcome}
+        onClose={() => setOutcome(null)}
+        onInviteAnother={startAnother}
+        onGoToPending={() => router.push(PENDING_ROUTE)}
+      />
     </div>
   )
 }
