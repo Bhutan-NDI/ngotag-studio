@@ -462,7 +462,8 @@ function StopScreen({
         open={confirming}
         onOpenChange={(open) => (working ? undefined : setConfirming(open))}
       >
-        <DialogContent className="max-w-lg">
+        {/* Above the Studio top bar (z-60) and sidebar (z-55), as InvitationSentDialog. */}
+        <DialogContent className="z-[70] max-w-lg" overlayClassName="z-[70]">
           <DialogHeader>
             <DialogTitle>
               {choice ? copy.confirmTitle(choice, label) : null}
