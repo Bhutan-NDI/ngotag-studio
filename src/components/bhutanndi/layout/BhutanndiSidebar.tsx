@@ -7,6 +7,7 @@ import { Organization } from '@/features/dashboard/type/organization'
 import { getAllOrganizations } from '@/app/api/organization'
 import { mobileVerifierNavItem, navItems } from '@/constants/data'
 import { useCanSeeAllMigrations } from '@/features/walletMigration/useCanSeeAllMigrations'
+import { usePlatformAccount } from '@/features/platformInvitations/usePlatformAccount'
 import {
   resetOrgState,
   setOrgId,
@@ -59,6 +60,18 @@ const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
   { label: 'Invitations', href: '/invitations', icon: 'mail' },
   { label: 'Developer settings', href: '/developers-setting', icon: 'key' },
 ]
+
+// Platform admins only: agency and administrator invitations (FLOW-ONB-02).
+// Absent for everyone else, not disabled (UX-EW-01 SCR-INV-01).
+const PLATFORM_ADMIN_LINKS: { label: string; href: string; icon: IconName }[] =
+  [
+    {
+      label: 'Platform invitations',
+      href: '/platform/invitations',
+      icon: 'send',
+    },
+    { label: 'Approvals', href: '/platform/approvals', icon: 'shieldCheck' },
+  ]
 
 // Platform admins only: every organisation's move to a dedicated agent.
 const ALL_MIGRATIONS_LINK = {
@@ -115,6 +128,19 @@ export function BhutanndiSidebar({
   // MobileVerifierRouteGuard keeps the other pages closed.
   // A platform admin always sees all of Studio and the mobile verifier.
   const isPlatformAdmin = useIsPlatformAdmin() === true
+  // SCR-INV-02 is never offered to the root account (FLOW-ONB-02 E13).
+  // Until the account is known it can't be told apart from root, so the link
+  // waits for it rather than flashing up for the root account.
+  const platformAccount = usePlatformAccount()
+  const mayApprove = Boolean(platformAccount) && !platformAccount?.isRootAccount
+  const platformAdminLinks = useMemo(() => {
+    if (mayApprove) {
+      return PLATFORM_ADMIN_LINKS
+    }
+    return PLATFORM_ADMIN_LINKS.filter(
+      (link) => link.href !== '/platform/approvals',
+    )
+  }, [mayApprove])
   const mobileVerifierOnly = useIsMobileVerifierOnly() && !isPlatformAdmin
   const mobileVerifierAdmin = useIsMobileVerifierAdmin()
   // The Mobile Verifier section is shown only with Manage Mobile Verifier.
@@ -189,8 +215,13 @@ export function BhutanndiSidebar({
     if (canSeeAllMigrations) {
       hrefs.push(ALL_MIGRATIONS_LINK.href)
     }
+    if (isPlatformAdmin) {
+      for (const link of platformAdminLinks) {
+        hrefs.push(link.href)
+      }
+    }
     return hrefs
-  }, [visibleNavItem, canSeeAllMigrations])
+  }, [visibleNavItem, canSeeAllMigrations, isPlatformAdmin, platformAdminLinks])
 
   const activeHref = useMemo(() => {
     let best: string | null = null
@@ -445,27 +476,49 @@ export function BhutanndiSidebar({
           ))}
         </nav>
 
-        {canSeeAllMigrations && (
+        {(canSeeAllMigrations || isPlatformAdmin) && (
           <>
             <div className="border-bhutanndi-subtle my-4 h-px border-t" />
             <nav aria-label="Platform" className="flex flex-col gap-0.5">
-              <Link
-                href={ALL_MIGRATIONS_LINK.href}
-                onClick={onClose}
-                aria-current={
-                  isCurrent(ALL_MIGRATIONS_LINK.href) ? 'page' : undefined
-                }
-                className="ndi-navrow font-display flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13.5px] font-medium"
-                data-active={isCurrent(ALL_MIGRATIONS_LINK.href) ? '1' : '0'}
-              >
-                <Icon
-                  name={ALL_MIGRATIONS_LINK.icon}
-                  size={18}
-                  strokeWidth={1.7}
-                  className="flex-none"
-                />
-                {ALL_MIGRATIONS_LINK.label}
-              </Link>
+              {isPlatformAdmin
+                ? platformAdminLinks.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      onClick={onClose}
+                      aria-current={isCurrent(link.href) ? 'page' : undefined}
+                      className="ndi-navrow font-display flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13.5px] font-medium"
+                      data-active={isCurrent(link.href) ? '1' : '0'}
+                    >
+                      <Icon
+                        name={link.icon}
+                        size={18}
+                        strokeWidth={1.7}
+                        className="flex-none"
+                      />
+                      {link.label}
+                    </Link>
+                  ))
+                : null}
+              {canSeeAllMigrations ? (
+                <Link
+                  href={ALL_MIGRATIONS_LINK.href}
+                  onClick={onClose}
+                  aria-current={
+                    isCurrent(ALL_MIGRATIONS_LINK.href) ? 'page' : undefined
+                  }
+                  className="ndi-navrow font-display flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13.5px] font-medium"
+                  data-active={isCurrent(ALL_MIGRATIONS_LINK.href) ? '1' : '0'}
+                >
+                  <Icon
+                    name={ALL_MIGRATIONS_LINK.icon}
+                    size={18}
+                    strokeWidth={1.7}
+                    className="flex-none"
+                  />
+                  {ALL_MIGRATIONS_LINK.label}
+                </Link>
+              ) : null}
             </nav>
           </>
         )}

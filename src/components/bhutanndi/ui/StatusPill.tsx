@@ -40,6 +40,12 @@ const TONES: Record<Tone, { fg: string; bg: string; dot: string }> = {
 
 /** The states the app shows, mapped once so tables stay consistent. */
 const STATUS_TONE: Record<string, Tone> = {
+  // Agency and administrator invitations (src/config/copy/invitations.ts).
+  sent: 'pending',
+  'awaiting approval': 'pending',
+  'not approved': 'negative',
+  cancelled: 'negative',
+  'no longer valid': 'negative',
   accepted: 'positive',
   active: 'positive',
   verified: 'positive',
