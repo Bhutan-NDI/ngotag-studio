@@ -1,0 +1,378 @@
+/**
+ * Copy for the designation screens. The layout and wording follow the
+ * entity-wallet prototype; where the prototype and UX-EW-02 differ, the
+ * specification wins (the prototype's 30-day lapse is left out: the first
+ * release has no timers).
+ *
+ * Terminology is binding (UX-EW-02 §2.4): "designation" and "adoption", never
+ * "endorsement"; "stop" and "withdraw", never "revoke"; no DID, schema or
+ * ledger outside SCR-DSG-04, where an engineer acts on the exact method.
+ *
+ * Two sentences must survive review unchanged: `proposal.ndiAccess` and
+ * `status.stoppedStatement`. Do not reword them without the Product Owner.
+ */
+
+import type { DesignationStage } from '@/features/designations/designationContract'
+
+export const designationCopy = {
+  mock: {
+    title: 'Dummy data',
+    note: 'These screens are not connected to the platform yet. What you see and do here is a sample, and nothing is saved.',
+    previewAs: 'Look at the authority’s screens as',
+    organisation: 'Organisation',
+    role: 'Role',
+    owner: 'Owner',
+    member: 'Member',
+    reset: 'Reset the samples',
+  },
+
+  /** Words for where a designation stands, for the status pill. */
+  stage: {
+    AWAITING_APPROVAL: 'waiting for a second administrator',
+    AWAITING_AUTHORITY: 'waiting for the organisation',
+    AWAITING_ACTIVATION: 'checks not passing',
+    ACTIVE: 'designated',
+    WITHDRAWN: 'withdrawn',
+  } satisfies Record<DesignationStage, string>,
+  stopped: 'stopped',
+  /** The authority's own view of an accepted designation, before it is on. */
+  waitingForYou: 'Waiting for you',
+  notLive: 'Not live',
+
+  nav: {
+    designations: 'Designations',
+    authority: 'Authority',
+  },
+
+  common: {
+    organisation: 'Organisation',
+    legalIdentity: 'Legal identity',
+    willConfirm: 'Will confirm',
+    youWouldConfirm: 'You would confirm',
+    legalBasis: 'Legal basis',
+    legalReference: 'Reference',
+    proposedBy: 'Proposed by',
+    approvedBy: 'Approved by',
+    accepted: 'Accepted',
+    anNdiAdministrator: 'NDI administrator',
+    withdrawnBy: 'Withdrawn by',
+    reason: 'Reason',
+    on: (who: string, date: string): string => `${who}, ${date}`,
+    loading: 'Loading…',
+    notFoundTitle: 'We can’t find that designation',
+    notFoundMessage:
+      'It may have been removed, or the link may be wrong. Go back to the list to find it.',
+    backToList: 'Back to designations',
+    couldntLoad: 'We couldn’t load this. Nothing has changed.',
+    retry: 'Try again',
+    unreachable: 'We couldn’t reach the platform. Nothing has changed.',
+    wrongState:
+      'This designation has moved on since you opened it. Reload to see where it stands.',
+    reasonLabel: 'Your reason',
+    reasonRequired: 'Give a reason.',
+  },
+
+  /** The administrator's list: every pending item reachable, never only by email. */
+  list: {
+    /** The group the administrator pages sit under, as the prototype has it. */
+    group: 'NDI administration',
+    crumb: 'Designations',
+    title: 'Designations',
+    intro:
+      'Which authority confirms which kind of business. A designation makes an organisation the root of trust for those businesses, so it takes two administrators, the organisation’s own acceptance, and checks before it switches on — and even then nothing is live until the authority agrees what people will be asked.',
+    propose: 'Propose a designation',
+    awaitingApproval: 'Waiting for approval',
+    withAuthority: 'Waiting for the organisation',
+    checksNotPassing: 'Accepted — checks not passing yet',
+    designated: 'Designated',
+    ended: 'Ended',
+    nothingToApprove: 'Nothing is waiting for your approval.',
+    nothingToApproveMessage:
+      'Designations a colleague proposes come here for a second administrator.',
+    nothingWithAuthority: 'Nothing is waiting for an organisation to accept.',
+    nothingChecking: 'Nothing is waiting on the activation checks.',
+    nothingDesignated: 'No organisation is designated yet.',
+    proposedLine: (who: string, date: string): string =>
+      `Proposed by ${who}, ${date}`,
+    approvedLine: (who: string, date: string): string =>
+      `Approved by ${who}, ${date}`,
+    acceptedLine: (who: string, date: string): string =>
+      `Accepted by ${who}, ${date}`,
+    sinceLine: (date: string): string => `Since ${date}`,
+    endedLine: (date: string): string => `Ended ${date}`,
+  },
+
+  /** SCR-DSG-01 */
+  propose: {
+    crumb: 'Propose',
+    title: 'Propose a designation',
+    organisationLabel: 'Organisation',
+    organisationHelp:
+      'An organisation already on the platform. Its own officer will be asked to accept.',
+    organisationPlaceholder: 'Choose an organisation',
+    scopeLabel: 'It will confirm',
+    heldBy: (authority: string, entityType: string): string =>
+      `${authority} is already the foundational issuer for ${entityType}. Replacing it isn’t supported yet.`,
+    legalBasisLabel: 'Legal basis',
+    legalBasisPlaceholder:
+      'For example, the licensing of businesses under the Ministry’s mandate',
+    legalReferenceLabel: 'Reference (optional)',
+    legalReferencePlaceholder: 'Reference, for example NDI/DSG/2026/002',
+    summaryEmpty: (organisation: string): string =>
+      `Choose what ${organisation} will confirm.`,
+    summary: (organisation: string, entityTypes: string): string =>
+      `${organisation} will be able to issue the credential that makes ${entityTypes} real on the platform. Nothing else.`,
+    immutable:
+      'Once this is approved and switched on, the scope can’t be edited. Widening it later means a new designation and a second approval.',
+    secondApproval:
+      'A different administrator has to approve this before anything happens.',
+    submit: 'Propose',
+    submitting: 'Proposing…',
+    cancel: 'Cancel',
+    saveDraft: 'Save and finish later',
+    draftSaved: 'Saved on this device. Come back to finish it.',
+    organisationRequired: 'Choose an organisation.',
+    scopeRequired: 'Choose at least one thing it will confirm.',
+    legalBasisRequired: 'State the legal basis.',
+    sentTitle: 'Proposed. A different administrator has to approve it.',
+    sentMessage: (organisation: string): string =>
+      `Nothing has happened for ${organisation} yet. After a second administrator approves it, ${organisation} is asked to accept it.`,
+    goToList: 'Go to pending list',
+    failed: 'Nothing was proposed. What you entered is still here. Try again.',
+  },
+
+  /** SCR-DSG-02 */
+  review: {
+    crumb: 'Designation',
+    title: 'Approve a designation',
+    kicker: 'Designation proposed',
+    means: (organisation: string, entityTypes: string): string =>
+      `${organisation} would become the authority that confirms ${entityTypes} on the platform: when a business says it is registered with them, they answer.`,
+    selfApproval:
+      'You proposed this designation, so a different administrator has to approve it.',
+    canApprove: (names: string): string => `${names} can.`,
+    approveUnavailable: 'Approve is unavailable because you proposed this.',
+    guidance: (organisation: string): string =>
+      `Approving asks ${organisation} to accept. Refusing means it is never asked. Asking for more information changes nothing — the proposal stays here.`,
+    approve: 'Approve',
+    refuse: 'Refuse',
+    ask: 'Ask for more information',
+    withdrawIt: 'Withdraw it',
+    withdraw: 'Withdraw this designation',
+    approveTitle: (organisation: string): string => `Approve ${organisation}?`,
+    approveBody: (organisation: string, singular: string): string =>
+      `${organisation} will be able to create the credential that makes ${singular} real. Everyone on the platform will trust what it issues.`,
+    stopsHeading: 'What this stops',
+    stops: (organisation: string): string[] => [
+      `${organisation} is asked to accept.`,
+      'It is recorded with your name as the second administrator — permanently.',
+      'Nothing switches on until it accepts and the activation checks pass.',
+    ],
+    approveConfirm: 'Approve',
+    approving: 'Recording…',
+    cancel: 'Cancel',
+    approved: (organisation: string): string =>
+      `Approved. ${organisation} has been asked to accept.`,
+    refuseTitle: 'Why are you refusing?',
+    refuseHelp: 'The proposer is told your reason, as you write it.',
+    refuseSubmit: 'Refuse this designation',
+    refused: 'Refused. The proposer has been told your reason.',
+    askTitle: 'What do you need to know?',
+    askHelp: 'This asks the proposer. It changes nothing.',
+    askSubmit: 'Send the question',
+    asked: 'Asked. The proposal stays open.',
+    askedBy: (name: string, question: string): string =>
+      `${name} asked: ${question}`,
+    withdrawHelp: 'Your reason is shown to the organisation.',
+    withdrawn: 'Withdrawn.',
+    waiting: (organisation: string): string =>
+      `${organisation} hasn’t accepted yet.`,
+    notOn: (organisation: string): string =>
+      `It hasn’t been switched on. If it shouldn’t go ahead, withdraw it with a reason. ${organisation} is told.`,
+    checksFailing: 'Accepted, but not every activation check passes yet.',
+    seeChecks: 'See the checks',
+    seeFailedChecks: 'See which checks failed',
+    designatedNote: (date: string): string =>
+      `Designated since ${date}. Nothing is live yet: the organisation still needs to agree what people will be asked.`,
+    refusedBy: (who: string, reason: string): string =>
+      `${who} refused this: ${reason}`,
+    withdrawnNotice: (reason: string): string =>
+      `This designation was withdrawn: ${reason}`,
+    declinedByAuthority: (who: string, reason: string): string =>
+      `${who} declined it: ${reason}`,
+    ended: 'This designation has ended. It confers nothing.',
+    notAdmin: 'Only administrators can decide on a designation.',
+  },
+
+  /** SCR-DSG-03 — the most consequential screen in the document. */
+  proposal: {
+    crumb: 'Authority',
+    title: 'What is being proposed',
+    kicker: 'What this means',
+    means: (organisation: string, entityTypes: string): string =>
+      `NDI is asking ${organisation} to be the authority that confirms ${entityTypes} on the platform. When a business says it is registered with you, you are the one who answers.`,
+    accessKicker: 'NDI’s access',
+    /** Must survive review unchanged (UX-EW-02 §2.4). */
+    ndiAccess:
+      'To ask a person for their identity on your behalf, NDI’s service account needs to be a member of your organisation. When you accept, you add it. You can see it in your members list and remove it at any time, without asking us. That account can only send the request you approve. NDI hosts your organisation’s keys, as it does for every organisation on the platform — so this is a permission you control, not a technical barrier.',
+    notLive:
+      'Accepting this doesn’t switch anything on. Nothing happens in your name until you agree what people will be asked.',
+    decline: 'You can decline. Nothing is created and NDI is told.',
+    accept: 'Accept',
+    accepting: 'Recording…',
+    declineButton: 'Decline',
+    declineTitle: 'Why are you declining?',
+    declineHelp: 'NDI is told your reason, as you write it.',
+    declineSubmit: 'Decline this designation',
+    cancel: 'Cancel',
+    print: 'Print what is being proposed',
+    notOwner: (owner: string): string =>
+      `Only the owner of your organisation can decide on this. That is ${owner}. You can read it and print it.`,
+    acceptedMessage: (organisation: string): string =>
+      `${organisation} has accepted, and granted NDI's access.`,
+    acceptedNext:
+      'Nothing is live yet. NDI finishes switching this on — its service account then appears in your members list — and then you agree what people will be asked, for each kind of business. Until you do, nobody can verify with you.',
+    continue: 'Continue to your authority console',
+    declinedTitle: 'Declined',
+    declinedMessage: 'Nothing was created, and NDI has been told.',
+    withdrawnTitle: 'NDI has withdrawn this designation',
+    withdrawnMessage: (reason: string): string =>
+      `NDI has withdrawn this designation: ${reason}. Nothing was switched on.`,
+    contactNdi: 'Contact NDI',
+    alreadyDecided:
+      'This has already been decided. Reload to see where it stands.',
+    /** The proposal names a different organisation from the one being viewed. */
+    notYours:
+      'This proposal is for a different organisation. Switch to the organisation it names to decide on it.',
+    /** NDI hasn't approved the proposal yet, so there is nothing to decide. */
+    notReadyTitle: 'This isn’t ready for you yet',
+    notReadyMessage:
+      'NDI is still approving this proposal. You will be told when it is ready for you to read and decide on.',
+  },
+
+  /** SCR-DSG-04 — the one screen where the platform’s own words are used. */
+  activation: {
+    crumb: 'Activation',
+    title: 'Activation result',
+    intro: (organisation: string, entityTypes: string): string =>
+      `${organisation} · ${entityTypes}. Before it switches on, NDI checks the organisation can actually do this. Each check says who resolves it if it fails.`,
+    pass: 'Passed',
+    fail: 'Failed',
+    notRun: 'Not run',
+    oneFailed: 'One check failed. Nothing has been switched on.',
+    manyFailed: (count: number): string =>
+      `${count} checks failed. Nothing has been switched on.`,
+    resolvedByNdi: 'Resolved by NDI',
+    resolvedByAuthority: 'Resolved by the organisation',
+    observed: 'Observed',
+    grant: 'Grant them',
+    granting: 'Granting…',
+    lastRun: (date: string): string => `Last run ${date}.`,
+    rerun: 'Re-run checks',
+    rerunning: 'Running the checks…',
+    copy: 'Copy details for the authority',
+    copied: 'Copied.',
+    view: 'View the designation',
+    continue: 'Continue',
+    withdraw: 'Withdraw this designation',
+    withdrawHelp: 'Your reason is shown to the organisation.',
+    withdrawSubmit: 'Withdraw this designation',
+    cancel: 'Cancel',
+    stillFailing: 'Still failing. Nothing has changed.',
+    grantedOthersFailing:
+      'Access granted. Another check still fails, so nothing has been switched on.',
+    checks: {
+      P2: 'Accepted by the organisation, and NDI’s access granted',
+      P3: 'Organisation set up — agent and wallet',
+      P4: 'Issuing identity is did:ethr on the national network',
+      P5: 'Entitlements: schema creation, issuance, verification',
+      P6: 'No other foundational issuer for these entity types',
+    },
+    /** E1 */
+    e1: (organisation: string): string =>
+      `This designation is waiting for ${organisation} to accept it.`,
+    /** E2 */
+    e2: (organisation: string): string =>
+      `${organisation} hasn’t finished setting up. They need to complete that before this can be switched on.`,
+    /** E3 — the only place the method is named. */
+    e3: (organisation: string, observed: string): string =>
+      `This organisation’s issuing identity is ${observed}. A foundational issuer has to use did:ethr on the national network. ${organisation} adds this themselves — NDI can’t do it for them.`,
+    /** E3, unseeded network. */
+    e3Unseeded: (namespace: string): string =>
+      `This organisation’s issuing identity is on a network we can’t resolve (${namespace}). Don’t activate — this will fail later, at issuance, looking like something else.`,
+    /** E4 */
+    e4: (organisation: string, missing: string): string =>
+      `${organisation} is missing: ${missing}. NDI grants these.`,
+    /** E5 */
+    e5: (authority: string, entityType: string): string =>
+      `${authority} is already the foundational issuer for ${entityType}. Only one authority can be, so this can’t be switched on.`,
+    /** Success */
+    success: (organisation: string): string =>
+      `${organisation} is designated. Nothing is live yet — they need to agree what people will be asked, for each kind of business.`,
+    notChecked: 'These checks have not been run yet.',
+    notCheckedMessage:
+      'They run once the organisation has accepted the designation.',
+  },
+
+  /** SCR-DSG-05 — a region of the authority console. */
+  status: {
+    crumb: 'Authority',
+    title: 'Your authority',
+    designation: 'Your designation',
+    summary: (organisation: string, entityTypes: string): string =>
+      `${organisation} is the authority that confirms ${entityTypes} on the platform.`,
+    confirms: 'Confirms',
+    proposedAndApproved: 'Proposed and approved',
+    accepted: 'Accepted',
+    switchedOn: 'Switched on',
+    finishing:
+      'You’ve accepted. NDI is finishing switching it on. Nothing is needed from you.',
+    pendingMessage: (organisation: string, entityTypes: string): string =>
+      `NDI has proposed that ${organisation} act as the authority that confirms ${entityTypes}.`,
+    pendingOpen: 'Review it',
+    ndiHeading: 'NDI’s access',
+    ndiPresent:
+      'NDI’s service account can send the request you approved, in your name. Remove it and that stops immediately.',
+    ndiRemoved:
+      'NDI’s service account can no longer send in your name. Your designation and what you’ve agreed are unchanged, and you can turn it back on.',
+    removeAccess: 'Remove NDI’s access',
+    removeConfirmTitle: 'Remove NDI’s access?',
+    removeConfirm:
+      'NDI’s service account can no longer send requests in your name. What you’ve agreed stays agreed, and you can turn it back on.',
+    removeSubmit: 'Remove NDI’s access',
+    restoreAccess: 'Turn it back on',
+    restoreHint: 'Restores NDI’s access. It adopts nothing again.',
+    cancel: 'Cancel',
+    removed: 'Removed. NDI’s service account can no longer send in your name.',
+    restored: 'Back on. It re-adopts nothing.',
+    /** Must survive review unchanged (UX-EW-02 §3.2, matches SCR-ADO-04). */
+    stoppedStatement:
+      'New verifications have stopped until this is put right. Businesses already verified are not affected.',
+    stoppedHeading: 'Stopped',
+    stoppedIdentity: (organisation: string): string =>
+      `${organisation}’s issuing identity has changed since it was designated.`,
+    stoppedUnavailable: (organisation: string): string =>
+      `${organisation} is no longer available, so requests in its name are refused. Its designation is unchanged.`,
+    stoppedAction: 'Put the previous issuing identity back, or contact NDI.',
+    liveHeading: 'Live in your name',
+    emptyMessage:
+      'You’re designated, but nothing is live in your name yet. People can’t verify with you until you agree what they’ll be asked.',
+    notAdopted: 'Not live — nothing adopted yet.',
+    live: 'Live',
+    adopt: 'Review and adopt',
+    adoptSoon: 'Coming with the adoption screens.',
+    notOwner: (owner: string): string =>
+      `Only the owner of your organisation can change this. That is ${owner}.`,
+    none: 'Your organisation has no designation.',
+    noneMessage:
+      'When NDI proposes one, it appears here for you to read and decide on.',
+    withdrawnHeading: 'Withdrawn',
+    withdrawnMessage: (reason: string): string =>
+      `This designation was withdrawn: ${reason}`,
+    withdrawnNothing:
+      'Nothing is live in your name. Businesses already verified are not affected.',
+  },
+} as const
+
+export const stageLabel = (stage: DesignationStage): string =>
+  designationCopy.stage[stage]

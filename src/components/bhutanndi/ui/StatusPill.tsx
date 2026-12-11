@@ -40,6 +40,16 @@ const TONES: Record<Tone, { fg: string; bg: string; dot: string }> = {
 
 /** The states the app shows, mapped once so tables stay consistent. */
 const STATUS_TONE: Record<string, Tone> = {
+  // Designations (src/config/copy/designations.ts).
+  'waiting for a second administrator': 'pending',
+  'waiting for the organisation': 'pending',
+  'checks not passing': 'warning',
+  'finishing set-up': 'pending',
+  'waiting for you': 'pending',
+  designated: 'positive',
+  live: 'positive',
+  withdrawn: 'negative',
+  stopped: 'warning',
   // Agency and administrator invitations (src/config/copy/invitations.ts).
   sent: 'pending',
   'awaiting approval': 'pending',
@@ -69,7 +79,7 @@ export function StatusPill({ status }: { status: string }): React.JSX.Element {
   const tone = TONES[STATUS_TONE[status] ?? 'neutral']
   return (
     <span
-      className="border-bhutanndi-grid inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium whitespace-nowrap capitalize"
+      className="border-bhutanndi-grid inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium whitespace-nowrap"
       style={{ color: tone.fg, background: tone.bg }}
     >
       <span
@@ -77,7 +87,8 @@ export function StatusPill({ status }: { status: string }): React.JSX.Element {
         className="h-1.5 w-1.5 flex-none rounded-full"
         style={{ background: tone.dot }}
       />
-      {status}
+      {/* Sentence case, as the prototype has it. */}
+      <span className="first-letter:uppercase">{status}</span>
     </span>
   )
 }

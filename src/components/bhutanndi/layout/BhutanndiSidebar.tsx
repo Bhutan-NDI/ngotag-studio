@@ -1,6 +1,8 @@
 'use client'
 /* eslint-disable sort-imports */
 
+import { AdminNavGroup } from './AdminNavGroup'
+import { DESIGNATIONS_ENABLED } from '@/features/designations/designationsFlag'
 import { Icon, type IconName } from '@/components/bhutanndi/ui/icons'
 import { NavItem } from '../../../../types'
 import { Organization } from '@/features/dashboard/type/organization'
@@ -60,6 +62,15 @@ function iconFor(name?: string): IconName {
 const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
   { label: 'Invitations', href: '/invitations', icon: 'mail' },
   { label: 'Developer settings', href: '/developers-setting', icon: 'key' },
+  ...(DESIGNATIONS_ENABLED
+    ? [
+        {
+          label: 'Authority',
+          href: '/authority',
+          icon: 'certificate' as IconName,
+        },
+      ]
+    : []),
 ]
 
 // Platform admins only: agency and administrator invitations (FLOW-ONB-02).
@@ -72,6 +83,17 @@ const PLATFORM_ADMIN_LINKS: { label: string; href: string; icon: IconName }[] =
       icon: 'send',
     },
     { label: 'Approvals', href: '/platform/approvals', icon: 'shieldCheck' },
+    // Designation screens run on dummy data until the platform has the
+    // endpoints, so the link is off unless the build turns it on.
+    ...(DESIGNATIONS_ENABLED
+      ? [
+          {
+            label: 'Designations',
+            href: '/platform/designations',
+            icon: 'certificate' as IconName,
+          },
+        ]
+      : []),
   ]
 
 // Platform admins only: every organisation's move to a dedicated agent.
@@ -195,6 +217,16 @@ export function BhutanndiSidebar({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, visibleNavItem])
+
+  const adminHoldsPath = platformAdminLinks.some(
+    (link) => pathname === link.href || pathname.startsWith(`${link.href}/`),
+  )
+  const [adminOpen, setAdminOpen] = useState(adminHoldsPath)
+  useEffect(() => {
+    if (adminHoldsPath) {
+      setAdminOpen(true)
+    }
+  }, [adminHoldsPath])
 
   // Sibling routes can nest path-wise without being related — e.g.
   // Organizations (/organizations) and Billing (/organizations/billing) —
@@ -442,22 +474,35 @@ export function BhutanndiSidebar({
             }
 
             return (
-              <Link
-                key={item.title}
-                href={item.url}
-                onClick={onClose}
-                aria-current={isCurrent(item.url) ? 'page' : undefined}
-                className="ndi-navrow font-display flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13.5px] font-medium"
-                data-active={isCurrent(item.url) ? '1' : '0'}
-              >
-                <Icon
-                  name={icon}
-                  size={18}
-                  strokeWidth={1.7}
-                  className="flex-none"
-                />
-                {item.title}
-              </Link>
+              <React.Fragment key={item.title}>
+                <Link
+                  href={item.url}
+                  onClick={onClose}
+                  aria-current={isCurrent(item.url) ? 'page' : undefined}
+                  className="ndi-navrow font-display flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13.5px] font-medium"
+                  data-active={isCurrent(item.url) ? '1' : '0'}
+                >
+                  <Icon
+                    name={icon}
+                    size={18}
+                    strokeWidth={1.7}
+                    className="flex-none"
+                  />
+                  {item.title}
+                </Link>
+                {item.url === '/organizations' &&
+                isPlatformAdmin &&
+                platformAdminLinks.length > 0 ? (
+                  <AdminNavGroup
+                    links={platformAdminLinks}
+                    open={adminOpen}
+                    holdsCurrent={adminHoldsPath}
+                    onToggle={() => setAdminOpen(!adminOpen)}
+                    onNavigate={onClose}
+                    isCurrent={isCurrent}
+                  />
+                ) : null}
+              </React.Fragment>
             )
           })}
         </nav>
@@ -485,52 +530,30 @@ export function BhutanndiSidebar({
           ))}
         </nav>
 
-        {(canSeeAllMigrations || isPlatformAdmin) && (
+        {canSeeAllMigrations ? (
           <>
             <div className="border-bhutanndi-subtle my-4 h-px border-t" />
             <nav aria-label="Platform" className="flex flex-col gap-0.5">
-              {isPlatformAdmin
-                ? platformAdminLinks.map((link) => (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={onClose}
-                      aria-current={isCurrent(link.href) ? 'page' : undefined}
-                      className="ndi-navrow font-display flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13.5px] font-medium"
-                      data-active={isCurrent(link.href) ? '1' : '0'}
-                    >
-                      <Icon
-                        name={link.icon}
-                        size={18}
-                        strokeWidth={1.7}
-                        className="flex-none"
-                      />
-                      {link.label}
-                    </Link>
-                  ))
-                : null}
-              {canSeeAllMigrations ? (
-                <Link
-                  href={ALL_MIGRATIONS_LINK.href}
-                  onClick={onClose}
-                  aria-current={
-                    isCurrent(ALL_MIGRATIONS_LINK.href) ? 'page' : undefined
-                  }
-                  className="ndi-navrow font-display flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13.5px] font-medium"
-                  data-active={isCurrent(ALL_MIGRATIONS_LINK.href) ? '1' : '0'}
-                >
-                  <Icon
-                    name={ALL_MIGRATIONS_LINK.icon}
-                    size={18}
-                    strokeWidth={1.7}
-                    className="flex-none"
-                  />
-                  {ALL_MIGRATIONS_LINK.label}
-                </Link>
-              ) : null}
+              <Link
+                href={ALL_MIGRATIONS_LINK.href}
+                onClick={onClose}
+                aria-current={
+                  isCurrent(ALL_MIGRATIONS_LINK.href) ? 'page' : undefined
+                }
+                className="ndi-navrow font-display flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13.5px] font-medium"
+                data-active={isCurrent(ALL_MIGRATIONS_LINK.href) ? '1' : '0'}
+              >
+                <Icon
+                  name={ALL_MIGRATIONS_LINK.icon}
+                  size={18}
+                  strokeWidth={1.7}
+                  className="flex-none"
+                />
+                {ALL_MIGRATIONS_LINK.label}
+              </Link>
             </nav>
           </>
-        )}
+        ) : null}
 
         {process.env.NEXT_PUBLIC_DOCS_URL ? (
           <>
