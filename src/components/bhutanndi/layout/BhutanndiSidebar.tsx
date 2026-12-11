@@ -80,12 +80,6 @@ const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
 // Absent for everyone else, not disabled (UX-EW-01 SCR-INV-01).
 const PLATFORM_ADMIN_LINKS: { label: string; href: string; icon: IconName }[] =
   [
-    {
-      label: 'Platform invitations',
-      href: '/platform/invitations',
-      icon: 'send',
-    },
-    { label: 'Approvals', href: '/platform/approvals', icon: 'shieldCheck' },
     // Designation screens run on dummy data until the platform has the
     // endpoints, so the link is off unless the build turns it on.
     ...(DESIGNATIONS_ENABLED
@@ -97,7 +91,15 @@ const PLATFORM_ADMIN_LINKS: { label: string; href: string; icon: IconName }[] =
           },
         ]
       : []),
+    { label: 'Invitations', href: '/platform/invitations', icon: 'send' },
+    { label: 'Approvals', href: '/platform/approvals', icon: 'shieldCheck' },
   ]
+
+const PLATFORM_ADMINS_LINK = {
+  label: 'Platform admins',
+  href: '/platform/admins',
+  icon: 'users' as IconName,
+}
 
 // Platform admins only: every organisation's move to a dedicated agent.
 const ALL_MIGRATIONS_LINK = {
@@ -255,7 +257,7 @@ export function BhutanndiSidebar({
       hrefs.push(ALL_MIGRATIONS_LINK.href)
     }
     if (isPlatformAdmin) {
-      for (const link of platformAdminLinks) {
+      for (const link of [...platformAdminLinks, PLATFORM_ADMINS_LINK]) {
         hrefs.push(link.href)
       }
     }
@@ -493,11 +495,10 @@ export function BhutanndiSidebar({
                   />
                   {item.title}
                 </Link>
-                {item.url === '/organizations' &&
-                isPlatformAdmin &&
-                platformAdminLinks.length > 0 ? (
+                {item.url === '/organizations' && isPlatformAdmin ? (
                   <AdminNavGroup
                     links={platformAdminLinks}
+                    standalone={PLATFORM_ADMINS_LINK}
                     open={adminOpen}
                     holdsCurrent={adminHoldsPath}
                     onToggle={() => setAdminOpen(!adminOpen)}

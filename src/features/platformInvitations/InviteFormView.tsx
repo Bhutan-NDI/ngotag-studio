@@ -1,6 +1,12 @@
 'use client'
 
 import {
+  CustodiansFields,
+  FieldError,
+  OrganisationFields,
+  PURPOSES,
+} from './InviteFieldParts'
+import {
   FIELD_BLOCK_CLASS,
   FIELD_CLASS,
   LABEL_CLASS,
@@ -15,35 +21,28 @@ import {
 import React, { useState } from 'react'
 import { adminProblemMessage, sentOutcome } from './invitationMessages'
 import { createInvitation, revokeInvitation } from './invitationApi'
-import { invitationCopy, purposeLabel } from '@/config/copy/invitations'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { IdentityRequired } from './IdentityRequired'
-import { InvitationSentDialog } from './InvitationSentDialog'
+import { InviteResultCard } from './InviteResultCard'
+import { InviteSidePanel } from './InviteSidePanel'
 import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
-import { Select } from '@/components/bhutanndi/ui/Select'
 import { emailRegex } from '@/config/CommonConstant'
+import { invitationCopy } from '@/config/copy/invitations'
 import { usePlatformAccount } from './usePlatformAccount'
 
 export const PENDING_ROUTE = '/platform/invitations'
+export const APPROVALS_ROUTE = '/platform/approvals'
+export const ADMINS_ROUTE = '/platform/admins'
 const INVITE_ROUTE = '/platform/invitations/new'
 
 const copy = invitationCopy.invite
-
-/**
- * The purposes an administrator can invite for here. An accreditation's
- * invitation is issued by the accreditation flow itself (FLOW-ACC-01), so
- * the platform refuses ACCREDITATION on this route.
- */
-const PURPOSES: InvitationPurpose[] = [
-  'FOUNDATIONAL_ISSUER',
-  'BUSINESS_REGISTRATION',
-]
+const adminCopy = invitationCopy.admins
 
 /**
  * FLOW-ONB-02 P3: approval follows the purpose; every Kind A needs it,
@@ -60,17 +59,17 @@ export const needsApproval = (
   return kind === 'PLATFORM_ADMIN' || purpose !== 'BUSINESS_REGISTRATION'
 }
 
-const MAX_CUSTODIANS = 10
-
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-type Outcome = SentOutcome | null
+const paragraph =
+  'text-bhutanndi-muted m-0 max-w-[70ch] text-[14px] leading-[1.6]'
 
 /**
- * SCR-INV-01 — Invite someone, for Kind O (an agency official) and Kind A
- * (a platform administrator). Makes the consequence legible before sending:
- * a live summary of what it grants and what it does not, and whether a
- * second administrator must approve it.
+ * SCR-INV-01 — the invitation form. `kind` picks the page: an organisation
+ * to bring onto the platform (Kind O, "Invitations") or a platform
+ * administrator to invite (Kind A, "Platform admins"). Both make the
+ * consequence legible before sending, and say whether a second administrator
+ * must approve it.
  *
  * The root account (profile isRootAccount, ngotag-platform #157) may issue
  * Kind A only, naming the custodians present, with an optional reason (S9,
@@ -81,9 +80,14 @@ type Outcome = SentOutcome | null
  * An administrator whose identity isn't confirmed is told so before sending
  * (P9), instead of running into E15.
  */
-export function InviteFormView(): React.JSX.Element {
+export function InviteFormView({
+  kind,
+}: {
+  kind: InvitationKind
+}): React.JSX.Element {
   const router = useRouter()
   const account = usePlatformAccount()
+  const isAdminPage = kind === 'PLATFORM_ADMIN'
   const isRoot = account?.isRootAccount === true
   const needsIdentity = !isRoot && account?.isIdentityConfirmed === false
   const [custodians, setCustodians] = useState<string[]>([''])
@@ -98,18 +102,15 @@ export function InviteFormView(): React.JSX.Element {
     prefill.get('replaces'),
   )
   const prefillPurpose = prefill.get('purpose') as InvitationPurpose | null
-  const [kind, setKind] = useState<InvitationKind>(
-    prefill.get('kind') === 'PLATFORM_ADMIN'
-      ? 'PLATFORM_ADMIN'
-      : 'ORGANISATION',
-  )
   const [email, setEmail] = useState('')
   const [orgName, setOrgName] = useState(prefill.get('orgName') ?? '')
   const [registrationNumber, setRegistrationNumber] = useState(
     prefill.get('registrationNumber') ?? '',
   )
   const [purpose, setPurpose] = useState<InvitationPurpose | ''>(
-    prefillPurpose && PURPOSES.includes(prefillPurpose) ? prefillPurpose : '',
+    prefillPurpose && PURPOSES.some((p) => p === prefillPurpose)
+      ? prefillPurpose
+      : '',
   )
   const [purposeNote, setPurposeNote] = useState(
     prefill.get('purposeNote') ?? '',
@@ -117,14 +118,11 @@ export function InviteFormView(): React.JSX.Element {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<InvitationProblem | null>(null)
-  const [outcome, setOutcome] = useState<Outcome>(null)
+  const [outcome, setOutcome] = useState<SentOutcome | null>(null)
+  const [sentTo, setSentTo] = useState('')
 
-  const isOrganisation = !isRoot && kind === 'ORGANISATION'
-  const approval = needsApproval(
-    isRoot ? 'PLATFORM_ADMIN' : kind,
-    purpose,
-    isRoot,
-  )
+  const isOrganisation = !isAdminPage
+  const approval = needsApproval(kind, purpose, isRoot)
   const namedCustodians = custodians.map((c) => c.trim()).filter(Boolean)
 
   const validate = (): boolean => {
@@ -156,25 +154,26 @@ export function InviteFormView(): React.JSX.Element {
       return
     }
     setBusy(true)
-    const result = await createInvitation(
-      isOrganisation
-        ? {
-            kind,
-            email: email.trim(),
-            orgName: orgName.trim(),
-            registrationNumber: registrationNumber.trim() || undefined,
-            purpose: purpose || undefined,
-            purposeNote: purposeNote.trim() || undefined,
-          }
-        : isRoot
-          ? {
-              kind: 'PLATFORM_ADMIN',
-              email: email.trim(),
-              rootCustodians: namedCustodians,
-              rootReason: rootReason.trim() || undefined,
-            }
-          : { kind, email: email.trim() },
-    )
+    const address = email.trim()
+    let draft: Parameters<typeof createInvitation>[0] = { kind, email: address }
+    if (isOrganisation) {
+      draft = {
+        kind,
+        email: address,
+        orgName: orgName.trim(),
+        registrationNumber: registrationNumber.trim() || undefined,
+        purpose: purpose || undefined,
+        purposeNote: purposeNote.trim() || undefined,
+      }
+    } else if (isRoot) {
+      draft = {
+        kind,
+        email: address,
+        rootCustodians: namedCustodians,
+        rootReason: rootReason.trim() || undefined,
+      }
+    }
+    const result = await createInvitation(draft)
 
     if (result.ok) {
       const { invitation } = result.value
@@ -187,8 +186,8 @@ export function InviteFormView(): React.JSX.Element {
           setReplaces(null)
         }
         outcomeNow = {
+          ...outcomeNow,
           tone: cancelled.ok ? outcomeNow.tone : 'danger',
-          title: outcomeNow.title,
           message: `${outcomeNow.message} ${
             cancelled.ok
               ? copy.correctedOriginalCancelled
@@ -197,6 +196,7 @@ export function InviteFormView(): React.JSX.Element {
         }
       }
       setBusy(false)
+      setSentTo(address)
       setOutcome(outcomeNow)
       return
     }
@@ -210,8 +210,6 @@ export function InviteFormView(): React.JSX.Element {
     setProblem(found)
   }
 
-  // Closes the pop-up on an empty form, so the invitation just sent isn't
-  // sent a second time by pressing the button again.
   // Everything goes, including what a correction or the root account carried
   // in: a leftover `replaces` would cancel an unrelated invitation on the next
   // send, and leftover custodians would be reused without being seen.
@@ -228,21 +226,7 @@ export function InviteFormView(): React.JSX.Element {
     setRootReason('')
     setFieldErrors({})
     // The correction's prefill is in the address bar too.
-    router.replace(INVITE_ROUTE)
-  }
-
-  const fieldError = (name: string): React.JSX.Element | null => {
-    if (!fieldErrors[name]) {
-      return null
-    }
-    return (
-      <span
-        className="text-[12px]"
-        style={{ color: 'var(--bhutanndi-text-danger)' }}
-      >
-        {fieldErrors[name]}
-      </span>
-    )
+    router.replace(isAdminPage ? ADMINS_ROUTE : INVITE_ROUTE)
   }
 
   const platformMessage =
@@ -259,24 +243,88 @@ export function InviteFormView(): React.JSX.Element {
     )
   }
 
+  const header = (
+    <PageHeader
+      crumbs={
+        isAdminPage
+          ? [{ label: adminCopy.group }, { label: adminCopy.title }]
+          : [{ label: copy.crumb, href: PENDING_ROUTE }, { label: copy.title }]
+      }
+      title={isAdminPage ? adminCopy.title : copy.title}
+    />
+  )
+
+  // The root account never brings an organisation on: it only issues Kind A.
+  if (isRoot && !isAdminPage) {
+    return (
+      <div className="flex flex-col gap-6 p-6">
+        {header}
+        <Panel>
+          <div className="relative z-[4] flex flex-col items-start gap-4">
+            <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
+              {adminCopy.rootNoOrganisations}
+            </p>
+            <HairlineButton
+              type="button"
+              onClick={() => router.push(ADMINS_ROUTE)}
+            >
+              {adminCopy.goToAdmins}
+            </HairlineButton>
+          </div>
+        </Panel>
+      </div>
+    )
+  }
+
+  if (outcome) {
+    return (
+      <div className="flex flex-col gap-6 p-6">
+        {header}
+        <InviteResultCard
+          outcome={outcome}
+          email={sentTo}
+          onSeeInvitations={() => router.push(PENDING_ROUTE)}
+          onOpenApprovals={() => router.push(APPROVALS_ROUTE)}
+          onInviteAnother={startAnother}
+        />
+      </div>
+    )
+  }
+
+  let sendLabel: string = copy.send
+  if (busy) {
+    sendLabel = copy.sending
+  } else if (approval) {
+    sendLabel = copy.sendForApproval
+  }
+
   return (
     <div className="flex flex-col gap-6 p-6">
-      <PageHeader
-        crumbs={[
-          { label: copy.crumb, href: PENDING_ROUTE },
-          { label: copy.title },
-        ]}
-        title={copy.title}
-      />
+      {header}
+      {isAdminPage ? <p className={paragraph}>{adminCopy.lead}</p> : null}
 
-      <div className="grid gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_360px]">
+      <div
+        className={
+          isAdminPage
+            ? 'grid gap-6'
+            : 'grid gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_360px]'
+        }
+      >
         <Panel>
           <form
             noValidate
             onSubmit={(e) => void submit(e)}
             className="relative z-[4] flex flex-col gap-5"
           >
-            {replaces && !outcome ? (
+            {isAdminPage ? (
+              <div className="flex flex-col gap-1.5">
+                <h2 className="font-display text-bhutanndi-strong m-0 text-[17px] font-semibold">
+                  {adminCopy.formTitle}
+                </h2>
+                <p className={paragraph}>{adminCopy.formLead}</p>
+              </div>
+            ) : null}
+            {replaces ? (
               <p className="border-bhutanndi-grid text-bhutanndi-body m-0 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-4 py-3 text-[13.5px] leading-[1.55]">
                 {copy.correctingNotice}
               </p>
@@ -298,41 +346,17 @@ export function InviteFormView(): React.JSX.Element {
               </p>
             ) : null}
 
-            <fieldset
-              className="m-0 flex flex-col gap-2.5 border-0 p-0"
-              hidden={isRoot}
-            >
-              <legend className={`${LABEL_CLASS} mb-2`}>
-                {copy.kindLabel}
-              </legend>
-              {(
-                [
-                  ['ORGANISATION', copy.kindOrganisation],
-                  ['PLATFORM_ADMIN', copy.kindAdmin],
-                ] as const
-              ).map(([value, label]) => (
-                <label
-                  key={value}
-                  className="border-bhutanndi-grid text-bhutanndi-body flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-[14px]"
-                >
-                  <input
-                    type="radio"
-                    name="kind"
-                    value={value}
-                    checked={kind === value}
-                    onChange={() => setKind(value)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
-
             <label className={FIELD_BLOCK_CLASS}>
               <span className={LABEL_CLASS}>{copy.emailLabel}</span>
               <input
                 type="email"
                 autoComplete="off"
                 value={email}
+                placeholder={
+                  isAdminPage
+                    ? adminCopy.emailPlaceholder
+                    : copy.emailPlaceholder
+                }
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={Boolean(fieldErrors.email)}
                 className={`${FIELD_CLASS} min-h-12`}
@@ -340,136 +364,45 @@ export function InviteFormView(): React.JSX.Element {
               <span className="text-bhutanndi-faint text-[12px]">
                 {copy.emailHelper}
               </span>
-              {fieldError('email')}
+              <FieldError message={fieldErrors.email} />
             </label>
 
             {isRoot ? (
-              <>
-                <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
-                  <legend className={`${LABEL_CLASS} mb-2`}>
-                    {copy.custodiansLabel}
-                  </legend>
-                  {custodians.map((custodian, index) => (
-                    <div key={index} className="flex items-center gap-2">
-                      <input
-                        value={custodian}
-                        placeholder={copy.custodianPlaceholder}
-                        aria-label={`${copy.custodiansLabel} ${index + 1}`}
-                        onChange={(e) =>
-                          setCustodians((list) =>
-                            list.map((c, k) => {
-                              if (k === index) {
-                                return e.target.value
-                              }
-                              return c
-                            }),
-                          )
-                        }
-                        className={`${FIELD_CLASS} min-h-12 flex-1`}
-                      />
-                      {custodians.length > 1 ? (
-                        <HairlineButton
-                          type="button"
-                          onClick={() =>
-                            setCustodians((list) =>
-                              list.filter((_, k) => k !== index),
-                            )
-                          }
-                        >
-                          {copy.removeCustodian}
-                        </HairlineButton>
-                      ) : null}
-                    </div>
-                  ))}
-                  {custodians.length < MAX_CUSTODIANS ? (
-                    <HairlineButton
-                      type="button"
-                      className="self-start"
-                      onClick={() => setCustodians((list) => [...list, ''])}
-                    >
-                      {copy.addCustodian}
-                    </HairlineButton>
-                  ) : null}
-                  {fieldError('custodians')}
-                </fieldset>
-
-                <label className={FIELD_BLOCK_CLASS}>
-                  <span className={LABEL_CLASS}>{copy.rootReasonLabel}</span>
-                  <textarea
-                    rows={2}
-                    value={rootReason}
-                    onChange={(e) => setRootReason(e.target.value)}
-                    className={`${FIELD_CLASS} py-3`}
-                  />
-                  <span className="text-bhutanndi-faint text-[12px]">
-                    {copy.rootReasonHelper}
-                  </span>
-                </label>
-              </>
+              <CustodiansFields
+                custodians={custodians}
+                onCustodians={setCustodians}
+                reason={rootReason}
+                onReason={setRootReason}
+                error={fieldErrors.custodians}
+              />
             ) : null}
 
             {isOrganisation ? (
+              <OrganisationFields
+                orgName={orgName}
+                onOrgName={setOrgName}
+                registrationNumber={registrationNumber}
+                onRegistrationNumber={setRegistrationNumber}
+                purpose={purpose}
+                onPurpose={setPurpose}
+                purposeNote={purposeNote}
+                onPurposeNote={setPurposeNote}
+                errors={fieldErrors}
+              />
+            ) : (
               <>
-                <label className={FIELD_BLOCK_CLASS}>
-                  <span className={LABEL_CLASS}>{copy.orgNameLabel}</span>
-                  <input
-                    value={orgName}
-                    onChange={(e) => setOrgName(e.target.value)}
-                    aria-invalid={Boolean(fieldErrors.orgName)}
-                    className={`${FIELD_CLASS} min-h-12`}
-                  />
-                  <span className="text-bhutanndi-faint text-[12px]">
-                    {copy.orgNameHelper}
-                  </span>
-                  {fieldError('orgName')}
-                </label>
-
-                <label className={FIELD_BLOCK_CLASS}>
-                  <span className={LABEL_CLASS}>
-                    {copy.registrationNumberLabel}
-                  </span>
-                  <input
-                    value={registrationNumber}
-                    onChange={(e) => setRegistrationNumber(e.target.value)}
-                    className={`${FIELD_CLASS} min-h-12`}
-                  />
-                  <span className="text-bhutanndi-faint text-[12px]">
-                    {copy.registrationNumberHelper}
-                  </span>
-                </label>
-
-                <div className={FIELD_BLOCK_CLASS}>
-                  <Select
-                    label={copy.purposeLabel}
-                    className="w-full"
-                    value={purpose}
-                    onChange={(value) => setPurpose(value as InvitationPurpose)}
-                    options={PURPOSES.map((p) => ({
-                      value: p,
-                      label: purposeLabel[p],
-                    }))}
-                  />
-                  {fieldError('purpose')}
-                </div>
-
-                <label className={FIELD_BLOCK_CLASS}>
-                  <span className={LABEL_CLASS}>{copy.purposeNoteLabel}</span>
-                  <textarea
-                    rows={3}
-                    value={purposeNote}
-                    onChange={(e) => setPurposeNote(e.target.value)}
-                    className={`${FIELD_CLASS} py-3`}
-                  />
-                  <span className="text-bhutanndi-faint text-[12px]">
-                    {copy.purposeNoteHelper}
-                  </span>
-                </label>
+                <p className="border-bhutanndi-grid text-bhutanndi-body m-0 rounded-xl border px-4 py-3 text-[14px] leading-[1.6]">
+                  {copy.grantAdmin}
+                </p>
+                {approval ? (
+                  <p className={`${paragraph} -mt-2`}>{copy.approvalNotice}</p>
+                ) : null}
               </>
-            ) : null}
+            )}
 
             <div className="flex flex-col gap-3 min-[561px]:flex-row">
               <GradientButton type="submit" disabled={busy || needsIdentity}>
-                {busy ? copy.sending : copy.send}
+                {sendLabel}
               </GradientButton>
               <HairlineButton
                 type="button"
@@ -481,35 +414,14 @@ export function InviteFormView(): React.JSX.Element {
           </form>
         </Panel>
 
-        <Panel>
-          <div
-            className="relative z-[4] flex flex-col gap-3"
-            aria-live="polite"
-          >
-            <h2 className={LABEL_CLASS}>{copy.summaryHeading}</h2>
-            <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
-              {isOrganisation ? copy.grantOrganisation : copy.grantAdmin}
-            </p>
-            {isOrganisation && purpose ? (
-              <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
-                {purposeLabel[purpose]}
-              </p>
-            ) : null}
-            {approval ? (
-              <p className="border-bhutanndi-grid text-bhutanndi-muted m-0 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-3.5 py-3 text-[13px] leading-[1.5]">
-                {copy.approvalNotice}
-              </p>
-            ) : null}
-          </div>
-        </Panel>
+        {isOrganisation ? (
+          <InviteSidePanel
+            organisation={orgName.trim()}
+            purpose={purpose}
+            needsApproval={approval}
+          />
+        ) : null}
       </div>
-
-      <InvitationSentDialog
-        outcome={outcome}
-        onClose={() => setOutcome(null)}
-        onInviteAnother={startAnother}
-        onGoToPending={() => router.push(PENDING_ROUTE)}
-      />
     </div>
   )
 }

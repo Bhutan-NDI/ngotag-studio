@@ -112,6 +112,7 @@ export function sentOutcome({
   if (!created) {
     return {
       tone: 'success',
+      state: 'existing',
       title: inviteCopy.alreadyLiveTitle,
       message: inviteCopy.alreadyLive,
     }
@@ -119,6 +120,7 @@ export function sentOutcome({
   if (invitation.status === 'PENDING_APPROVAL') {
     return {
       tone: 'success',
+      state: 'queued',
       title: inviteCopy.sentQueuedTitle,
       message: inviteCopy.sentQueued,
     }
@@ -127,12 +129,14 @@ export function sentOutcome({
     // E8 is not an error: the invitation exists, the email didn't arrive.
     return {
       tone: 'danger',
+      state: 'notDelivered',
       title: inviteCopy.sentNotDeliveredTitle,
       message: inviteCopy.sentNotDelivered(invitation.email),
     }
   }
   return {
     tone: 'success',
+    state: 'sent',
     title: inviteCopy.sentDeliveredTitle,
     message: inviteCopy.sentDelivered,
   }
