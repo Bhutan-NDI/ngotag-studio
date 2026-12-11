@@ -43,6 +43,8 @@ import { getOrganizationById } from '@/app/api/organization'
 import { hardNavigate } from '@/utils/navigation'
 import { isBhutanndiTheme } from '@/lib/active-theme'
 import { useAppSelector } from '@/lib/hooks'
+import { useSelectedOrgRoles } from '@/lib/useOrgRoleAccess'
+import { canCreatePrimaryDid } from '@/lib/orgRoleRules'
 import { nanoid } from 'nanoid'
 import { BhutanndiCreateDid } from './BhutanndiCreateDid'
 import { useMigrationPaused } from '@/features/walletMigration/components/PausedBanner'
@@ -95,6 +97,7 @@ const CreateDid = (): React.JSX.Element => {
   const searchParams = useSearchParams()
   const selectedOrgId = useAppSelector((state) => state.organization.orgId)
   const orgId = (searchParams.get('orgId') || selectedOrgId || '').trim()
+  const orgRoles = useSelectedOrgRoles()
   const redirectTo = searchParams.get('redirectTo')
   const clientAlias = searchParams.get('clientAlias')
 
@@ -221,7 +224,7 @@ const CreateDid = (): React.JSX.Element => {
         role: method === 'indy' ? 'endorser' : '',
         endorserDid: '',
         clientSocketId: '',
-        isPrimaryDid: true,
+        isPrimaryDid: canCreatePrimaryDid(orgRoles),
       }
 
       const spinupRes = await createDid(orgId!, payload)
