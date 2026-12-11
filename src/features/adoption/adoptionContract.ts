@@ -145,6 +145,10 @@ export type AdoptionProblem =
   | 'E4'
   | 'E7'
   | 'OBJECTION_OPEN'
+  /** A 409 on anything but adopting: the record moved on underneath us. */
+  | 'CHANGED'
+  /** A 401: the session ended, not a missing role. */
+  | 'SIGNED_OUT'
   | 'NO_PERMISSION'
   | 'NOT_FOUND'
   | 'OFFLINE'
@@ -159,8 +163,18 @@ const BY_CODE: Record<string, AdoptionProblem> = {
   [ADOPTION_ERROR_CODES.objectionOpen]: 'OBJECTION_OPEN',
 }
 
-/** What a failed call means for the screen. A known code wins over the status. */
-export function classifyAdoptionFailure(failure: ApiFailure): AdoptionProblem {
+/** Which call failed: only adopting can collide with another adoption (E7). */
+export type AdoptionCall = 'adopt' | 'other'
+
+/**
+ * What a failed call means for the screen. A known code wins over the
+ * status. A bare 409 is E7 only when adopting; elsewhere (stop, objections)
+ * it means the record changed, not that someone else adopted.
+ */
+export function classifyAdoptionFailure(
+  failure: ApiFailure,
+  call: AdoptionCall = 'other',
+): AdoptionProblem {
   if (failure.kind === 'network') {
     return 'OFFLINE'
   }
@@ -168,14 +182,17 @@ export function classifyAdoptionFailure(failure: ApiFailure): AdoptionProblem {
   if (known) {
     return known
   }
-  if (failure.statusCode === 401 || failure.statusCode === 403) {
+  if (failure.statusCode === 401) {
+    return 'SIGNED_OUT'
+  }
+  if (failure.statusCode === 403) {
     return 'NO_PERMISSION'
   }
   if (failure.statusCode === 404) {
     return 'NOT_FOUND'
   }
   if (failure.statusCode === 409) {
-    return 'E7'
+    return call === 'adopt' ? 'E7' : 'CHANGED'
   }
   if (failure.statusCode >= 500 || failure.statusCode === 429) {
     return 'OFFLINE'
@@ -201,4 +218,68 @@ export function authorityRole(
     return 'unknown'
   }
   return roles.includes('owner') ? 'owner' : 'member'
+}
+
+/**
+ * An entity type as people read it, for when the platform's label isn't
+ * loaded yet: SOLE_PROPRIETORSHIP → "sole proprietorship".
+ */
+export const readableEntityType = (entityType: string): string =>
+  entityType.replace(/[_-]+/g, ' ').trim().toLowerCase()
+
+/**
+ * After these adopt failures the draft on screen is out of date (someone
+ * adopted it, or an objection now holds it), so it is read again.
+ */
+export const reloadsAfterAdoptFailure = (problem: AdoptionProblem): boolean =>
+  problem === 'E7' || problem === 'OBJECTION_OPEN'
+
+/** The versions before the one in use now; all of them once a type is stopped. */
+export function earlierVersionsOf(type: EntityTypeState): AdoptionVersion[] {
+  return stageOf(type).kind === 'live' ? type.versions.slice(1) : type.versions
+}
+
+/**
+ * Arrow-key movement in a radio group: the next enabled option in that
+ * direction, wrapping round, or `current` if no other is enabled. From no
+ * selection (-1), ArrowDown/Right starts at the first, ArrowUp/Left at the last.
+ */
+export function nextEnabledIndex(
+  current: number,
+  direction: 1 | -1,
+  enabled: readonly boolean[],
+): number {
+  const count = enabled.length
+  let index = current < 0 ? (direction === 1 ? -1 : count) : current
+  for (let step = 0; step < count; step += 1) {
+    index = (index + direction + count) % count
+    if (enabled[index]) {
+      return index
+    }
+  }
+  return current
+}
+
+/**
+ * Keeps only the newest of several overlapping reads: `begin()` before each
+ * request, and drop the answer unless `isCurrent()` still holds for it.
+ * `invalidate()` drops whatever is in flight (for example on switching
+ * organisation).
+ */
+export function createLatestRequest(): {
+  begin: () => number
+  isCurrent: (request: number) => boolean
+  invalidate: () => void
+} {
+  let latest = 0
+  return {
+    begin: (): number => {
+      latest += 1
+      return latest
+    },
+    isCurrent: (request: number): boolean => request === latest,
+    invalidate: (): void => {
+      latest += 1
+    },
+  }
 }

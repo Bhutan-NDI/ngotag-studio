@@ -10,6 +10,8 @@ import {
   type AdoptionProblem,
   type AdoptionVersion,
   classifyAdoptionFailure,
+  readableEntityType,
+  reloadsAfterAdoptFailure,
 } from './adoptionContract'
 import React, { useState } from 'react'
 import { RequestSummary, useAdoptionDraft } from './ReviewRequestView'
@@ -36,18 +38,12 @@ function SectionHeading({ children }: { children: string }): React.JSX.Element {
   )
 }
 
-/**
- * SCR-ADO-02 — the three records adopted together (FLOW-ORG-03 step 4):
- * what the credential contains, what people are asked, and NDI's permission
- * to ask in the authority's name. Only the authority's OWNER reaches the
- * button; an NDI admin sees why they can't (EW-FLOW5-SD/D7).
- */
-export function AdoptView({
+function AdoptScreen({
   entityType,
 }: {
   entityType: string
 }): React.JSX.Element {
-  const { state } = useAdoptionDraft(entityType)
+  const { state, reload } = useAdoptionDraft(entityType)
   const { orgId, role } = useAuthorityAccess()
   const router = useRouter()
   const [adopting, setAdopting] = useState(false)
@@ -73,7 +69,9 @@ export function AdoptView({
   }
 
   const label =
-    state.kind === 'ready' ? state.draft.entityTypeLabel : entityType
+    state.kind === 'ready'
+      ? state.draft.entityTypeLabel
+      : readableEntityType(entityType)
 
   const adopt = async (): Promise<void> => {
     if (state.kind !== 'ready') {
@@ -91,7 +89,12 @@ export function AdoptView({
       setAdopted(result.value)
       return
     }
-    setProblem(classifyAdoptionFailure(result.failure))
+    const failure = classifyAdoptionFailure(result.failure, 'adopt')
+    setProblem(failure)
+    if (reloadsAfterAdoptFailure(failure)) {
+      // Someone adopted it, or an objection now holds it: show what's there now.
+      reload()
+    }
   }
 
   const crumbs = [
@@ -126,9 +129,25 @@ export function AdoptView({
     <div className="flex flex-col gap-6">
       <PageHeader crumbs={crumbs} title={copy.title(label)} />
 
+      {problem ? (
+        <AuthAlert
+          variant="danger"
+          message={
+            <>
+              {problem === 'OFFLINE'
+                ? copy.offline
+                : adoptionCopy.problem(problem, label)}
+              {who ? <> {who}</> : null}
+            </>
+          }
+          onDismiss={() => setProblem(null)}
+        />
+      ) : null}
+
       {state.kind === 'loading' ? <Loader /> : null}
 
-      {state.kind === 'none' ? (
+      {/* After E7 the draft is gone: the alert above says why, not "nothing to review". */}
+      {state.kind === 'none' && !problem ? (
         <Panel>
           <EmptyState
             icon="fileText"
@@ -151,21 +170,6 @@ export function AdoptView({
           <p className="text-bhutanndi-body m-0 max-w-[68ch] text-[15px] leading-[1.6]">
             {copy.lead}
           </p>
-
-          {problem ? (
-            <AuthAlert
-              variant="danger"
-              message={
-                <>
-                  {problem === 'OFFLINE'
-                    ? copy.offline
-                    : adoptionCopy.problem(problem, label)}
-                  {who ? <> {who}</> : null}
-                </>
-              }
-              onDismiss={() => setProblem(null)}
-            />
-          ) : null}
 
           <Panel>
             <SectionHeading>{copy.credentialHeading}</SectionHeading>
@@ -252,4 +256,20 @@ export function AdoptView({
       ) : null}
     </div>
   )
+}
+
+/**
+ * SCR-ADO-02 — the three records adopted together (FLOW-ORG-03 step 4):
+ * what the credential contains, what people are asked, and NDI's permission
+ * to ask in the authority's name. Only the authority's OWNER reaches the
+ * button; an NDI admin sees why they can't (EW-FLOW5-SD/D7).
+ */
+export function AdoptView({
+  entityType,
+}: {
+  entityType: string
+}): React.JSX.Element {
+  const { orgId } = useAuthorityAccess()
+  // A new organisation starts the screen afresh: no result or error from the last one.
+  return <AdoptScreen key={orgId} entityType={entityType} />
 }

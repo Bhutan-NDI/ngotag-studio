@@ -90,6 +90,10 @@ export function adoptEntityType(
 /**
  * SCR-ADO-04 — option B (A2), or option C's first half (A1): the adoption
  * set moves to WITHDRAWN. `prepareNextVersion` asks NDI for the next draft.
+ *
+ * For integration: NDI may not have drafted that next version when the
+ * officer clicks "Review the new version". The draft read then answers 404,
+ * and the review shows its "NDI is preparing it" state rather than an error.
  */
 export function stopEntityType(
   orgId: string,

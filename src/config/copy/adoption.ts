@@ -203,6 +203,10 @@ export const adoptionCopy = {
         return `Someone else has just adopted for ${entityType}.`
       case 'OBJECTION_OPEN':
         return `Adopting ${entityType} is on hold while your objection is with NDI.`
+      case 'CHANGED':
+        return 'This changed while you had it open. Nothing was done — check what’s there now and try again.'
+      case 'SIGNED_OUT':
+        return 'Your session has ended. Sign in again, then try again.'
       case 'NO_PERMISSION':
         return 'Only your organisation’s owner can do this.'
       case 'NOT_FOUND':

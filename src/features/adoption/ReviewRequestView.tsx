@@ -11,13 +11,15 @@ import {
   type AdoptionProblem,
   type Objection,
   classifyAdoptionFailure,
+  createLatestRequest,
+  readableEntityType,
 } from './adoptionContract'
 import {
   FIELD_BLOCK_CLASS,
   FIELD_CLASS,
   LABEL_CLASS,
 } from '@/components/bhutanndi/ui/formStyles'
-import React, { useCallback, useEffect, useId, useState } from 'react'
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   raiseObjection,
   readAdoptionDraft,
@@ -43,7 +45,11 @@ type DraftState =
   | { kind: 'none' }
   | { kind: 'error'; problem: AdoptionProblem }
 
-/** Read one entity type's draft, and any objection on it. */
+/**
+ * Read one entity type's draft, and any objection on it. Switching
+ * organisation (or entity type) goes back to loading at once, and an answer
+ * for an earlier read is dropped.
+ */
 export function useAdoptionDraft(entityType: string): {
   state: DraftState
   setObjection: (objection: Objection | null) => void
@@ -52,9 +58,19 @@ export function useAdoptionDraft(entityType: string): {
   const token = useAppSelector((s) => s.auth.token)
   const { orgId } = useAuthorityAccess()
   const [state, setState] = useState<DraftState>({ kind: 'loading' })
+  const latest = useRef(createLatestRequest()).current
+
+  useEffect(() => {
+    latest.invalidate()
+    setState({ kind: 'loading' })
+  }, [orgId, entityType, latest])
 
   const load = useCallback(async (): Promise<void> => {
+    const request = latest.begin()
     const result = await readAdoptionDraft(orgId, entityType)
+    if (!latest.isCurrent(request)) {
+      return
+    }
     if (result.ok) {
       setState({ kind: 'ready', ...result.value })
       return
@@ -63,7 +79,7 @@ export function useAdoptionDraft(entityType: string): {
     setState(
       problem === 'NOT_FOUND' ? { kind: 'none' } : { kind: 'error', problem },
     )
-  }, [orgId, entityType])
+  }, [orgId, entityType, latest])
 
   useEffect(() => {
     if (token && orgId) {
@@ -239,12 +255,7 @@ function ObjectionForm({
   )
 }
 
-/**
- * SCR-ADO-01 — what a person will be asked, before the officer adopts it.
- * Continuing goes to SCR-ADO-02; objecting sends the draft back to NDI and
- * holds adoption (A5) until NDI revises it or the officer withdraws.
- */
-export function ReviewRequestView({
+function ReviewScreen({
   entityType,
 }: {
   entityType: string
@@ -260,7 +271,10 @@ export function ReviewRequestView({
   const [busy, setBusy] = useState(false)
   const owner = role === 'owner'
 
-  const label = state.kind === 'ready' ? state.draft.entityTypeLabel : ''
+  const label =
+    state.kind === 'ready'
+      ? state.draft.entityTypeLabel
+      : readableEntityType(entityType)
 
   const withdraw = async (objection: Objection): Promise<void> => {
     setBusy(true)
@@ -320,7 +334,7 @@ export function ReviewRequestView({
       {state.kind === 'error' ? (
         <AuthAlert
           variant="danger"
-          message={adoptionCopy.problem(state.problem, entityType)}
+          message={adoptionCopy.problem(state.problem, label)}
           onDismiss={() => router.push(AUTHORITY_ROUTE)}
         />
       ) : null}
@@ -414,4 +428,19 @@ export function ReviewRequestView({
       ) : null}
     </div>
   )
+}
+
+/**
+ * SCR-ADO-01 — what a person will be asked, before the officer adopts it.
+ * Continuing goes to SCR-ADO-02; objecting sends the draft back to NDI and
+ * holds adoption (A5) until NDI revises it or the officer withdraws.
+ */
+export function ReviewRequestView({
+  entityType,
+}: {
+  entityType: string
+}): React.JSX.Element {
+  const { orgId } = useAuthorityAccess()
+  // A new organisation starts the screen afresh: no open form or notice from the last one.
+  return <ReviewScreen key={orgId} entityType={entityType} />
 }

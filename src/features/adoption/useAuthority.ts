@@ -6,8 +6,9 @@ import {
   type AuthorityRole,
   authorityRole,
   classifyAdoptionFailure,
+  createLatestRequest,
 } from './adoptionContract'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { readAuthorityConsole } from './adoptionApi'
 import { selectSelectedOrgRoles } from '@/lib/orgSlice'
@@ -33,7 +34,11 @@ export type ConsoleState =
       console: AuthorityConsole | null
     }
 
-/** SCR-ADO-03's data, which SCR-ADO-04 reads too, with a reload. */
+/**
+ * SCR-ADO-03's data, which SCR-ADO-04 reads too, with a reload. Switching
+ * organisation goes back to loading at once, and an answer for an earlier
+ * read (or the previous organisation) is dropped.
+ */
 export function useAuthorityConsole(): {
   state: ConsoleState
   reload: () => void
@@ -41,9 +46,19 @@ export function useAuthorityConsole(): {
   const token = useAppSelector((s) => s.auth.token)
   const orgId = useAppSelector((s) => s.organization.orgId)
   const [state, setState] = useState<ConsoleState>({ kind: 'loading' })
+  const latest = useRef(createLatestRequest()).current
+
+  useEffect(() => {
+    latest.invalidate()
+    setState({ kind: 'loading' })
+  }, [orgId, latest])
 
   const load = useCallback(async (): Promise<void> => {
+    const request = latest.begin()
     const result = await readAuthorityConsole(orgId)
+    if (!latest.isCurrent(request)) {
+      return
+    }
     if (result.ok) {
       setState({ kind: 'ready', console: result.value })
       return
@@ -61,7 +76,7 @@ export function useAuthorityConsole(): {
           ? previous.console
           : null,
     }))
-  }, [orgId])
+  }, [orgId, latest])
 
   useEffect(() => {
     if (token && orgId) {

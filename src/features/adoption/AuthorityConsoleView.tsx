@@ -8,7 +8,11 @@ import {
   useAuthorityAccess,
   useAuthorityConsole,
 } from './useAuthority'
-import { type EntityTypeState, stageOf } from './adoptionContract'
+import {
+  type EntityTypeState,
+  earlierVersionsOf,
+  stageOf,
+} from './adoptionContract'
 import { NOTHING_UNVERIFIED, adoptionCopy } from '@/config/copy/adoption'
 import React, { useState } from 'react'
 
@@ -60,7 +64,8 @@ function summaryLine(type: EntityTypeState): string {
 function RowSummary({ type }: { type: EntityTypeState }): React.JSX.Element {
   const stage = stageOf(type)
   const [open, setOpen] = useState(false)
-  const earlier = type.versions.slice(1)
+  // The one in use now is the row's own line; only the ones before it are listed.
+  const earlier = earlierVersionsOf(type)
 
   const line = summaryLine(type)
 
@@ -86,7 +91,7 @@ function RowSummary({ type }: { type: EntityTypeState }): React.JSX.Element {
           {copy.earlierVersions(earlier[0].version)}
         </span>
       ) : null}
-      {type.versions.length > 0 ? (
+      {earlier.length > 0 ? (
         <>
           <button
             type="button"
@@ -98,7 +103,7 @@ function RowSummary({ type }: { type: EntityTypeState }): React.JSX.Element {
           </button>
           {open ? (
             <ul className="text-bhutanndi-muted m-0 flex list-none flex-col gap-1 p-0 text-[12.5px] leading-[1.5]">
-              {type.versions.map((v) => (
+              {earlier.map((v) => (
                 <li key={v.version}>
                   {copy.versionLine(
                     v.version,

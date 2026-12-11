@@ -13,6 +13,7 @@ import {
   classifyAdoptionFailure,
   liveEntityTypes,
   needsEntityType,
+  nextEnabledIndex,
 } from './adoptionContract'
 import {
   Dialog,
@@ -34,7 +35,7 @@ import {
   stopDone,
   stopOutcome,
 } from '@/config/copy/adoption'
-import React, { useId, useState } from 'react'
+import React, { useId, useRef, useState } from 'react'
 import { pauseNdiAccess, stopEntityType } from './adoptionApi'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
@@ -77,44 +78,79 @@ interface Done {
   entityTypeLabel: string
 }
 
-/** One option card: what it stops, what carries on, and how to undo it. */
+const ARROWS: Record<string, 1 | -1> = {
+  ArrowDown: 1,
+  ArrowRight: 1,
+  ArrowUp: -1,
+  ArrowLeft: -1,
+}
+
+/**
+ * One option card: what it stops, what carries on, and how to undo it.
+ * The group has one Tab stop (`tabbable`); arrow keys move between the
+ * options that can be chosen (`onArrow`). A read-only card can't be chosen
+ * by pointer or keyboard.
+ */
 function OptionCard({
   choice,
   console: data,
   entityTypeLabel,
   checked,
+  readOnly,
+  tabbable,
+  cardRef,
   onSelect,
+  onArrow,
 }: {
   choice: StopChoice
   console: AuthorityConsole
   entityTypeLabel: string
   checked: boolean
+  readOnly: boolean
+  tabbable: boolean
+  cardRef: (element: HTMLDivElement | null) => void
   onSelect: () => void
+  onArrow: (direction: 1 | -1) => void
 }): React.JSX.Element {
   const availability = choiceAvailability(choice, data)
-  const disabled = availability !== 'available'
+  const unavailable = availability !== 'available'
+  const disabled = unavailable || readOnly
   const outcome = stopOutcome(choice, entityTypeLabel)
   const titleId = useId()
   const bodyId = useId()
 
   return (
     <div
+      ref={cardRef}
       role="radio"
       aria-checked={checked}
       aria-disabled={disabled}
       aria-labelledby={titleId}
       aria-describedby={bodyId}
-      tabIndex={disabled ? -1 : 0}
+      tabIndex={tabbable ? 0 : -1}
       onClick={() => (disabled ? undefined : onSelect())}
       onKeyDown={(e) => {
-        if (!disabled && (e.key === ' ' || e.key === 'Enter')) {
+        if (disabled) {
+          return
+        }
+        if (e.key === ' ' || e.key === 'Enter') {
           e.preventDefault()
           onSelect()
+          return
+        }
+        const direction = ARROWS[e.key]
+        if (direction) {
+          e.preventDefault()
+          onArrow(direction)
         }
       }}
       data-bhutanndi-panel="1"
       className={`border-bhutanndi-grid relative flex flex-col gap-3 rounded-[16px] border p-5 outline-offset-2 min-[641px]:p-6 ${
-        disabled ? 'cursor-not-allowed opacity-60' : 'ndi-lift cursor-pointer'
+        unavailable
+          ? 'cursor-not-allowed opacity-60'
+          : readOnly
+            ? ''
+            : 'ndi-lift cursor-pointer'
       }`}
       style={
         checked
@@ -148,7 +184,7 @@ function OptionCard({
             <p className="text-bhutanndi-body m-0 text-[13.5px] leading-[1.6]">
               {bodyOf(choice, entityTypeLabel)}
             </p>
-            {disabled ? (
+            {unavailable ? (
               <p className="text-bhutanndi-muted m-0 text-[13px] leading-[1.55]">
                 {availability === 'ndi-already-paused'
                   ? copy.ndiAlreadyPaused
@@ -171,13 +207,8 @@ function OptionCard({
   )
 }
 
-/**
- * SCR-ADO-04 — "Stop something". Opens with nothing selected (UC-12): the
- * officer picks what to stop, sees what stops and what carries on, and
- * confirms with the consequence restated. Option C stops the entity type
- * and sends the officer to review the next version (EW-FLOW5-SD/D19).
- */
-export function StopView(): React.JSX.Element {
+function StopScreen(): React.JSX.Element {
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([])
   const { state, reload } = useAuthorityConsole()
   const { orgId, role } = useAuthorityAccess()
   const router = useRouter()
@@ -236,6 +267,22 @@ export function StopView(): React.JSX.Element {
   const selected = live.find((t) => t.entityType === entityType) ?? null
   const label = selected?.entityTypeLabel ?? copy.anEntityType
   const owner = role === 'owner'
+
+  // One Tab stop for the options: the chosen one, else the first that can be chosen.
+  const enabled = CHOICES.map(
+    (c) =>
+      owner && data !== null && choiceAvailability(c, data) === 'available',
+  )
+  const chosen = choice ? CHOICES.indexOf(choice) : -1
+  const tabStop =
+    chosen >= 0 && enabled[chosen] ? chosen : enabled.indexOf(true)
+  const select = (index: number): void => {
+    if (!enabled[index]) {
+      return
+    }
+    setChoice(CHOICES[index])
+    setError(null)
+  }
 
   const proceed = (): void => {
     if (!choice) {
@@ -331,16 +378,23 @@ export function StopView(): React.JSX.Element {
             aria-disabled={!owner}
             className={`grid gap-4 ${owner ? '' : 'pointer-events-none'}`}
           >
-            {CHOICES.map((c) => (
+            {CHOICES.map((c, index) => (
               <OptionCard
                 key={c}
                 choice={c}
                 console={data}
                 entityTypeLabel={needsEntityType(c) ? label : copy.anEntityType}
                 checked={choice === c}
-                onSelect={() => {
-                  setChoice(c)
-                  setError(null)
+                readOnly={!owner}
+                tabbable={index === tabStop}
+                cardRef={(element) => {
+                  cardRefs.current[index] = element
+                }}
+                onSelect={() => select(index)}
+                onArrow={(direction) => {
+                  const next = nextEnabledIndex(index, direction, enabled)
+                  select(next)
+                  cardRefs.current[next]?.focus()
                 }}
               />
             ))}
@@ -410,4 +464,16 @@ export function StopView(): React.JSX.Element {
       </Dialog>
     </div>
   )
+}
+
+/**
+ * SCR-ADO-04 — "Stop something". Opens with nothing selected (UC-12): the
+ * officer picks what to stop, sees what stops and what carries on, and
+ * confirms with the consequence restated. Option C stops the entity type
+ * and sends the officer to review the next version (EW-FLOW5-SD/D19).
+ */
+export function StopView(): React.JSX.Element {
+  const { orgId } = useAuthorityAccess()
+  // A new organisation starts the screen afresh: no choice carried over from the last one.
+  return <StopScreen key={orgId} />
 }
