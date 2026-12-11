@@ -188,11 +188,9 @@ export function InviteFormView({
         outcomeNow = {
           ...outcomeNow,
           tone: cancelled.ok ? outcomeNow.tone : 'danger',
-          message: `${outcomeNow.message} ${
-            cancelled.ok
-              ? copy.correctedOriginalCancelled
-              : copy.correctedOriginalStillOpen
-          }`,
+          note: cancelled.ok
+            ? copy.correctedOriginalCancelled
+            : copy.correctedOriginalStillOpen,
         }
       }
       setBusy(false)

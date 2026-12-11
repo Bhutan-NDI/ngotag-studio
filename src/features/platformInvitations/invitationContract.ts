@@ -96,6 +96,8 @@ export interface SentOutcome {
   state: 'queued' | 'sent' | 'notDelivered' | 'existing'
   title: string
   message: string
+  /** Said after the message: what happened to the invitation being corrected. */
+  note?: string
 }
 
 /** GET /platform/organisation-invitations (PR #159): one page, newest first. */

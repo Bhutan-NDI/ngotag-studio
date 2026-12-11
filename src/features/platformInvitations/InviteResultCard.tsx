@@ -63,6 +63,11 @@ export function InviteResultCard({
             <p className="text-bhutanndi-body m-0 max-w-[60ch] text-[14px] leading-[1.6]">
               {queued ? copy.queuedMessage(email) : outcome.message}
             </p>
+            {outcome.note ? (
+              <p className="text-bhutanndi-body m-0 max-w-[60ch] text-[14px] leading-[1.6] font-medium">
+                {outcome.note}
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="flex flex-col gap-3 min-[561px]:flex-row">

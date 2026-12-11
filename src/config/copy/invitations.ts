@@ -100,7 +100,7 @@ export const invitationCopy = {
     doesNotActFor:
       'It won’t be able to act for anyone else until it is registered and verified.',
     expiryNote:
-      'It expires if nobody accepts it, and you can cancel it at any time before then.',
+      'It expires if nobody accepts it, and you can revoke it at any time before then.',
     /** Grant summary, Kind O (purpose-specific line first). */
     grantOrganisation:
       'They’ll be able to register this organisation on the platform and become its owner. Nothing more is granted until it is registered.',
@@ -127,7 +127,7 @@ export const invitationCopy = {
     openApprovals: 'Open the approvals queue',
     queuedMessage: (address: string): string =>
       `Nothing has been sent to ${address}. A different administrator has to approve this before it goes out — it’s in their approvals queue now.`,
-    /** The pop-up that confirms what happened to the invitation just sent. */
+    /** The result card that says what happened to the invitation just sent. */
     sentQueuedTitle: 'Waiting for a second administrator',
     sentDeliveredTitle: 'Invitation sent',
     sentNotDeliveredTitle: 'Recorded, but not delivered',
@@ -138,7 +138,7 @@ export const invitationCopy = {
       'You’re correcting an invitation. The original is cancelled once this one is sent. The new one may need another administrator’s approval.',
     correctedOriginalCancelled: 'The original invitation has been cancelled.',
     correctedOriginalStillOpen:
-      'The original invitation is still open: we couldn’t cancel it. Cancel it from the pending list.',
+      'The original invitation is still open: we couldn’t revoke it. Revoke it from the invitations list.',
     emailRequired: 'Enter the email address.',
     emailInvalid: 'Enter an email address, like name@agency.gov.bt.',
     orgNameRequired: 'Enter the organisation’s name.',
@@ -261,7 +261,7 @@ export const invitationCopy = {
     question: (approver: string, question: string): string =>
       `${approver} asked: ${question}`,
     replyGuidance: (approver: string): string =>
-      `Your reply goes to ${approver}. If the answer changes the invitation, cancel it and send a new one — it will need approval again.`,
+      `Your reply goes to ${approver}. If the answer changes the invitation, revoke it and send a new one — it will need approval again.`,
     replyLabel: 'Your reply',
     sendReply: 'Send reply',
     replySent: 'Reply sent.',
