@@ -2,6 +2,7 @@
 /* eslint-disable sort-imports */
 
 import { AdminNavGroup } from './AdminNavGroup'
+import { DESIGNATIONS_ENABLED } from '@/features/designations/designationsFlag'
 import { Icon, type IconName } from '@/components/bhutanndi/ui/icons'
 import { NavItem } from '../../../../types'
 import { Organization } from '@/features/dashboard/type/organization'
@@ -53,10 +54,6 @@ const ICON_MAP: Record<string, IconName> = {
 function iconFor(name?: string): IconName {
   return (name && ICON_MAP[name]) || 'dashboard'
 }
-
-// The designation screens (Flow 5) are built on dummy data; off by default.
-const DESIGNATIONS_ENABLED =
-  process.env.NEXT_PUBLIC_DESIGNATIONS_ENABLED === 'true'
 
 /**
  * Yours rather than the organization's — same rationale as the reference's

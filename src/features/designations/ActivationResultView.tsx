@@ -165,6 +165,9 @@ function ChecksBody({
     if (kind === 'rerun' && !allChecksPassed(result.value.activation)) {
       setNotice(copy.stillFailing)
     }
+    if (kind === 'grant' && !allChecksPassed(result.value.activation)) {
+      setNotice(copy.grantedOthersFailing)
+    }
     if (kind === 'withdraw') {
       router.push(reviewHref)
     }

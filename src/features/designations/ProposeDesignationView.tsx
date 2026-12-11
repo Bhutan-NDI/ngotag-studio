@@ -124,8 +124,12 @@ export function ProposeDesignationView(): React.JSX.Element {
 
   const saveDraft = (): void => {
     const draft: Draft = { organisationId, chosen, legalBasis, legalReference }
-    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
-    setSaved(true)
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+      setSaved(true)
+    } catch {
+      // Storage is blocked: the draft can't be kept, so don't say it was.
+    }
   }
 
   const submit = async (event: React.FormEvent): Promise<void> => {
@@ -151,7 +155,13 @@ export function ProposeDesignationView(): React.JSX.Element {
       setFailed(true)
       return
     }
-    window.localStorage.removeItem(DRAFT_KEY)
+    // Storage may be blocked. The proposal is already sent, so this must not
+    // throw, or a retry would propose it a second time.
+    try {
+      window.localStorage.removeItem(DRAFT_KEY)
+    } catch {
+      // Nothing was kept, so nothing needs clearing.
+    }
     setSent(result.value.organisation.name)
   }
 

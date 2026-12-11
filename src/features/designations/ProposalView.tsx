@@ -140,6 +140,17 @@ function ProposalBody({
     )
   }
 
+  if (stage === 'AWAITING_APPROVAL') {
+    return frame(
+      <Panel>
+        <div className="relative z-[4] flex flex-col gap-2">
+          <Heading>{copy.notReadyTitle}</Heading>
+          <p className={bodyText}>{copy.notReadyMessage}</p>
+        </div>
+      </Panel>,
+    )
+  }
+
   if (stage === 'WITHDRAWN') {
     return frame(
       <Panel>

@@ -149,7 +149,10 @@ function ReviewBody({
   const stage = stageOf(designation)
   const mine = isProposer(designation, account?.id)
   // The NDI root account never decides on a proposal (FLOW-ONB-02 S2).
-  const mayDecide = !mine && account?.isRootAccount !== true
+  // Until the account is known, nothing is offered: the proposer or the root
+  // account must not see Approve and Refuse while the profile loads.
+  const loadingAccount = account === undefined
+  const mayDecide = !loadingAccount && !mine && account?.isRootAccount !== true
   const organisation = designation.organisation.name
 
   const run = async (
@@ -229,7 +232,7 @@ function ReviewBody({
             </p>
           ) : null}
 
-          {stage === 'AWAITING_APPROVAL' ? (
+          {stage === 'AWAITING_APPROVAL' && !loadingAccount ? (
             mine ? (
               // E7: in place of a working control, never after pressing it.
               <div className={`${note} flex items-start gap-2.5`}>
@@ -338,7 +341,9 @@ function ReviewBody({
 
           {mode === 'idle' && designation.status === 'PENDING' ? (
             <div className="flex flex-wrap items-center gap-2.5">
-              {stage === 'AWAITING_APPROVAL' && (mine || mayDecide) ? (
+              {stage === 'AWAITING_APPROVAL' &&
+              !loadingAccount &&
+              (mine || mayDecide) ? (
                 <>
                   <GradientButton
                     type="button"

@@ -239,6 +239,10 @@ export const designationCopy = {
     contactNdi: 'Contact NDI',
     alreadyDecided:
       'This has already been decided. Reload to see where it stands.',
+    /** NDI hasn't approved the proposal yet, so there is nothing to decide. */
+    notReadyTitle: 'This isn’t ready for you yet',
+    notReadyMessage:
+      'NDI is still approving this proposal. You will be told when it is ready for you to read and decide on.',
   },
 
   /** SCR-DSG-04 — the one screen where the platform’s own words are used. */
@@ -270,6 +274,8 @@ export const designationCopy = {
     withdrawSubmit: 'Withdraw this designation',
     cancel: 'Cancel',
     stillFailing: 'Still failing. Nothing has changed.',
+    grantedOthersFailing:
+      'Access granted. Another check still fails, so nothing has been switched on.',
     checks: {
       P2: 'Accepted by the organisation, and NDI’s access granted',
       P3: 'Organisation set up — agent and wallet',
