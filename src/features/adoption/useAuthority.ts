@@ -105,6 +105,8 @@ export const formatAdoptionDate = (iso: string | null): string => {
 /** Routes for the four screens. */
 export const AUTHORITY_ROUTE = '/authority'
 export const STOP_ROUTE = '/authority/stop'
+/** The stop screen with "Pause NDI's access" already chosen. */
+export const PAUSE_NDI_ROUTE = `${STOP_ROUTE}?option=pause`
 export const reviewRoute = (entityType: string): string =>
   `/authority/${encodeURIComponent(entityType)}/review`
 export const adoptRoute = (entityType: string): string =>

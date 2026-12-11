@@ -12,6 +12,7 @@ import {
   readableEntityType,
   reloadsAfterAdoptFailure,
   stageOf,
+  stopChoiceFromQuery,
 } from './adoptionContract'
 import {
   NOTHING_UNVERIFIED,
@@ -229,6 +230,16 @@ describe('createLatestRequest', () => {
   })
 })
 
+describe('stopChoiceFromQuery', () => {
+  it('preselects pausing NDI from the console link', () => {
+    expect(stopChoiceFromQuery('pause')).toBe('PAUSE_NDI')
+  })
+  it('preselects nothing otherwise', () => {
+    expect(stopChoiceFromQuery(undefined)).toBeNull()
+    expect(stopChoiceFromQuery('stop')).toBeNull()
+  })
+})
+
 describe('authorityRole', () => {
   it('never treats an NDI admin as the authority owner', () => {
     expect(authorityRole(['owner', 'ALLOW_VERIFIER'], true)).toBe('ndi-admin')
@@ -242,6 +253,12 @@ describe('authorityRole', () => {
 })
 
 describe('adoption copy', () => {
+  it('restates the choice in the stop confirmation title', () => {
+    expect(
+      adoptionCopy.stop.confirmTitle('STOP_ENTITY_TYPE', 'sole proprietorship'),
+    ).toBe('Stop sole proprietorships?')
+  })
+
   const words = /\b(revoke|endorse|schema|proof request|DID)\b/i
 
   it('restates what carries on in every stop confirmation', () => {

@@ -14,27 +14,35 @@ import {
   reloadsAfterAdoptFailure,
 } from './adoptionContract'
 import React, { useState } from 'react'
-import { RequestSummary, useAdoptionDraft } from './ReviewRequestView'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
-import { DetailList } from '@/components/bhutanndi/ui/DetailList'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
+import { LABEL_CLASS } from '@/components/bhutanndi/ui/formStyles'
 import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { adoptEntityType } from './adoptionApi'
 import { adoptionCopy } from '@/config/copy/adoption'
+import { useAdoptionDraft } from './ReviewRequestView'
 import { useRouter } from 'next/navigation'
 
 const copy = adoptionCopy.adopt
 
-function SectionHeading({ children }: { children: string }): React.JSX.Element {
+/** One of the three things adopted together, numbered as the prototype shows them. */
+function Part({
+  heading,
+  children,
+}: {
+  heading: string
+  children: React.ReactNode
+}): React.JSX.Element {
   return (
-    <h2 className="font-display text-bhutanndi-strong m-0 mb-4 text-[17px] font-semibold tracking-[-0.01em]">
+    <section className="border-bhutanndi-grid bg-bhutanndi-raised flex flex-col gap-1.5 rounded-[12px] border px-4 py-3">
+      <h2 className={`${LABEL_CLASS} m-0`}>{heading}</h2>
       {children}
-    </h2>
+    </section>
   )
 }
 
@@ -54,7 +62,7 @@ function AdoptScreen({
     return (
       <div className="flex flex-col gap-6">
         <PageHeader
-          crumbs={[{ label: adoptionCopy.console.title }]}
+          crumbs={[{ label: adoptionCopy.console.crumb }]}
           title={copy.ndiAdminTitle}
         />
         <Panel>
@@ -98,8 +106,7 @@ function AdoptScreen({
   }
 
   const crumbs = [
-    { label: adoptionCopy.console.title, href: AUTHORITY_ROUTE },
-    { label: adoptionCopy.review.title, href: reviewRoute(entityType) },
+    { label: adoptionCopy.console.crumb, href: AUTHORITY_ROUTE },
     { label: copy.title(label) },
   ]
 
@@ -166,93 +173,92 @@ function AdoptScreen({
       ) : null}
 
       {state.kind === 'ready' ? (
-        <>
-          <p className="text-bhutanndi-body m-0 max-w-[68ch] text-[15px] leading-[1.6]">
-            {copy.lead}
-          </p>
+        <Panel>
+          <div className="flex flex-col gap-4">
+            <p className="text-bhutanndi-body m-0 max-w-[68ch] text-[15px] leading-[1.6]">
+              {copy.lead}
+            </p>
 
-          <Panel>
-            <SectionHeading>{copy.credentialHeading}</SectionHeading>
-            <ul className="text-bhutanndi-body m-0 mb-4 flex list-disc flex-col gap-1 pl-5 text-[14px] leading-[1.6]">
-              {state.draft.credentialContains.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-            {state.draft.schema ? (
-              <DetailList
-                items={[
-                  {
-                    label: copy.schemaAddress,
-                    value: state.draft.schema.url,
-                    mono: true,
-                  },
-                  {
-                    label: copy.publishedLabel,
-                    value: copy.publishedBy(
-                      state.draft.schema.publishedByName,
-                      formatAdoptionDate(state.draft.schema.publishedAt),
-                    ),
-                  },
-                ]}
-              />
-            ) : (
-              <p className="text-bhutanndi-muted m-0 text-[13.5px]">
-                {adoptionCopy.problem('E2', label)}{' '}
-                {adoptionCopy.whoResolves('E2')}
+            <Part heading={copy.credentialHeading}>
+              <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
+                {state.draft.credentialContains.join(', ')}
               </p>
-            )}
-          </Panel>
+              {state.draft.schema ? (
+                <p className="text-bhutanndi-muted m-0 text-[12.5px] leading-[1.55]">
+                  <span className="font-bhutanndi-mono break-all">
+                    {state.draft.schema.url}
+                  </span>
+                  {' · '}
+                  {copy.publishedBy(
+                    state.draft.schema.publishedByName,
+                    formatAdoptionDate(state.draft.schema.publishedAt),
+                  )}
+                </p>
+              ) : (
+                <p className="text-bhutanndi-muted m-0 text-[13px]">
+                  {adoptionCopy.problem('E2', label)}{' '}
+                  {adoptionCopy.whoResolves('E2')}
+                </p>
+              )}
+            </Part>
 
-          <Panel>
-            <SectionHeading>{copy.requestHeading}</SectionHeading>
-            <p className="text-bhutanndi-faint font-bhutanndi-mono m-0 mb-4 text-[11px] tracking-[0.12em] uppercase">
-              {copy.requestVersion(state.draft.version)}
-            </p>
-            <RequestSummary draft={state.draft} />
-          </Panel>
+            <Part heading={copy.requestHeading}>
+              <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
+                {state.draft.items.map((item) => item.label).join(', ')}
+              </p>
+              <p className="text-bhutanndi-muted m-0 text-[13px] leading-[1.55]">
+                “{state.draft.purpose}”
+              </p>
+              <p className="text-bhutanndi-faint m-0 text-[12px]">
+                {copy.requestVersion(state.draft.version)}
+              </p>
+            </Part>
 
-          <Panel>
-            <SectionHeading>{copy.accessHeading}</SectionHeading>
-            <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
-              {copy.access}
-            </p>
-          </Panel>
+            <Part heading={copy.accessHeading}>
+              <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
+                {copy.access}
+              </p>
+            </Part>
 
-          <div className="flex max-w-[68ch] flex-col gap-2">
-            <p className="text-bhutanndi-strong m-0 text-[15px] leading-[1.6] font-medium">
-              {copy.consequence(label)}
-            </p>
-            <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
-              {copy.atomicity}
-            </p>
-            <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
-              {copy.changingLater}
-            </p>
-          </div>
-
-          {role === 'owner' && !state.objection ? (
-            <div className="flex flex-wrap gap-3">
-              <GradientButton
-                onClick={() => void adopt()}
-                disabled={adopting || !state.draft.schema}
-              >
-                {copy.adopt}
-              </GradientButton>
-              <HairlineButton
-                onClick={() => router.push(reviewRoute(entityType))}
-                disabled={adopting}
-              >
-                {copy.back}
-              </HairlineButton>
+            <div className="flex max-w-[68ch] flex-col gap-2">
+              <p className="text-bhutanndi-strong m-0 text-[14.5px] leading-[1.6]">
+                {copy.atomicity}
+              </p>
+              <p className="text-bhutanndi-body m-0 text-[13.5px] leading-[1.6]">
+                {copy.consequence(label)}
+              </p>
+              <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
+                {copy.changingLater}
+              </p>
             </div>
-          ) : (
-            <p className="text-bhutanndi-muted m-0 text-[13.5px]">
-              {state.objection
-                ? adoptionCopy.problem('OBJECTION_OPEN', label)
-                : copy.notOwner(adoptionCopy.console.ownerFallback)}
-            </p>
-          )}
-        </>
+
+            <div className="border-bhutanndi-grid flex flex-col gap-3 border-t pt-5">
+              {role === 'owner' && !state.objection ? null : (
+                <p className="text-bhutanndi-muted m-0 text-[13.5px]">
+                  {state.objection
+                    ? adoptionCopy.problem('OBJECTION_OPEN', label)
+                    : copy.notOwner(adoptionCopy.console.ownerFallback)}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-3">
+                {role === 'owner' && !state.objection ? (
+                  <GradientButton
+                    onClick={() => void adopt()}
+                    disabled={adopting || !state.draft.schema}
+                  >
+                    {copy.adopt}
+                  </GradientButton>
+                ) : null}
+                <HairlineButton
+                  onClick={() => router.push(reviewRoute(entityType))}
+                  disabled={adopting}
+                >
+                  {copy.back}
+                </HairlineButton>
+              </div>
+            </div>
+          </div>
+        </Panel>
       ) : null}
     </div>
   )

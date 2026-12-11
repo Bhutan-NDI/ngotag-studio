@@ -2,6 +2,7 @@
 
 import {
   AUTHORITY_ROUTE,
+  PAUSE_NDI_ROUTE,
   STOP_ROUTE,
   formatAdoptionDate,
   reviewRoute,
@@ -17,11 +18,10 @@ import { NOTHING_UNVERIFIED, adoptionCopy } from '@/config/copy/adoption'
 import React, { useState } from 'react'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
-import { DataTable } from '@/components/bhutanndi/ui/DataTable'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { Icon } from '@/components/bhutanndi/ui/icons'
-import Link from 'next/link'
+import { LABEL_CLASS } from '@/components/bhutanndi/ui/formStyles'
 import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
@@ -34,7 +34,7 @@ const copy = adoptionCopy.console
 function RowStatus({ type }: { type: EntityTypeState }): React.JSX.Element {
   const stage = stageOf(type)
   if (stage.kind === 'live') {
-    return <StatusPill status="active" />
+    return <StatusPill status="live" />
   }
   return (
     <StatusPill status={stage.kind === 'stopped' ? 'stopped' : 'not live'} />
@@ -121,11 +121,56 @@ function RowSummary({ type }: { type: EntityTypeState }): React.JSX.Element {
   )
 }
 
+/** One entity type: its name, what is live, and what the owner can do next. */
+function EntityTypeRow({
+  type,
+  owner,
+}: {
+  type: EntityTypeState
+  owner: boolean
+}): React.JSX.Element {
+  const router = useRouter()
+  const stage = stageOf(type)
+  const canReview =
+    owner && stage.kind !== 'live' && type.draftReady && !type.objection
+  const showAction = canReview || (owner && Boolean(type.objection))
+
+  return (
+    <li className="border-bhutanndi-grid flex flex-col gap-3 border-t px-5 py-4 first:border-t-0 min-[641px]:flex-row min-[641px]:items-center min-[641px]:px-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-bhutanndi-strong text-[14.5px] font-medium capitalize">
+          {type.entityTypeLabel}
+        </span>
+        <RowSummary type={type} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <RowStatus type={type} />
+        {showAction ? (
+          <HairlineButton
+            onClick={() => router.push(reviewRoute(type.entityType))}
+          >
+            {stage.kind === 'stopped' ? copy.readAgain : copy.review}
+          </HairlineButton>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
+function SectionHeading({ children }: { children: string }): React.JSX.Element {
+  return (
+    <h2 className="font-display text-bhutanndi-strong m-0 text-[17px] font-semibold tracking-[-0.01em]">
+      {children}
+    </h2>
+  )
+}
+
 /**
- * SCR-ADO-03 — "Live in your name". Every entity type in the designation,
- * what is adopted and since when, and NDI's access. Stopping starts from
- * "Stop something" (SCR-ADO-04); turning NDI's access back on (A4) belongs
- * to the SCR-DSG-05 region of this page and isn't built here.
+ * SCR-ADO-03 — "Live in your name", laid out as the prototype's "Your
+ * authority" page: every entity type in the designation, what is adopted and
+ * since when, and NDI's access. Stopping starts from "Stop something"
+ * (SCR-ADO-04); turning NDI's access back on (A4) and the designation itself
+ * belong to the SCR-DSG-05 region of this page and aren't built here.
  */
 export function AuthorityConsoleView(): React.JSX.Element {
   const { state, reload } = useAuthorityConsole()
@@ -147,20 +192,16 @@ export function AuthorityConsoleView(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        crumbs={[{ label: copy.title, href: AUTHORITY_ROUTE }]}
-        title={copy.title}
+        crumbs={[{ label: copy.crumb, href: AUTHORITY_ROUTE }]}
+        title={copy.pageTitle}
         actions={
           owner && consoleData ? (
             <HairlineButton onClick={() => router.push(STOP_ROUTE)}>
-              {adoptionCopy.console.stopSomething}
+              {copy.stopSomething}
             </HairlineButton>
           ) : null
         }
       />
-
-      <p className="text-bhutanndi-muted m-0 max-w-[68ch] text-[14px] leading-[1.6]">
-        {copy.lead}
-      </p>
 
       {stale ? (
         <AuthAlert variant="danger" message={copy.stale} onDismiss={reload} />
@@ -192,89 +233,63 @@ export function AuthorityConsoleView(): React.JSX.Element {
 
       {consoleData ? (
         <>
-          <Panel padded={false}>
-            <DataTable
-              columns={copy.columns}
-              empty={{
-                icon: 'shieldCheck',
-                title: copy.emptyTitle,
-                message: copy.emptyMessage,
-              }}
-            >
-              {consoleData.entityTypes.length > 0
-                ? consoleData.entityTypes.map((type) => {
-                    const stage = stageOf(type)
-                    const canReview =
-                      owner &&
-                      stage.kind !== 'live' &&
-                      type.draftReady &&
-                      !type.objection
-                    return (
-                      <tr key={type.entityType}>
-                        <td className="font-medium capitalize">
-                          {type.entityTypeLabel}
-                        </td>
-                        <td>
-                          <RowStatus type={type} />
-                        </td>
-                        <td>
-                          <RowSummary type={type} />
-                        </td>
-                        <td>
-                          {canReview || (owner && type.objection) ? (
-                            <Link
-                              href={reviewRoute(type.entityType)}
-                              className="ndi-plainlink text-bhutanndi-accent inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap"
-                            >
-                              {stage.kind === 'stopped'
-                                ? copy.readAgain
-                                : copy.review}
-                              <Icon
-                                name="arrowRight"
-                                size={14}
-                                strokeWidth={2}
-                              />
-                            </Link>
-                          ) : null}
-                        </td>
-                      </tr>
-                    )
-                  })
-                : null}
-            </DataTable>
-            {consoleData.entityTypes.length > 0 && !anyLive ? (
-              <p className="text-bhutanndi-muted m-0 px-5 pb-5 text-[13.5px] leading-[1.6] min-[641px]:px-6">
-                {copy.emptyTitle} {copy.emptyMessage}
-              </p>
-            ) : null}
-          </Panel>
-
-          <Panel>
-            <div className="flex items-start gap-3">
-              <Icon
-                name={consoleData.ndiAccess === 'PRESENT' ? 'wallet' : 'info'}
-                size={18}
-                strokeWidth={1.8}
-                className="text-bhutanndi-accent mt-0.5 flex-none"
-              />
-              <div className="flex flex-col gap-2">
-                <StatusPill
-                  status={
-                    consoleData.ndiAccess === 'PRESENT' ? 'active' : 'paused'
-                  }
+          <section className="flex flex-col gap-3">
+            <SectionHeading>{copy.title}</SectionHeading>
+            <p className="text-bhutanndi-muted m-0 max-w-[68ch] text-[14px] leading-[1.6]">
+              {copy.lead}
+            </p>
+            <Panel padded={false}>
+              {consoleData.entityTypes.length > 0 ? (
+                <ul className="m-0 list-none p-0">
+                  {consoleData.entityTypes.map((type) => (
+                    <EntityTypeRow
+                      key={type.entityType}
+                      type={type}
+                      owner={owner}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState
+                  icon="shieldCheck"
+                  title={copy.emptyTitle}
+                  message={copy.emptyMessage}
                 />
-                <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
-                  {consoleData.ndiAccess === 'PRESENT'
-                    ? copy.ndiPresent
-                    : copy.ndiRemoved}
+              )}
+              {consoleData.entityTypes.length > 0 && !anyLive ? (
+                <p className="text-bhutanndi-muted border-bhutanndi-grid m-0 border-t px-5 py-4 text-[13.5px] leading-[1.6] min-[641px]:px-6">
+                  {copy.emptyTitle} {copy.emptyMessage}
                 </p>
-              </div>
-            </div>
-          </Panel>
+              ) : null}
+            </Panel>
+            <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
+              {NOTHING_UNVERIFIED}
+            </p>
+          </section>
 
-          <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
-            {NOTHING_UNVERIFIED}
-          </p>
+          <section className="border-bhutanndi-grid bg-bhutanndi-raised flex flex-col gap-3 rounded-[12px] border p-4 min-[641px]:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className={LABEL_CLASS}>{copy.ndiHeading}</span>
+              <StatusPill
+                status={
+                  consoleData.ndiAccess === 'PRESENT' ? 'active' : 'paused'
+                }
+              />
+            </div>
+            <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
+              {consoleData.ndiAccess === 'PRESENT'
+                ? copy.ndiPresent
+                : copy.ndiRemoved}
+            </p>
+            {owner && consoleData.ndiAccess === 'PRESENT' ? (
+              <HairlineButton
+                className="self-start"
+                onClick={() => router.push(PAUSE_NDI_ROUTE)}
+              >
+                {copy.removeNdi}
+              </HairlineButton>
+            ) : null}
+          </section>
         </>
       ) : null}
     </div>

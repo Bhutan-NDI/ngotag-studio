@@ -30,6 +30,7 @@ import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
+import { Icon } from '@/components/bhutanndi/ui/icons'
 import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
@@ -93,6 +94,11 @@ export function useAdoptionDraft(entityType: string): {
   return { state, setObjection, reload: () => void load() }
 }
 
+/** A small uppercase label, as the prototype heads each block. */
+function Kicker({ children }: { children: string }): React.JSX.Element {
+  return <h2 className={`${LABEL_CLASS} m-0`}>{children}</h2>
+}
+
 /** What the citizen is asked, as their wallet will show it. */
 export function RequestSummary({
   draft,
@@ -101,24 +107,15 @@ export function RequestSummary({
 }): React.JSX.Element {
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1.5">
-        <span className={LABEL_CLASS}>{copy.purposeLabel}</span>
-        <p className="text-bhutanndi-strong m-0 text-[15px] leading-[1.6]">
-          {draft.purpose}
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h2 className="font-display text-bhutanndi-strong m-0 text-[16px] font-semibold">
-          {copy.itemsHeading}
-        </h2>
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      <div className="flex flex-col gap-2.5">
+        <Kicker>{copy.itemsHeading}</Kicker>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {draft.items.map((item) => (
             <li
               key={item.label}
-              className="border-bhutanndi-subtle flex flex-col gap-1 border-t pt-3 first:border-t-0 first:pt-0"
+              className="border-bhutanndi-grid bg-bhutanndi-raised flex flex-col gap-1 rounded-[12px] border px-4 py-3"
             >
-              <span className="text-bhutanndi-body text-[14px] font-medium">
+              <span className="text-bhutanndi-strong text-[14px] font-medium">
                 {item.label}
               </span>
               <span className="text-bhutanndi-muted text-[13px] leading-[1.55]">
@@ -130,15 +127,18 @@ export function RequestSummary({
         </ul>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <h2 className="font-display text-bhutanndi-strong m-0 text-[16px] font-semibold">
-          {copy.containsHeading}
-        </h2>
-        <ul className="text-bhutanndi-body m-0 flex list-disc flex-col gap-1 pl-5 text-[14px] leading-[1.6]">
-          {draft.credentialContains.map((label) => (
-            <li key={label}>{label}</li>
-          ))}
-        </ul>
+      <div className="border-bhutanndi-grid bg-bhutanndi-raised flex flex-col gap-1.5 rounded-[12px] border px-4 py-3">
+        <Kicker>{copy.purposeLabel}</Kicker>
+        <p className="text-bhutanndi-strong m-0 text-[14.5px] leading-[1.6]">
+          “{draft.purpose}”
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Kicker>{copy.containsHeading}</Kicker>
+        <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
+          {draft.credentialContains.join(' · ')}
+        </p>
       </div>
     </div>
   )
@@ -298,17 +298,10 @@ function ReviewScreen({
     <div className="flex flex-col gap-6">
       <PageHeader
         crumbs={[
-          { label: adoptionCopy.console.title, href: AUTHORITY_ROUTE },
-          { label: copy.title },
+          { label: adoptionCopy.console.crumb, href: AUTHORITY_ROUTE },
+          { label: label.charAt(0).toUpperCase() + label.slice(1) },
         ]}
         title={copy.title}
-        actions={
-          state.kind === 'ready' ? (
-            <HairlineButton onClick={() => window.print()}>
-              {copy.print}
-            </HairlineButton>
-          ) : null
-        }
       />
 
       {notice ? (
@@ -341,24 +334,62 @@ function ReviewScreen({
 
       {state.kind === 'ready' ? (
         <>
-          <p className="text-bhutanndi-body m-0 max-w-[68ch] text-[15px] leading-[1.6]">
-            {copy.framing(state.draft.entityTypeLabel)}
-          </p>
-
           <Panel>
-            <RequestSummary draft={state.draft} />
-          </Panel>
+            <div className="flex flex-col gap-5">
+              <div className="flex max-w-[68ch] flex-col gap-2">
+                <p className="text-bhutanndi-body m-0 text-[15px] leading-[1.6]">
+                  {copy.framing(state.draft.entityTypeLabel)}
+                </p>
+                <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
+                  {copy.minimality}
+                </p>
+              </div>
 
-          <div className="text-bhutanndi-muted flex max-w-[68ch] flex-col gap-2 text-[13.5px] leading-[1.6]">
-            <p className="m-0">{copy.minimality}</p>
-            <p className="m-0">{copy.authorship}</p>
-            <p className="m-0">
-              {copy.provenance(
-                state.draft.agreementReference,
-                state.draft.draftedBy,
+              <RequestSummary draft={state.draft} />
+
+              <div className="text-bhutanndi-muted flex max-w-[68ch] flex-col gap-1 text-[13.5px] leading-[1.6]">
+                <p className="m-0">{copy.authorship}</p>
+                <p className="m-0">
+                  {copy.provenance(
+                    state.draft.agreementReference,
+                    state.draft.draftedBy,
+                  )}
+                </p>
+              </div>
+
+              {!owner ? (
+                <p className="text-bhutanndi-muted m-0 text-[13.5px]">
+                  {copy.readOnly}
+                </p>
+              ) : null}
+
+              {objecting ? null : (
+                <div className="border-bhutanndi-grid flex flex-wrap gap-3 border-t pt-5">
+                  {owner && !state.objection ? (
+                    <>
+                      <GradientButton
+                        onClick={() =>
+                          router.push(adoptRoute(state.draft.entityType))
+                        }
+                      >
+                        {copy.continue}
+                        <Icon name="arrowRight" size={15} strokeWidth={2} />
+                      </GradientButton>
+                      <HairlineButton onClick={() => setObjecting(true)}>
+                        {copy.object}
+                      </HairlineButton>
+                    </>
+                  ) : null}
+                  <HairlineButton onClick={() => window.print()}>
+                    {copy.print}
+                  </HairlineButton>
+                  <HairlineButton onClick={() => router.push(AUTHORITY_ROUTE)}>
+                    {copy.back}
+                  </HairlineButton>
+                </div>
               )}
-            </p>
-          </div>
+            </div>
+          </Panel>
 
           {state.objection ? (
             <Panel>
@@ -392,12 +423,6 @@ function ReviewScreen({
             </Panel>
           ) : null}
 
-          {!owner ? (
-            <p className="text-bhutanndi-muted m-0 text-[13.5px]">
-              {copy.readOnly}
-            </p>
-          ) : null}
-
           {owner && !state.objection && objecting ? (
             <Panel>
               <ObjectionForm
@@ -410,19 +435,6 @@ function ReviewScreen({
                 }}
               />
             </Panel>
-          ) : null}
-
-          {owner && !state.objection && !objecting ? (
-            <div className="flex flex-wrap gap-3">
-              <GradientButton
-                onClick={() => router.push(adoptRoute(state.draft.entityType))}
-              >
-                {copy.continue}
-              </GradientButton>
-              <HairlineButton onClick={() => setObjecting(true)}>
-                {copy.object}
-              </HairlineButton>
-            </div>
           ) : null}
         </>
       ) : null}

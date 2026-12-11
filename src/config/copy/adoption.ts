@@ -21,12 +21,19 @@ import type {
 export const NOTHING_UNVERIFIED =
   'None of these un-verifies a business. A business you’ve already confirmed stays confirmed.'
 
+/** "sole proprietorships", or "that type" while none is chosen. */
+function asType(entityType: string | null): string {
+  return entityType ? `${entityType}s` : 'that type'
+}
+
 export const adoptionCopy = {
   console: {
+    /** The page, as the prototype names it; SCR-ADO-03 is its "Live in your name" section. */
+    pageTitle: 'Your authority',
+    crumb: 'Authority',
     title: 'Live in your name',
     lead: 'Everything people are asked in your organisation’s name, and since when.',
     stopSomething: 'Stop something',
-    columns: ['Entity type', 'Status', 'What people are asked', ''],
     /** SCR-ADO-03 row summary (UC-18). */
     liveRow: (
       entityType: string,
@@ -58,6 +65,8 @@ export const adoptionCopy = {
     emptyTitle: 'Nothing is live in your name.',
     emptyMessage:
       'People can’t verify with you until you agree what they’ll be asked.',
+    ndiHeading: 'NDI’s access',
+    removeNdi: 'Remove NDI’s access',
     ndiPresent:
       'NDI’s service account can send the request you approved, in your name. Remove it and that stops immediately.',
     ndiRemoved:
@@ -77,10 +86,10 @@ export const adoptionCopy = {
     /** SCR-ADO-01 framing. */
     framing: (entityType: string): string =>
       `This is what a person will see in their NDI wallet when they ask to verify a ${entityType} with you.`,
-    purposeLabel: 'What they’re told it’s for',
-    itemsHeading: 'What they’ll be asked to show',
+    purposeLabel: 'Why, as their wallet shows it',
+    itemsHeading: 'They’ll be asked for',
     whyLabel: 'Why it’s needed',
-    containsHeading: 'What the credential contains',
+    containsHeading: 'What the credential will contain',
     minimality:
       'Each item is listed with why it’s needed to answer your question. If something here isn’t needed, say so — this doesn’t have to be agreed today.',
     authorship:
@@ -93,6 +102,7 @@ export const adoptionCopy = {
     continue: 'Continue to adopt',
     object: 'Raise an objection',
     print: 'Print',
+    back: 'Back',
     emptyTitle: 'There’s nothing to review yet.',
     emptyMessage: 'NDI is preparing it with you.',
     objectionScopeLabel: 'What does your objection cover?',
@@ -117,15 +127,15 @@ export const adoptionCopy = {
   adopt: {
     title: (entityType: string): string => `Adopt for ${entityType}`,
     lead: 'Adopting agrees three things together. Read them before you adopt.',
-    credentialHeading: 'What the credential contains',
+    credentialHeading: '1 · What the credential contains',
     schemaAddress: 'Its address',
     publishedLabel: 'Published',
     publishedBy: (by: string, at: string): string =>
       `Published by ${by} on ${at}`,
-    requestHeading: 'What people will be asked',
+    requestHeading: '2 · What people will be asked',
     requestVersion: (version: number): string =>
       `Version ${version} of what people are asked`,
-    accessHeading: 'Permission for NDI to ask in your name',
+    accessHeading: '3 · NDI’s permission',
     access:
       'NDI’s service account may send this request, in your name, for this entity type only. You can stop that at any time, without asking us.',
     /** SC 3.3.4 — the consequence, not "Are you sure?". */
@@ -158,12 +168,12 @@ export const adoptionCopy = {
       'NDI’s service account can no longer send requests in your name. What you’ve agreed stays agreed, and you can turn it back on.',
     /** Option B — A2 (UC-13). */
     stopTitle: 'Stop an entity type',
-    stopBody: (entityType: string): string =>
-      `New businesses can’t verify with you as ${entityType}s. Businesses already verified are not affected. Other entity types carry on.`,
+    stopBody: (entityType: string | null): string =>
+      `New businesses can’t verify with you as ${asType(entityType)}. Businesses already verified are not affected. Other entity types carry on.`,
     /** Option C — A1, first release: A2 then a new adoption (D19). */
     changeTitle: 'Change what people are asked',
-    changeBody: (entityType: string): string =>
-      `Stop this entity type and adopt a new version. New businesses can’t verify with you as ${entityType}s until you adopt it. The old version is kept as the record of what was asked before.`,
+    changeBody: (entityType: string | null): string =>
+      `Stop this entity type and adopt a new version. New businesses can’t verify with you as ${asType(entityType)} until you adopt it. The old version is kept as the record of what was asked before.`,
     anEntityType: 'an entity type',
     whatStops: 'What stops',
     whatContinues: 'What carries on',
@@ -177,7 +187,15 @@ export const adoptionCopy = {
     cancel: 'Cancel',
     chooseFirst: 'Choose what you want to stop.',
     chooseEntityType: 'Choose the entity type.',
-    confirmTitle: 'Check before you go on',
+    /** The confirmation's title restates the choice (SC 3.3.4). */
+    confirmTitle(choice: StopChoice, entityType: string): string {
+      if (choice === 'PAUSE_NDI') {
+        return 'Pause NDI’s access?'
+      }
+      return choice === 'STOP_ENTITY_TYPE'
+        ? `Stop ${entityType}s?`
+        : `Stop ${entityType}s and adopt a new version?`
+    },
     confirmAction: 'Yes, go ahead',
     confirmBack: 'Go back',
     successTitle: 'Done',
@@ -236,7 +254,7 @@ export const adoptionCopy = {
 /** SCR-ADO-04: what each option stops, what carries on, how to undo it. */
 export function stopOutcome(
   choice: StopChoice,
-  entityType: string,
+  entityType: string | null,
 ): { stops: string; continues: string; undo: string } {
   switch (choice) {
     case 'PAUSE_NDI':
@@ -249,14 +267,14 @@ export function stopOutcome(
       }
     case 'STOP_ENTITY_TYPE':
       return {
-        stops: `New businesses can’t verify with you as ${entityType}s.`,
+        stops: `New businesses can’t verify with you as ${asType(entityType)}.`,
         continues:
           'Businesses already verified are not affected. Your other entity types carry on.',
-        undo: `Adopt for ${entityType} again.`,
+        undo: `Adopt for ${entityType ?? 'that type'} again.`,
       }
     default:
       return {
-        stops: `New businesses can’t verify with you as ${entityType}s until you adopt the new version.`,
+        stops: `New businesses can’t verify with you as ${asType(entityType)} until you adopt the new version.`,
         continues:
           'Businesses already verified stay verified, recorded against the version in force at the time. Your other entity types carry on.',
         undo: 'Adopt the new version to start again.',

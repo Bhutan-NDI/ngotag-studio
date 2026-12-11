@@ -1,6 +1,7 @@
 import { Metadata } from 'next'
 import React from 'react'
 import { StopView } from '@/features/adoption/StopView'
+import { stopChoiceFromQuery } from '@/features/adoption/adoptionContract'
 
 export const metadata: Metadata = {
   title: 'Stop something',
@@ -8,6 +9,11 @@ export const metadata: Metadata = {
     'Pause NDI’s access, stop an entity type, or change what is asked.',
 }
 
-export default function Page(): React.JSX.Element {
-  return <StopView />
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ option?: string }>
+}): Promise<React.JSX.Element> {
+  const { option } = await searchParams
+  return <StopView initialChoice={stopChoiceFromQuery(option)} />
 }

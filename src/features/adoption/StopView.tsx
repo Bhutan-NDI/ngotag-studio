@@ -42,6 +42,7 @@ import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
+import { Icon } from '@/components/bhutanndi/ui/icons'
 import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
@@ -64,7 +65,7 @@ function titleOf(choice: StopChoice): string {
       : copy.changeTitle
 }
 
-function bodyOf(choice: StopChoice, entityType: string): string {
+function bodyOf(choice: StopChoice, entityType: string | null): string {
   return choice === 'PAUSE_NDI'
     ? copy.pauseBody
     : choice === 'STOP_ENTITY_TYPE'
@@ -83,6 +84,24 @@ const ARROWS: Record<string, 1 | -1> = {
   ArrowRight: 1,
   ArrowUp: -1,
   ArrowLeft: -1,
+}
+
+/** What stops, what carries on, and how to undo it. */
+function OutcomeList({
+  outcome,
+}: {
+  outcome: ReturnType<typeof stopOutcome>
+}): React.JSX.Element {
+  return (
+    <dl className="m-0 grid gap-x-4 gap-y-1 text-[13px] leading-[1.55] min-[641px]:grid-cols-[max-content_1fr]">
+      <dt className="text-bhutanndi-faint">{copy.whatStops}</dt>
+      <dd className="text-bhutanndi-body m-0">{outcome.stops}</dd>
+      <dt className="text-bhutanndi-faint">{copy.whatContinues}</dt>
+      <dd className="text-bhutanndi-body m-0">{outcome.continues}</dd>
+      <dt className="text-bhutanndi-faint">{copy.howToUndo}</dt>
+      <dd className="text-bhutanndi-body m-0">{outcome.undo}</dd>
+    </dl>
+  )
 }
 
 /**
@@ -104,7 +123,7 @@ function OptionCard({
 }: {
   choice: StopChoice
   console: AuthorityConsole
-  entityTypeLabel: string
+  entityTypeLabel: string | null
   checked: boolean
   readOnly: boolean
   tabbable: boolean
@@ -145,7 +164,7 @@ function OptionCard({
         }
       }}
       data-bhutanndi-panel="1"
-      className={`border-bhutanndi-grid relative flex flex-col gap-3 rounded-[16px] border p-5 outline-offset-2 min-[641px]:p-6 ${
+      className={`border-bhutanndi-grid relative flex flex-col gap-3 rounded-[12px] border p-4 outline-offset-2 min-[641px]:px-5 ${
         unavailable
           ? 'cursor-not-allowed opacity-60'
           : readOnly
@@ -176,7 +195,7 @@ function OptionCard({
         <div className="flex min-w-0 flex-col gap-2">
           <h2
             id={titleId}
-            className="font-display text-bhutanndi-strong m-0 text-[16px] font-semibold"
+            className="font-display text-bhutanndi-strong m-0 text-[15px] font-semibold"
           >
             {titleOf(choice)}
           </h2>
@@ -190,16 +209,9 @@ function OptionCard({
                   ? copy.ndiAlreadyPaused
                   : copy.noneLive}
               </p>
-            ) : (
-              <dl className="m-0 grid gap-x-4 gap-y-1 text-[13px] leading-[1.55] min-[641px]:grid-cols-[max-content_1fr]">
-                <dt className="text-bhutanndi-faint">{copy.whatStops}</dt>
-                <dd className="text-bhutanndi-body m-0">{outcome.stops}</dd>
-                <dt className="text-bhutanndi-faint">{copy.whatContinues}</dt>
-                <dd className="text-bhutanndi-body m-0">{outcome.continues}</dd>
-                <dt className="text-bhutanndi-faint">{copy.howToUndo}</dt>
-                <dd className="text-bhutanndi-body m-0">{outcome.undo}</dd>
-              </dl>
-            )}
+            ) : checked ? (
+              <OutcomeList outcome={outcome} />
+            ) : null}
           </div>
         </div>
       </div>
@@ -207,22 +219,25 @@ function OptionCard({
   )
 }
 
-function StopScreen(): React.JSX.Element {
+function StopScreen({
+  initialChoice,
+}: {
+  initialChoice: StopChoice | null
+}): React.JSX.Element {
   const cardRefs = useRef<(HTMLDivElement | null)[]>([])
   const { state, reload } = useAuthorityConsole()
   const { orgId, role } = useAuthorityAccess()
   const router = useRouter()
-  const [choice, setChoice] = useState<StopChoice | null>(null)
+  const [picked, setPicked] = useState<StopChoice | null>(initialChoice)
   const [entityType, setEntityType] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [working, setWorking] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
   const selectId = useId()
-  const groupLabelId = useId()
 
   const crumbs = [
-    { label: adoptionCopy.console.title, href: AUTHORITY_ROUTE },
+    { label: adoptionCopy.console.crumb, href: AUTHORITY_ROUTE },
     { label: copy.title },
   ]
 
@@ -265,7 +280,8 @@ function StopScreen(): React.JSX.Element {
         : null
   const live = data ? liveEntityTypes(data) : []
   const selected = live.find((t) => t.entityType === entityType) ?? null
-  const label = selected?.entityTypeLabel ?? copy.anEntityType
+  const chosenLabel = selected?.entityTypeLabel ?? null
+  const label = chosenLabel ?? copy.anEntityType
   const owner = role === 'owner'
 
   // One Tab stop for the options: the chosen one, else the first that can be chosen.
@@ -273,6 +289,8 @@ function StopScreen(): React.JSX.Element {
     (c) =>
       owner && data !== null && choiceAvailability(c, data) === 'available',
   )
+  // A choice that can't be made now (NDI already paused, not the owner) isn't shown as chosen.
+  const choice = picked && enabled[CHOICES.indexOf(picked)] ? picked : null
   const chosen = choice ? CHOICES.indexOf(choice) : -1
   const tabStop =
     chosen >= 0 && enabled[chosen] ? chosen : enabled.indexOf(true)
@@ -280,7 +298,7 @@ function StopScreen(): React.JSX.Element {
     if (!enabled[index]) {
       return
     }
-    setChoice(CHOICES[index])
+    setPicked(CHOICES[index])
     setError(null)
   }
 
@@ -323,7 +341,7 @@ function StopScreen(): React.JSX.Element {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader crumbs={crumbs} title={copy.title} />
+      <PageHeader crumbs={crumbs} title={copy.heading} />
 
       {state.kind === 'loading' ? <Loader /> : null}
 
@@ -347,7 +365,13 @@ function StopScreen(): React.JSX.Element {
 
       {data ? (
         <>
-          <p className="text-bhutanndi-body m-0 max-w-[68ch] text-[14.5px] leading-[1.6] font-medium">
+          <p className="border-bhutanndi-grid bg-bhutanndi-raised text-bhutanndi-body m-0 flex items-start gap-2.5 rounded-[12px] border px-4 py-3 text-[14px] leading-[1.6]">
+            <Icon
+              name="info"
+              size={15}
+              strokeWidth={2}
+              className="text-bhutanndi-muted mt-1 flex-none"
+            />
             {NOTHING_UNVERIFIED}
           </p>
 
@@ -365,73 +389,72 @@ function StopScreen(): React.JSX.Element {
             />
           ) : null}
 
-          <h2
-            id={groupLabelId}
-            className="font-display text-bhutanndi-strong m-0 text-[18px] font-semibold"
-          >
-            {copy.heading}
-          </h2>
-
-          <div
-            role="radiogroup"
-            aria-labelledby={groupLabelId}
-            aria-disabled={!owner}
-            className={`grid gap-4 ${owner ? '' : 'pointer-events-none'}`}
-          >
-            {CHOICES.map((c, index) => (
-              <OptionCard
-                key={c}
-                choice={c}
-                console={data}
-                entityTypeLabel={needsEntityType(c) ? label : copy.anEntityType}
-                checked={choice === c}
-                readOnly={!owner}
-                tabbable={index === tabStop}
-                cardRef={(element) => {
-                  cardRefs.current[index] = element
-                }}
-                onSelect={() => select(index)}
-                onArrow={(direction) => {
-                  const next = nextEnabledIndex(index, direction, enabled)
-                  select(next)
-                  cardRefs.current[next]?.focus()
-                }}
-              />
-            ))}
-          </div>
-
-          {owner && choice && needsEntityType(choice) ? (
-            <div className={`${FIELD_BLOCK_CLASS} max-w-[420px]`}>
-              <label htmlFor={selectId} className={LABEL_CLASS}>
-                {copy.whichEntityType}
-              </label>
-              <select
-                id={selectId}
-                className={`${FIELD_CLASS} h-12 capitalize`}
-                value={entityType}
-                onChange={(e) => {
-                  setEntityType(e.target.value)
-                  setError(null)
-                }}
+          <Panel>
+            <div className="flex flex-col gap-4">
+              <div
+                role="radiogroup"
+                aria-label={copy.heading}
+                aria-disabled={!owner}
+                className={`grid gap-3 ${owner ? '' : 'pointer-events-none'}`}
               >
-                <option value="">—</option>
-                {live.map((t) => (
-                  <option key={t.entityType} value={t.entityType}>
-                    {t.entityTypeLabel}
-                  </option>
+                {CHOICES.map((c, index) => (
+                  <OptionCard
+                    key={c}
+                    choice={c}
+                    console={data}
+                    entityTypeLabel={needsEntityType(c) ? chosenLabel : null}
+                    checked={choice === c}
+                    readOnly={!owner}
+                    tabbable={index === tabStop}
+                    cardRef={(element) => {
+                      cardRefs.current[index] = element
+                    }}
+                    onSelect={() => select(index)}
+                    onArrow={(direction) => {
+                      const next = nextEnabledIndex(index, direction, enabled)
+                      select(next)
+                      cardRefs.current[next]?.focus()
+                    }}
+                  />
                 ))}
-              </select>
-            </div>
-          ) : null}
+              </div>
 
-          {owner ? (
-            <div className="flex flex-wrap gap-3">
-              <GradientButton onClick={proceed}>{copy.continue}</GradientButton>
-              <HairlineButton onClick={() => router.push(AUTHORITY_ROUTE)}>
-                {copy.cancel}
-              </HairlineButton>
+              {owner && choice && needsEntityType(choice) ? (
+                <div className={`${FIELD_BLOCK_CLASS} max-w-[420px]`}>
+                  <label htmlFor={selectId} className={LABEL_CLASS}>
+                    {copy.whichEntityType}
+                  </label>
+                  <select
+                    id={selectId}
+                    className={`${FIELD_CLASS} h-12 capitalize`}
+                    value={entityType}
+                    onChange={(e) => {
+                      setEntityType(e.target.value)
+                      setError(null)
+                    }}
+                  >
+                    <option value="">—</option>
+                    {live.map((t) => (
+                      <option key={t.entityType} value={t.entityType}>
+                        {t.entityTypeLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              {owner ? (
+                <div className="border-bhutanndi-grid flex flex-wrap gap-3 border-t pt-5">
+                  <GradientButton onClick={proceed}>
+                    {copy.continue}
+                  </GradientButton>
+                  <HairlineButton onClick={() => router.push(AUTHORITY_ROUTE)}>
+                    {copy.cancel}
+                  </HairlineButton>
+                </div>
+              ) : null}
             </div>
-          ) : null}
+          </Panel>
         </>
       ) : null}
 
@@ -441,11 +464,18 @@ function StopScreen(): React.JSX.Element {
       >
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{copy.confirmTitle}</DialogTitle>
+            <DialogTitle>
+              {choice ? copy.confirmTitle(choice, label) : null}
+            </DialogTitle>
             <DialogDescription>
               {choice ? stopConfirmation(choice, label) : null}
             </DialogDescription>
           </DialogHeader>
+          {choice ? (
+            <div className="border-bhutanndi-grid rounded-[12px] border px-4 py-3">
+              <OutcomeList outcome={stopOutcome(choice, chosenLabel)} />
+            </div>
+          ) : null}
           <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
             {NOTHING_UNVERIFIED}
           </p>
@@ -472,8 +502,12 @@ function StopScreen(): React.JSX.Element {
  * confirms with the consequence restated. Option C stops the entity type
  * and sends the officer to review the next version (EW-FLOW5-SD/D19).
  */
-export function StopView(): React.JSX.Element {
+export function StopView({
+  initialChoice = null,
+}: {
+  initialChoice?: StopChoice | null
+}): React.JSX.Element {
   const { orgId } = useAuthorityAccess()
   // A new organisation starts the screen afresh: no choice carried over from the last one.
-  return <StopScreen key={orgId} />
+  return <StopScreen key={orgId} initialChoice={initialChoice} />
 }

@@ -105,6 +105,13 @@ export const liveEntityTypes = (console: AuthorityConsole): EntityTypeState[] =>
 /** SCR-ADO-04: the three options, FLOW-ORG-03 A3, A2 and A1. */
 export type StopChoice = 'PAUSE_NDI' | 'STOP_ENTITY_TYPE' | 'CHANGE_REQUEST'
 
+/** SCR-ADO-04 — `?option=pause` arrives from the console's "Remove NDI's access". */
+export function stopChoiceFromQuery(
+  option: string | undefined,
+): StopChoice | null {
+  return option === 'pause' ? 'PAUSE_NDI' : null
+}
+
 /** Whether an option applies, and why not when it doesn't. */
 export type ChoiceAvailability =
   | 'available'
