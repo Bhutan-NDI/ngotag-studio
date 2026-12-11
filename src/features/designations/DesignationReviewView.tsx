@@ -188,6 +188,7 @@ function ReviewBody({
     <div className="flex flex-col gap-6 p-6">
       <PageHeader
         crumbs={[
+          { label: designationCopy.list.group },
           { label: designationCopy.list.crumb, href: DESIGNATIONS_ROUTE },
           { label: organisation },
         ]}
@@ -371,15 +372,19 @@ function ReviewBody({
                   )}
                 </>
               ) : null}
-              <HairlineButton
-                type="button"
-                disabled={busy !== null}
-                onClick={() => setMode('withdrawing')}
-              >
-                {stage === 'AWAITING_APPROVAL'
-                  ? copy.withdrawIt
-                  : copy.withdraw}
-              </HairlineButton>
+              {/* Before approval only the proposer takes it back; anyone else
+                  refuses it. */}
+              {stage !== 'AWAITING_APPROVAL' || mine ? (
+                <HairlineButton
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => setMode('withdrawing')}
+                >
+                  {stage === 'AWAITING_APPROVAL'
+                    ? copy.withdrawIt
+                    : copy.withdraw}
+                </HairlineButton>
+              ) : null}
               {mine && stage === 'AWAITING_APPROVAL' ? (
                 <span
                   id="approve-unavailable"

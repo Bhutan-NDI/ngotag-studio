@@ -137,7 +137,7 @@ export function DesignationsListView(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-6 p-6">
       <PageHeader
-        crumbs={[{ label: copy.crumb }]}
+        crumbs={[{ label: copy.group }, { label: copy.crumb }]}
         title={copy.title}
         actions={
           <GradientButton

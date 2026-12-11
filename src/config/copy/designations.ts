@@ -74,6 +74,8 @@ export const designationCopy = {
 
   /** The administrator's list: every pending item reachable, never only by email. */
   list: {
+    /** The group the administrator pages sit under, as the prototype has it. */
+    group: 'NDI administration',
     crumb: 'Designations',
     title: 'Designations',
     intro:
@@ -239,6 +241,9 @@ export const designationCopy = {
     contactNdi: 'Contact NDI',
     alreadyDecided:
       'This has already been decided. Reload to see where it stands.',
+    /** The proposal names a different organisation from the one being viewed. */
+    notYours:
+      'This proposal is for a different organisation. Switch to the organisation it names to decide on it.',
     /** NDI hasn't approved the proposal yet, so there is nothing to decide. */
     notReadyTitle: 'This isn’t ready for you yet',
     notReadyMessage:

@@ -177,6 +177,7 @@ export function ProposeDesignationView(): React.JSX.Element {
   }
 
   const crumbs = [
+    { label: designationCopy.list.group },
     { label: designationCopy.list.crumb, href: DESIGNATIONS_ROUTE },
     { label: copy.crumb },
   ]

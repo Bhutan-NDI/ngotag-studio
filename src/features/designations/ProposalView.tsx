@@ -63,7 +63,7 @@ function ProposalBody({
   designation: Designation
   onChange: (next: Designation) => void
 }): React.JSX.Element {
-  const { role } = useMockPreview()
+  const { role, organisationId } = useMockPreview()
   const suffix = usePreviewSuffix()
   const [mode, setMode] = useState<Mode>('idle')
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null)
@@ -219,6 +219,10 @@ function ProposalBody({
               {copy.continue}
             </Link>
           </p>
+        ) : designation.organisation.id !== organisationId ? (
+          // Sample data: the real check is against the signed-in account's
+          // organisations, once there is one.
+          <p className={note}>{copy.notYours}</p>
         ) : role !== 'OWNER' ? (
           // Disabled with the reason, in place of the controls.
           <p className={note}>{copy.notOwner(designation.ownerName)}</p>
