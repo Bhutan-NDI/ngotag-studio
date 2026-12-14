@@ -70,7 +70,7 @@ export const adoptionCopy = {
     ndiPresent:
       'NDI’s service account can send the request you approved, in your name. Remove it and that stops immediately.',
     ndiRemoved:
-      'NDI’s service account can no longer send in your name. Your designation and what you’ve agreed are unchanged, and you can turn it back on.',
+      'NDI’s service account can no longer send in your name. Your designation and what you’ve agreed are unchanged. Ask NDI to turn it back on.',
     unavailableTitle: 'Your organisation isn’t designated',
     unavailableMessage:
       'This page shows what an authority has agreed people will be asked. Your organisation has no designation, so there is nothing here.',
@@ -165,7 +165,7 @@ export const adoptionCopy = {
     /** Option A — A3. The option most often wanted (UC-12). */
     pauseTitle: 'Pause NDI’s access',
     pauseBody:
-      'NDI’s service account can no longer send requests in your name. What you’ve agreed stays agreed, and you can turn it back on.',
+      'NDI’s service account can no longer send requests in your name. What you’ve agreed stays agreed. Ask NDI to turn it back on.',
     /** Option B — A2 (UC-13). */
     stopTitle: 'Stop an entity type',
     stopBody: (entityType: string | null): string =>
@@ -179,7 +179,7 @@ export const adoptionCopy = {
     whatContinues: 'What carries on',
     howToUndo: 'How to undo it',
     ndiAlreadyPaused:
-      'NDI’s access is already paused. You can turn it back on from what’s live in your name.',
+      'NDI’s access is already paused. Ask NDI to turn it back on.',
     noneLive:
       'Nothing is live in your name, so there’s no entity type to stop.',
     whichEntityType: 'Which entity type?',
@@ -263,7 +263,8 @@ export function stopOutcome(
           'NDI’s service account can no longer send requests in your name, for any entity type.',
         continues:
           'What you’ve agreed stays agreed. Businesses already verified stay verified.',
-        undo: 'Turn NDI’s access back on from what’s live in your name.',
+        // A4 (turning it back on from the console) isn't built yet; until it is, NDI does it.
+        undo: 'Ask NDI to turn it back on.',
       }
     case 'STOP_ENTITY_TYPE':
       return {

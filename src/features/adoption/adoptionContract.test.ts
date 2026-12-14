@@ -253,6 +253,19 @@ describe('authorityRole', () => {
 })
 
 describe('adoption copy', () => {
+  it('sends the officer to NDI to undo a pause until A4 is built', () => {
+    expect(stopOutcome('PAUSE_NDI', null).undo).toBe(
+      'Ask NDI to turn it back on.',
+    )
+    for (const text of [
+      adoptionCopy.console.ndiRemoved,
+      adoptionCopy.stop.pauseBody,
+      adoptionCopy.stop.ndiAlreadyPaused,
+    ]) {
+      expect(text).toMatch(/Ask NDI to turn it back on\.$/)
+    }
+  })
+
   it('restates the choice in the stop confirmation title', () => {
     expect(
       adoptionCopy.stop.confirmTitle('STOP_ENTITY_TYPE', 'sole proprietorship'),
