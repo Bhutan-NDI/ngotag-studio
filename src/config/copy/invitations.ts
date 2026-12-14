@@ -84,6 +84,12 @@ export const invitationCopy = {
     alreadyLive:
       'An invitation to this address is already open. It is on the pending list.',
     goToPending: 'Go to pending invitations',
+    /** The pop-up that confirms what happened to the invitation just sent. */
+    sentQueuedTitle: 'Waiting for a second administrator',
+    sentDeliveredTitle: 'Invitation sent',
+    sentNotDeliveredTitle: 'Recorded, but not delivered',
+    alreadyLiveTitle: 'Already invited',
+    inviteAnother: 'Invite someone else',
     /** "Correct the address": the original is cancelled only once this exists. */
     correctingNotice:
       'You’re correcting an invitation. The original is cancelled once this one is sent. The new one may need another administrator’s approval.',
@@ -164,7 +170,7 @@ export const invitationCopy = {
     title: 'Invitations',
     lead: 'Agency and administrator invitations, and where each one stands.',
     invite: 'Invite someone',
-    columns: ['Invited', 'For', 'Status', 'Sent', 'Expires', ''],
+    columns: ['Invited', 'For', 'Status', 'Sent', 'Expires', 'Actions'],
     emptyTitle: 'No one is waiting on an invitation',
     emptyMessage: 'Invitations you send appear here until they are accepted.',
     /** E8 */
@@ -181,8 +187,10 @@ export const invitationCopy = {
     sendReply: 'Send reply',
     replySent: 'Reply sent.',
     /** E16 */
-    refused: (approver: string, reason: string): string =>
-      `${approver} did not approve this: ${reason}`,
+    refusedHeading: 'Another administrator did not approve this.',
+    refusedReasonLabel: 'Reason:',
+    /** The accessible name of a row's actions menu button. */
+    actionsFor: (address: string): string => `Actions for ${address}`,
     resend: 'Resend',
     resent: 'Sent again.',
     revoke: 'Cancel invitation',

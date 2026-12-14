@@ -1,6 +1,13 @@
 'use client'
 
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
   FIELD_BLOCK_CLASS,
   FIELD_CLASS,
   LABEL_CLASS,
@@ -32,6 +39,7 @@ import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { Icon } from '@/components/bhutanndi/ui/icons'
 import Loader from '@/components/Loader'
+import { MoreHorizontal } from 'lucide-react'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { StatusPill } from '@/components/bhutanndi/ui/StatusPill'
@@ -173,14 +181,16 @@ function InvitationRow({
             </span>
           ) : null}
           {invitation.status === 'REJECTED' && invitation.rejectReason ? (
-            <span
-              className="text-[12.5px]"
-              style={{ color: 'var(--bhutanndi-text-danger)' }}
-            >
-              {copy.refused(
-                invitationCopy.anotherAdmin,
-                invitation.rejectReason,
-              )}
+            <span className="flex flex-col gap-0.5 text-[12.5px]">
+              <span style={{ color: 'var(--bhutanndi-text-danger)' }}>
+                {copy.refusedHeading}
+              </span>
+              <span className="text-bhutanndi-body">
+                <span className="text-bhutanndi-faint">
+                  {copy.refusedReasonLabel}
+                </span>{' '}
+                {invitation.rejectReason}
+              </span>
             </span>
           ) : null}
           {invitation.infoRequest ? (
@@ -270,57 +280,73 @@ function InvitationRow({
           : formatDate(invitation.expiresAt)}
       </td>
       <td>
-        {live && !actionsOff && !confirming && !replying ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            {isMine && awaitingReply ? (
-              <HairlineButton
+        {live &&
+        !actionsOff &&
+        !confirming &&
+        !replying &&
+        (canResend || canCancel || (isMine && awaitingReply)) ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
                 type="button"
                 disabled={busy}
-                onClick={() => setReplying(true)}
+                aria-label={copy.actionsFor(invitation.email)}
+                className="ndi-hairline-btn text-bhutanndi-body inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-transparent bg-transparent"
               >
-                {copy.replyLabel}
-              </HairlineButton>
-            ) : null}
-            {canResend ? (
-              <HairlineButton
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(
-                    () => resendInvitation(invitation.id),
-                    copy.resent,
-                    undefined,
-                    (sent) => {
-                      if (sent?.delivered === false) {
-                        return copy.notDelivered(invitation.email)
-                      }
-                      return null
-                    },
-                  )
-                }
-              >
-                {copy.resend}
-              </HairlineButton>
-            ) : null}
-            {canCancel ? (
-              <>
-                <HairlineButton
-                  type="button"
-                  disabled={busy}
-                  onClick={onCorrect}
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            {/* Above the fixed top bar (z-60), so a row near the top of the
+                list doesn't open its menu behind it. */}
+            <DropdownMenuContent align="end" className="z-[70]">
+              {isMine && awaitingReply ? (
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onSelect={() => setReplying(true)}
                 >
-                  {copy.correctAddress}
-                </HairlineButton>
-                <HairlineButton
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setConfirming('revoke')}
+                  {copy.replyLabel}
+                </DropdownMenuItem>
+              ) : null}
+              {canResend ? (
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onSelect={() =>
+                    void run(
+                      () => resendInvitation(invitation.id),
+                      copy.resent,
+                      undefined,
+                      (sent) => {
+                        if (sent?.delivered === false) {
+                          return copy.notDelivered(invitation.email)
+                        }
+                        return null
+                      },
+                    )
+                  }
                 >
-                  {copy.revoke}
-                </HairlineButton>
-              </>
-            ) : null}
-          </div>
+                  {copy.resend}
+                </DropdownMenuItem>
+              ) : null}
+              {canCancel ? (
+                <>
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onSelect={onCorrect}
+                  >
+                    {copy.correctAddress}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    variant="destructive"
+                    onSelect={() => setConfirming('revoke')}
+                  >
+                    {copy.revoke}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : null}
       </td>
     </tr>

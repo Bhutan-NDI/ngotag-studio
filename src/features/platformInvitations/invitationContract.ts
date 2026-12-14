@@ -89,6 +89,13 @@ export interface CreateInvitationResult {
   delivered?: boolean
 }
 
+/** What SCR-INV-01 tells the admin about an invitation just sent or queued. */
+export interface SentOutcome {
+  tone: 'success' | 'danger'
+  title: string
+  message: string
+}
+
 /** GET /platform/organisation-invitations (PR #159): one page, newest first. */
 export interface InvitationPage {
   totalItems: number
