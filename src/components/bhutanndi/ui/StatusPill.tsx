@@ -48,6 +48,9 @@ const STATUS_TONE: Record<string, Tone> = {
   'no longer valid': 'negative',
   accepted: 'positive',
   active: 'positive',
+  // Authority console (src/config/copy/adoption.ts).
+  live: 'positive',
+  paused: 'warning',
   verified: 'positive',
   valid: 'positive',
   completed: 'positive',
