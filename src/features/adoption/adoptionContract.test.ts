@@ -7,12 +7,10 @@ import {
   createLatestRequest,
   earlierVersionsOf,
   liveEntityTypes,
-  needsEntityType,
   nextEnabledIndex,
   readableEntityType,
   reloadsAfterAdoptFailure,
   stageOf,
-  stopChoiceFromQuery,
 } from './adoptionContract'
 import {
   NOTHING_UNVERIFIED,
@@ -69,24 +67,13 @@ describe('stageOf', () => {
 describe('choiceAvailability', () => {
   const live = consoleWith([type('A', [version(1, 'ACTIVE')]), type('B', [])])
 
-  it('offers every option while something is live and NDI has access', () => {
+  it('offers the options while something is live', () => {
     expect(liveEntityTypes(live).map((t) => t.entityType)).toEqual(['A'])
-    expect(choiceAvailability('PAUSE_NDI', live)).toBe('available')
-    expect(choiceAvailability('STOP_ENTITY_TYPE', live)).toBe('available')
-    expect(choiceAvailability('CHANGE_REQUEST', live)).toBe('available')
+    expect(choiceAvailability(live)).toBe('available')
   })
 
-  it('says why an option is out', () => {
-    const none = consoleWith([type('B', [])], 'REMOVED')
-    expect(choiceAvailability('PAUSE_NDI', none)).toBe('ndi-already-paused')
-    expect(choiceAvailability('STOP_ENTITY_TYPE', none)).toBe('none-live')
-    expect(choiceAvailability('CHANGE_REQUEST', none)).toBe('none-live')
-  })
-
-  it('asks for an entity type only for B and C', () => {
-    expect(needsEntityType('PAUSE_NDI')).toBe(false)
-    expect(needsEntityType('STOP_ENTITY_TYPE')).toBe(true)
-    expect(needsEntityType('CHANGE_REQUEST')).toBe(true)
+  it('says why the options are out when nothing is live', () => {
+    expect(choiceAvailability(consoleWith([type('B', [])]))).toBe('none-live')
   })
 })
 
@@ -230,16 +217,6 @@ describe('createLatestRequest', () => {
   })
 })
 
-describe('stopChoiceFromQuery', () => {
-  it('preselects pausing NDI from the console link', () => {
-    expect(stopChoiceFromQuery('pause')).toBe('PAUSE_NDI')
-  })
-  it('preselects nothing otherwise', () => {
-    expect(stopChoiceFromQuery(undefined)).toBeNull()
-    expect(stopChoiceFromQuery('stop')).toBeNull()
-  })
-})
-
 describe('authorityRole', () => {
   it('never treats an NDI admin as the authority owner', () => {
     expect(authorityRole(['owner', 'ALLOW_VERIFIER'], true)).toBe('ndi-admin')
@@ -253,16 +230,12 @@ describe('authorityRole', () => {
 })
 
 describe('adoption copy', () => {
-  it('sends the officer to NDI to undo a pause until A4 is built', () => {
-    expect(stopOutcome('PAUSE_NDI', null).undo).toBe(
-      'Ask NDI to turn it back on.',
-    )
+  it('promises no way to turn NDI’s access back on until A4 is built', () => {
     for (const text of [
+      adoptionCopy.console.ndiPresent,
       adoptionCopy.console.ndiRemoved,
-      adoptionCopy.stop.pauseBody,
-      adoptionCopy.stop.ndiAlreadyPaused,
     ]) {
-      expect(text).toMatch(/Ask NDI to turn it back on\.$/)
+      expect(text).not.toMatch(/back on|turn it|ask NDI|remove it/i)
     }
   })
 
@@ -275,11 +248,7 @@ describe('adoption copy', () => {
   const words = /\b(revoke|endorse|schema|proof request|DID)\b/i
 
   it('restates what carries on in every stop confirmation', () => {
-    for (const choice of [
-      'PAUSE_NDI',
-      'STOP_ENTITY_TYPE',
-      'CHANGE_REQUEST',
-    ] as const) {
+    for (const choice of ['STOP_ENTITY_TYPE', 'CHANGE_REQUEST'] as const) {
       expect(stopConfirmation(choice, 'partnership')).toContain(
         stopOutcome(choice, 'partnership').continues,
       )
@@ -300,13 +269,11 @@ describe('adoption copy', () => {
       ...Object.values(adoptionCopy.console).filter(
         (v): v is string => typeof v === 'string',
       ),
-      ...(['PAUSE_NDI', 'STOP_ENTITY_TYPE', 'CHANGE_REQUEST'] as const).flatMap(
-        (c) => [
-          stopConfirmation(c, 'partnership'),
-          stopDone(c, 'partnership'),
-          ...Object.values(stopOutcome(c, 'partnership')),
-        ],
-      ),
+      ...(['STOP_ENTITY_TYPE', 'CHANGE_REQUEST'] as const).flatMap((c) => [
+        stopConfirmation(c, 'partnership'),
+        stopDone(c, 'partnership'),
+        ...Object.values(stopOutcome(c, 'partnership')),
+      ]),
     ]
     texts.forEach((text) => expect(text).not.toMatch(words))
   })

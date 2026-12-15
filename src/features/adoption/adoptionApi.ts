@@ -8,7 +8,6 @@ import { axiosGet, axiosPost } from '@/services/apiRequests'
 import {
   isAdoptionMocked,
   mockAdopt,
-  mockPauseNdiAccess,
   mockRaiseObjection,
   mockReadConsole,
   mockReadDraft,
@@ -88,7 +87,8 @@ export function adoptEntityType(
 }
 
 /**
- * SCR-ADO-04 — option B (A2), or option C's first half (A1): the adoption
+ * SCR-ADO-04 — stop an entity type (A2), or the first half of changing what
+ * people are asked (A1): the adoption
  * set moves to WITHDRAWN. `prepareNextVersion` asks NDI for the next draft.
  *
  * For integration: NDI may not have drafted that next version when the
@@ -106,16 +106,6 @@ export function stopEntityType(
         `${base(orgId)}/adoptions/${encodeURIComponent(entityType)}/withdraw`,
         { prepareNextVersion },
       )
-}
-
-/**
- * SCR-ADO-04 — option A (A3): one control with removing the service account
- * in the members list (FLOW-ORG-02 E8, EW-FLOW5-SD §4.4).
- */
-export function pauseNdiAccess(orgId: string): Promise<ApiResult<null>> {
-  return isAdoptionMocked
-    ? mockPauseNdiAccess()
-    : post(`${base(orgId)}/ndi-access/pause`)
 }
 
 /** SCR-ADO-01 — A5. `entityType` null is a general objection. */

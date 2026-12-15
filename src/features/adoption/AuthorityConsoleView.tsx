@@ -2,7 +2,6 @@
 
 import {
   AUTHORITY_ROUTE,
-  PAUSE_NDI_ROUTE,
   STOP_ROUTE,
   formatAdoptionDate,
   reviewRoute,
@@ -169,7 +168,8 @@ function SectionHeading({ children }: { children: string }): React.JSX.Element {
  * SCR-ADO-03 — "Live in your name", laid out as the prototype's "Your
  * authority" page: every entity type in the designation, what is adopted and
  * since when, and NDI's access. Stopping starts from "Stop something"
- * (SCR-ADO-04); turning NDI's access back on (A4) and the designation itself
+ * (SCR-ADO-04); removing and restoring NDI's access (A3, A4) and the
+ * designation itself
  * belong to the SCR-DSG-05 region of this page and aren't built here.
  */
 export function AuthorityConsoleView(): React.JSX.Element {
@@ -281,14 +281,6 @@ export function AuthorityConsoleView(): React.JSX.Element {
                 ? copy.ndiPresent
                 : copy.ndiRemoved}
             </p>
-            {owner && consoleData.ndiAccess === 'PRESENT' ? (
-              <HairlineButton
-                className="self-start"
-                onClick={() => router.push(PAUSE_NDI_ROUTE)}
-              >
-                {copy.removeNdi}
-              </HairlineButton>
-            ) : null}
           </section>
         </>
       ) : null}

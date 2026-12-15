@@ -102,35 +102,21 @@ export function stageOf(state: EntityTypeState): EntityTypeStage {
 export const liveEntityTypes = (console: AuthorityConsole): EntityTypeState[] =>
   console.entityTypes.filter((t) => stageOf(t).kind === 'live')
 
-/** SCR-ADO-04: the three options, FLOW-ORG-03 A3, A2 and A1. */
-export type StopChoice = 'PAUSE_NDI' | 'STOP_ENTITY_TYPE' | 'CHANGE_REQUEST'
-
-/** SCR-ADO-04 — `?option=pause` arrives from the console's "Remove NDI's access". */
-export function stopChoiceFromQuery(
-  option: string | undefined,
-): StopChoice | null {
-  return option === 'pause' ? 'PAUSE_NDI' : null
-}
+/**
+ * SCR-ADO-04: FLOW-ORG-03 A2 and A1, each on one entity type. Pausing NDI's
+ * access (A3) is left out until restoring it (A4) ships with it, on the
+ * authority console (SCR-DSG-05): without A4 a pause can't be undone.
+ */
+export type StopChoice = 'STOP_ENTITY_TYPE' | 'CHANGE_REQUEST'
 
 /** Whether an option applies, and why not when it doesn't. */
-export type ChoiceAvailability =
-  | 'available'
-  | 'ndi-already-paused'
-  | 'none-live'
+export type ChoiceAvailability = 'available' | 'none-live'
 
 export function choiceAvailability(
-  choice: StopChoice,
   console: AuthorityConsole,
 ): ChoiceAvailability {
-  if (choice === 'PAUSE_NDI') {
-    return console.ndiAccess === 'REMOVED' ? 'ndi-already-paused' : 'available'
-  }
   return liveEntityTypes(console).length > 0 ? 'available' : 'none-live'
 }
-
-/** Options B and C act on one entity type; A acts on the whole organisation. */
-export const needsEntityType = (choice: StopChoice): boolean =>
-  choice !== 'PAUSE_NDI'
 
 /*
  * PROPOSED error codes, in the body's `error` field as the platform's

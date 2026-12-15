@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   mockAdopt,
-  mockPauseNdiAccess,
   mockRaiseObjection,
   mockReadConsole,
   mockReadDraft,
@@ -56,13 +55,6 @@ describe('adoption mock', () => {
       [2, 'ACTIVE'],
       [1, 'WITHDRAWN'],
     ])
-  })
-
-  it('pausing NDI leaves adoptions as they are', async () => {
-    expect((await mockPauseNdiAccess()).ok).toBe(true)
-    const after = await consoleNow()
-    expect(after.ndiAccess).toBe('REMOVED')
-    expect(after.entityTypes[0].versions[0].status).toBe('ACTIVE')
   })
 
   it('holds adoption while an objection is open', async () => {

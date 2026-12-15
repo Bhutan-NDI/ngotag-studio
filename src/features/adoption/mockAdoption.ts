@@ -294,16 +294,6 @@ export async function mockStopEntityType(
   return { ok: true, value: stopped }
 }
 
-export async function mockPauseNdiAccess(): Promise<ApiResult<null>> {
-  await delay()
-  const s = store()
-  if (currentAdoptionScenario() === 'offline') {
-    return { ok: false, failure: { kind: 'network' } }
-  }
-  s.ndiAccess = 'REMOVED'
-  return { ok: true, value: null }
-}
-
 export async function mockRaiseObjection(
   entityType: string | null,
   note: string,

@@ -66,11 +66,11 @@ export const adoptionCopy = {
     emptyMessage:
       'People can’t verify with you until you agree what they’ll be asked.',
     ndiHeading: 'NDI’s access',
-    removeNdi: 'Remove NDI’s access',
+    /** Only whether NDI's access is on: removing and restoring it come later, together (A3, A4). */
     ndiPresent:
-      'NDI’s service account can send the request you approved, in your name. Remove it and that stops immediately.',
+      'NDI’s service account can send the request you approved, in your name.',
     ndiRemoved:
-      'NDI’s service account can no longer send in your name. Your designation and what you’ve agreed are unchanged. Ask NDI to turn it back on.',
+      'NDI’s service account can no longer send requests in your name. Your designation and what you’ve agreed are unchanged.',
     unavailableTitle: 'Your organisation isn’t designated',
     unavailableMessage:
       'This page shows what an authority has agreed people will be asked. Your organisation has no designation, so there is nothing here.',
@@ -162,10 +162,6 @@ export const adoptionCopy = {
   stop: {
     title: 'Stop something',
     heading: 'What do you want to stop?',
-    /** Option A — A3. The option most often wanted (UC-12). */
-    pauseTitle: 'Pause NDI’s access',
-    pauseBody:
-      'NDI’s service account can no longer send requests in your name. What you’ve agreed stays agreed. Ask NDI to turn it back on.',
     /** Option B — A2 (UC-13). */
     stopTitle: 'Stop an entity type',
     stopBody: (entityType: string | null): string =>
@@ -178,8 +174,6 @@ export const adoptionCopy = {
     whatStops: 'What stops',
     whatContinues: 'What carries on',
     howToUndo: 'How to undo it',
-    ndiAlreadyPaused:
-      'NDI’s access is already paused. Ask NDI to turn it back on.',
     noneLive:
       'Nothing is live in your name, so there’s no entity type to stop.',
     whichEntityType: 'Which entity type?',
@@ -189,9 +183,6 @@ export const adoptionCopy = {
     chooseEntityType: 'Choose the entity type.',
     /** The confirmation's title restates the choice (SC 3.3.4). */
     confirmTitle(choice: StopChoice, entityType: string): string {
-      if (choice === 'PAUSE_NDI') {
-        return 'Pause NDI’s access?'
-      }
       return choice === 'STOP_ENTITY_TYPE'
         ? `Stop ${entityType}s?`
         : `Stop ${entityType}s and adopt a new version?`
@@ -257,15 +248,6 @@ export function stopOutcome(
   entityType: string | null,
 ): { stops: string; continues: string; undo: string } {
   switch (choice) {
-    case 'PAUSE_NDI':
-      return {
-        stops:
-          'NDI’s service account can no longer send requests in your name, for any entity type.',
-        continues:
-          'What you’ve agreed stays agreed. Businesses already verified stay verified.',
-        // A4 (turning it back on from the console) isn't built yet; until it is, NDI does it.
-        undo: 'Ask NDI to turn it back on.',
-      }
     case 'STOP_ENTITY_TYPE':
       return {
         stops: `New businesses can’t verify with you as ${asType(entityType)}.`,
@@ -290,8 +272,6 @@ export function stopConfirmation(
 ): string {
   const { continues } = stopOutcome(choice, entityType)
   switch (choice) {
-    case 'PAUSE_NDI':
-      return `You’re about to pause NDI’s access, so it can no longer send requests in your name. ${continues}`
     case 'STOP_ENTITY_TYPE':
       return `You’re about to stop ${entityType}s, so new businesses can’t verify with you as one. ${continues}`
     default:
@@ -299,11 +279,9 @@ export function stopConfirmation(
   }
 }
 
-/** SCR-ADO-04 success, FLOW-ORG-03 A2 and A3 as UX-EW-02 §3.5 words them. */
+/** SCR-ADO-04 success, FLOW-ORG-03 A2 and A1 as UX-EW-02 §3.5 words them. */
 export function stopDone(choice: StopChoice, entityType: string): string {
   switch (choice) {
-    case 'PAUSE_NDI':
-      return 'NDI’s service account can no longer send requests in your name. What you’ve agreed stays agreed.'
     case 'STOP_ENTITY_TYPE':
       return `New verifications for ${entityType} have stopped. Businesses already verified are not affected. Your other entity types carry on.`
     default:

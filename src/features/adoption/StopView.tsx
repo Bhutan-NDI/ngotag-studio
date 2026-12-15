@@ -12,7 +12,6 @@ import {
   choiceAvailability,
   classifyAdoptionFailure,
   liveEntityTypes,
-  needsEntityType,
   nextEnabledIndex,
 } from './adoptionContract'
 import {
@@ -36,7 +35,6 @@ import {
   stopOutcome,
 } from '@/config/copy/adoption'
 import React, { useId, useRef, useState } from 'react'
-import { pauseNdiAccess, stopEntityType } from './adoptionApi'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
@@ -46,31 +44,22 @@ import { Icon } from '@/components/bhutanndi/ui/icons'
 import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
+import { stopEntityType } from './adoptionApi'
 import { useRouter } from 'next/navigation'
 
 const copy = adoptionCopy.stop
 
-/** Option A is first: it is the one most often wanted (UC-12). */
-const CHOICES: StopChoice[] = [
-  'PAUSE_NDI',
-  'STOP_ENTITY_TYPE',
-  'CHANGE_REQUEST',
-]
+/** Pausing NDI's access is left out until restoring it ships (see StopChoice). */
+const CHOICES: StopChoice[] = ['STOP_ENTITY_TYPE', 'CHANGE_REQUEST']
 
 function titleOf(choice: StopChoice): string {
-  return choice === 'PAUSE_NDI'
-    ? copy.pauseTitle
-    : choice === 'STOP_ENTITY_TYPE'
-      ? copy.stopTitle
-      : copy.changeTitle
+  return choice === 'STOP_ENTITY_TYPE' ? copy.stopTitle : copy.changeTitle
 }
 
 function bodyOf(choice: StopChoice, entityType: string | null): string {
-  return choice === 'PAUSE_NDI'
-    ? copy.pauseBody
-    : choice === 'STOP_ENTITY_TYPE'
-      ? copy.stopBody(entityType)
-      : copy.changeBody(entityType)
+  return choice === 'STOP_ENTITY_TYPE'
+    ? copy.stopBody(entityType)
+    : copy.changeBody(entityType)
 }
 
 interface Done {
@@ -131,8 +120,7 @@ function OptionCard({
   onSelect: () => void
   onArrow: (direction: 1 | -1) => void
 }): React.JSX.Element {
-  const availability = choiceAvailability(choice, data)
-  const unavailable = availability !== 'available'
+  const unavailable = choiceAvailability(data) !== 'available'
   const disabled = unavailable || readOnly
   const outcome = stopOutcome(choice, entityTypeLabel)
   const titleId = useId()
@@ -205,9 +193,7 @@ function OptionCard({
             </p>
             {unavailable ? (
               <p className="text-bhutanndi-muted m-0 text-[13px] leading-[1.55]">
-                {availability === 'ndi-already-paused'
-                  ? copy.ndiAlreadyPaused
-                  : copy.noneLive}
+                {copy.noneLive}
               </p>
             ) : checked ? (
               <OutcomeList outcome={outcome} />
@@ -219,16 +205,12 @@ function OptionCard({
   )
 }
 
-function StopScreen({
-  initialChoice,
-}: {
-  initialChoice: StopChoice | null
-}): React.JSX.Element {
+function StopScreen(): React.JSX.Element {
   const cardRefs = useRef<(HTMLDivElement | null)[]>([])
   const { state, reload } = useAuthorityConsole()
   const { orgId, role } = useAuthorityAccess()
   const router = useRouter()
-  const [picked, setPicked] = useState<StopChoice | null>(initialChoice)
+  const [picked, setPicked] = useState<StopChoice | null>(null)
   const [entityType, setEntityType] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -285,11 +267,10 @@ function StopScreen({
   const owner = role === 'owner'
 
   // One Tab stop for the options: the chosen one, else the first that can be chosen.
-  const enabled = CHOICES.map(
-    (c) =>
-      owner && data !== null && choiceAvailability(c, data) === 'available',
-  )
-  // A choice that can't be made now (NDI already paused, not the owner) isn't shown as chosen.
+  const canChoose =
+    owner && data !== null && choiceAvailability(data) === 'available'
+  const enabled = CHOICES.map(() => canChoose)
+  // A choice that can't be made now (nothing live after a reload) isn't shown as chosen.
   const choice = picked && enabled[CHOICES.indexOf(picked)] ? picked : null
   const chosen = choice ? CHOICES.indexOf(choice) : -1
   const tabStop =
@@ -307,7 +288,7 @@ function StopScreen({
       setError(copy.chooseFirst)
       return
     }
-    if (needsEntityType(choice) && !selected) {
+    if (!selected) {
       setError(copy.chooseEntityType)
       return
     }
@@ -320,10 +301,11 @@ function StopScreen({
       return
     }
     setWorking(true)
-    const result =
-      choice === 'PAUSE_NDI'
-        ? await pauseNdiAccess(orgId)
-        : await stopEntityType(orgId, entityType, choice === 'CHANGE_REQUEST')
+    const result = await stopEntityType(
+      orgId,
+      entityType,
+      choice === 'CHANGE_REQUEST',
+    )
     setWorking(false)
     setConfirming(false)
     if (result.ok) {
@@ -402,7 +384,7 @@ function StopScreen({
                     key={c}
                     choice={c}
                     console={data}
-                    entityTypeLabel={needsEntityType(c) ? chosenLabel : null}
+                    entityTypeLabel={chosenLabel}
                     checked={choice === c}
                     readOnly={!owner}
                     tabbable={index === tabStop}
@@ -419,7 +401,7 @@ function StopScreen({
                 ))}
               </div>
 
-              {owner && choice && needsEntityType(choice) ? (
+              {owner && choice ? (
                 <div className={`${FIELD_BLOCK_CLASS} max-w-[420px]`}>
                   <label htmlFor={selectId} className={LABEL_CLASS}>
                     {copy.whichEntityType}
@@ -503,12 +485,8 @@ function StopScreen({
  * confirms with the consequence restated. Option C stops the entity type
  * and sends the officer to review the next version (EW-FLOW5-SD/D19).
  */
-export function StopView({
-  initialChoice = null,
-}: {
-  initialChoice?: StopChoice | null
-}): React.JSX.Element {
+export function StopView(): React.JSX.Element {
   const { orgId } = useAuthorityAccess()
   // A new organisation starts the screen afresh: no choice carried over from the last one.
-  return <StopScreen key={orgId} initialChoice={initialChoice} />
+  return <StopScreen key={orgId} />
 }
