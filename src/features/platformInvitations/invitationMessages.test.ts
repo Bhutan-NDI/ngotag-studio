@@ -1,5 +1,15 @@
-import { confirmIdentityHref, returnPathOf } from './invitationMessages'
+import type {
+  CreateInvitationResult,
+  InvitationStatus,
+  OrganisationInvitation,
+} from './invitationContract'
+import {
+  confirmIdentityHref,
+  returnPathOf,
+  sentOutcome,
+} from './invitationMessages'
 import { describe, expect, it } from 'vitest'
+import { invitationCopy } from '@/config/copy/invitations'
 
 const query = (href: string): URLSearchParams =>
   new URL(href, 'https://studio.test').searchParams
@@ -38,5 +48,72 @@ describe('confirmIdentityHref', () => {
     expect(query(confirmIdentityHref('/x', 'accept')).get('action')).toBe(
       'accept-invitation',
     )
+  })
+})
+
+describe('sentOutcome', () => {
+  const copy = invitationCopy.invite
+  const invitation = (status: InvitationStatus): OrganisationInvitation => ({
+    id: 'inv-1',
+    createDateTime: '2026-12-10T00:00:00.000Z',
+    createdBy: 'admin-1',
+    kind: 'ORGANISATION',
+    email: 'someone@example.com',
+    status,
+    orgName: 'Some Org',
+    registrationNumber: null,
+    purpose: 'FOUNDATIONAL_ISSUER',
+    purposeNote: null,
+    requiresApproval: status === 'PENDING_APPROVAL',
+    approvedBy: null,
+    approvedAt: null,
+    approvalDeadline: null,
+    rejectedBy: null,
+    rejectedAt: null,
+    rejectReason: null,
+    infoRequestedBy: null,
+    infoRequestedAt: null,
+    infoRequest: null,
+    infoRespondedAt: null,
+    infoResponse: null,
+    issuedByRoot: false,
+    sentAt: null,
+    lastSentAt: null,
+    expiresAt: null,
+    acceptedAt: null,
+    declinedAt: null,
+    revokedAt: null,
+    voidedAt: null,
+  })
+  const result = (
+    over: Partial<CreateInvitationResult> & { status?: InvitationStatus } = {},
+  ): CreateInvitationResult => {
+    const { status = 'PENDING', ...rest } = over
+    return { invitation: invitation(status), created: true, ...rest }
+  }
+
+  it('says an open invitation already exists', () => {
+    const out = sentOutcome(result({ created: false }))
+    expect(out.title).toBe(copy.alreadyLiveTitle)
+    expect(out.tone).toBe('success')
+  })
+
+  it('says it is waiting for a second administrator', () => {
+    const out = sentOutcome(result({ status: 'PENDING_APPROVAL' }))
+    expect(out.title).toBe(copy.sentQueuedTitle)
+    expect(out.message).toBe(copy.sentQueued)
+  })
+
+  it('says it was sent', () => {
+    const out = sentOutcome(result({ delivered: true }))
+    expect(out.title).toBe(copy.sentDeliveredTitle)
+    expect(out.tone).toBe('success')
+  })
+
+  it('says it was recorded but not delivered, as a warning', () => {
+    const out = sentOutcome(result({ delivered: false }))
+    expect(out.title).toBe(copy.sentNotDeliveredTitle)
+    expect(out.tone).toBe('danger')
+    expect(out.message).toBe(copy.sentNotDelivered('someone@example.com'))
   })
 })

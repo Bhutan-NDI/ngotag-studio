@@ -16,7 +16,7 @@ import { MockPreview, useMockPreview, usePreviewSuffix } from './MockPreview'
 import React, { useState } from 'react'
 import { acceptDesignation, declineDesignation } from './designationApi'
 
-import { AUTHORITY_ROUTE } from './AuthorityConsoleView'
+import { AUTHORITY_ROUTE } from './DesignationAuthoritySection'
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { DetailList } from '@/components/bhutanndi/ui/DetailList'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'

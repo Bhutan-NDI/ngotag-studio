@@ -5,7 +5,9 @@ import { notFound } from 'next/navigation'
  * default. The sidebar hides their links, and each designation route calls
  * `requireDesignations` so a typed address doesn't reach it either. Routes
  * under /authority call it one by one, not through a layout, so the adoption
- * screens that share the prefix are not switched off with it.
+ * screens that share the prefix are not switched off with it. The page at
+ * /authority is the adoption console's: it includes the designation section
+ * only while `DESIGNATIONS_ENABLED` is on.
  */
 export const DESIGNATIONS_ENABLED =
   process.env.NEXT_PUBLIC_DESIGNATIONS_ENABLED === 'true'

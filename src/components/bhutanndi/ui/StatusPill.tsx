@@ -47,7 +47,6 @@ const STATUS_TONE: Record<string, Tone> = {
   'finishing set-up': 'pending',
   'waiting for you': 'pending',
   designated: 'positive',
-  live: 'positive',
   withdrawn: 'negative',
   stopped: 'warning',
   // Agency and administrator invitations (src/config/copy/invitations.ts).
@@ -58,6 +57,9 @@ const STATUS_TONE: Record<string, Tone> = {
   'no longer valid': 'negative',
   accepted: 'positive',
   active: 'positive',
+  // Authority console (src/config/copy/adoption.ts).
+  live: 'positive',
+  paused: 'warning',
   verified: 'positive',
   valid: 'positive',
   completed: 'positive',

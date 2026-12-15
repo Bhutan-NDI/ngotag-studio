@@ -1,21 +1,25 @@
 import React, { Suspense } from 'react'
 
-import { AuthorityConsoleView } from '@/features/designations/AuthorityConsoleView'
+import { AuthorityConsoleView } from '@/features/adoption/AuthorityConsoleView'
+import { DESIGNATIONS_ENABLED } from '@/features/designations/designationsFlag'
+import { DesignationAuthoritySection } from '@/features/designations/DesignationAuthoritySection'
 import { Metadata } from 'next'
-import { requireDesignations } from '@/features/designations/designationsFlag'
 
 export const metadata: Metadata = {
   title: 'Your authority',
-  description: 'What you are designated for, and what NDI can do in your name.',
+  description: 'Everything people are asked in your organisation’s name.',
 }
 
 export default function Page(): React.JSX.Element {
-  // Until the adoption console (#61) owns this page and this view becomes a
-  // section of it, the designation console is gated on its own.
-  requireDesignations()
   return (
-    <Suspense fallback={null}>
+    <div className="flex flex-col gap-6">
       <AuthorityConsoleView />
-    </Suspense>
+      {/* The designation region (SCR-DSG-05): sample data, behind its flag. */}
+      {DESIGNATIONS_ENABLED ? (
+        <Suspense fallback={null}>
+          <DesignationAuthoritySection />
+        </Suspense>
+      ) : null}
+    </div>
   )
 }

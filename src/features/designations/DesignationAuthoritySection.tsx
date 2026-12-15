@@ -26,7 +26,6 @@ import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import Link from 'next/link'
 import Loader from '@/components/Loader'
-import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { StatusPill } from '@/components/bhutanndi/ui/StatusPill'
 import { designationCopy } from '@/config/copy/designations'
@@ -305,10 +304,11 @@ function PendingCard({
 }
 
 /**
- * The authority console, as far as designation goes (SCR-DSG-05). The
- * adoption region (SCR-ADO-03) joins it on the same page later.
+ * The designation region of the authority console (SCR-DSG-05). It sits on
+ * /authority under the adoption region (SCR-ADO-03), which owns the page, and
+ * shows only while the designations flag is on.
  */
-export function AuthorityConsoleView(): React.JSX.Element {
+export function DesignationAuthoritySection(): React.JSX.Element {
   const { organisationId, role } = useMockPreview()
   const state = useDesignationList()
   const isOwner = role === 'OWNER'
@@ -316,7 +316,6 @@ export function AuthorityConsoleView(): React.JSX.Element {
   const mine = (state.data ?? []).filter(
     (item) => item.organisation.id === organisationId,
   )
-  const organisationName = mine[0]?.organisation.name ?? ''
   const waiting = mine.filter((i) => stageOf(i) === 'AWAITING_AUTHORITY')
   const standing = mine.filter((i) =>
     ['AWAITING_ACTIVATION', 'ACTIVE'].includes(stageOf(i)),
@@ -326,14 +325,7 @@ export function AuthorityConsoleView(): React.JSX.Element {
   const visible = waiting.length + standing.length + ended.length
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <PageHeader
-        crumbs={[
-          ...(organisationName ? [{ label: organisationName }] : []),
-          { label: designationCopy.nav.authority },
-        ]}
-        title={copy.title}
-      />
+    <div className="flex flex-col gap-6">
       <MockPreview showSelectors />
 
       {state.loading && !state.data ? (
