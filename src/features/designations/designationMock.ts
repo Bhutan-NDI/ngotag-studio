@@ -39,13 +39,21 @@ const company: ScopePair = {
   credentialType: 'Business Registration',
 }
 
+/** DUMMY: the official NDI agreed with, taken to be the organisation's owner. */
+const officialOf = (name: string): Designation['official'] => ({
+  name,
+  email: `${name.toLowerCase().replace(/\s+/g, '.')}@example.bt`,
+})
+
 function make(
   partial: Partial<Designation> &
     Pick<Designation, 'id' | 'organisation' | 'scope' | 'status'>,
 ): Designation {
+  const ownerName = partial.ownerName ?? 'Karma Wangchuk'
   return {
     kind: 'E',
-    ownerName: 'Karma Wangchuk',
+    official: officialOf(ownerName),
+    ownerName,
     legalBasis: 'Its functions under the establishing order (sample)',
     legalReference: 'Order ref. 2026/14 (sample)',
     proposedBy: OTHER_ADMIN,

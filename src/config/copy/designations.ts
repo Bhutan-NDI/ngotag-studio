@@ -47,6 +47,7 @@ export const designationCopy = {
   common: {
     organisation: 'Organisation',
     legalIdentity: 'Legal identity',
+    official: 'Official',
     willConfirm: 'Will confirm',
     youWouldConfirm: 'You would confirm',
     legalBasis: 'Legal basis',
@@ -110,6 +111,14 @@ export const designationCopy = {
     organisationHelp:
       'An organisation already on the platform. Its own officer will be asked to accept.',
     organisationPlaceholder: 'Choose an organisation',
+    officialLabel: 'The authority’s official',
+    officialHelp: (organisation: string): string =>
+      `Who at ${organisation} will take it over? Use the name and email agreed with them. When this is approved, they’re invited to become the owner, and every other account in the organisation, your team’s included, becomes a member.`,
+    officialNameLabel: 'Name',
+    officialEmailLabel: 'Email',
+    officialNameRequired: 'Enter the official’s name.',
+    officialEmailRequired: 'Enter the official’s email address.',
+    officialEmailInvalid: 'Enter an email address, like name@agency.gov.bt.',
     scopeLabel: 'It will confirm',
     heldBy: (authority: string, entityType: string): string =>
       `${authority} is already the foundational issuer for ${entityType}. Replacing it isn’t supported yet.`,

@@ -22,6 +22,7 @@ import {
   type Designation,
   type DesignationResult,
   MOCK_SELF_ID,
+  type Official,
   type ScopeOption,
   type ScopePair,
   isProposer,
@@ -56,6 +57,8 @@ const allPass = (): ActivationCheck[] =>
 
 export interface ProposeInput {
   organisationId: string
+  /** Kind E: the official NDI agreed with, invited as owner on approval. */
+  official: Official
   scope: ScopePair[]
   legalBasis: string
   legalReference: string
@@ -112,6 +115,8 @@ export async function proposeDesignation(
       makeDesignation({
         id: `dsg-new-${Date.now()}`,
         organisation,
+        official: input.official,
+        ownerName: input.official.name,
         scope: input.scope,
         legalBasis: input.legalBasis,
         legalReference: input.legalReference,
