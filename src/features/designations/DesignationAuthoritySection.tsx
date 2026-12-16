@@ -4,7 +4,6 @@ import {
   type Designation,
   type DesignationResult,
   type Person,
-  entityTypesOf,
   entityTypesText,
   scopeText,
   shortDate,
@@ -75,17 +74,13 @@ function NdiAccessRegion({
   return (
     <section
       className="border-bhutanndi-grid flex flex-col gap-2.5 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-4 py-4"
-      aria-label={copy.ndiHeading}
+      aria-label={copy.ndiChangeHeading}
     >
+      {/* Whether NDI's access is on is the console's "NDI's access" block
+          above; this is only where it is changed. */}
       <p className="text-bhutanndi-faint font-bhutanndi-mono m-0 text-[10px] tracking-[0.16em] uppercase">
-        {copy.ndiHeading}
+        {copy.ndiChangeHeading}
       </p>
-      <p className={body}>{removed ? copy.ndiRemoved : copy.ndiPresent}</p>
-      {removed && designation.ndiAccessChangedAt ? (
-        <p className="text-bhutanndi-faint m-0 text-[12.5px]">
-          {shortDate(designation.ndiAccessChangedAt)}
-        </p>
-      ) : null}
       {message ? (
         <p role="status" className="text-bhutanndi-body m-0 text-[13.5px]">
           {message}
@@ -132,40 +127,6 @@ function NdiAccessRegion({
         </div>
       )}
     </section>
-  )
-}
-
-/** One entity type, and whether anything is live for it (SCR-ADO-03's rows). */
-function LiveRow({
-  entityType,
-  live,
-}: {
-  entityType: string
-  live: boolean
-}): React.JSX.Element {
-  return (
-    <li className="border-bhutanndi-grid flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3.5">
-      <span className="flex flex-col gap-0.5">
-        <span className="text-bhutanndi-strong text-[14px] font-semibold">
-          {entityType}
-        </span>
-        <span className="text-bhutanndi-faint text-[12.5px]">
-          {live ? copy.live : copy.notAdopted}
-        </span>
-      </span>
-      <span className="flex flex-wrap items-center gap-3">
-        <StatusPill
-          status={
-            live
-              ? copy.live.toLowerCase()
-              : designationCopy.notLive.toLowerCase()
-          }
-        />
-        <HairlineButton type="button" disabled title={copy.adoptSoon}>
-          {copy.adopt}
-        </HairlineButton>
-      </span>
-    </li>
   )
 }
 
@@ -253,26 +214,6 @@ function DesignationCard({
           ) : null}
         </div>
       </Panel>
-
-      {active ? (
-        <Panel>
-          <div className="relative z-[4] flex flex-col gap-4">
-            <h2 className={h2}>{copy.liveHeading}</h2>
-            {designation.adoptedEntityTypes.length === 0 ? (
-              <p className={body}>{copy.emptyMessage}</p>
-            ) : null}
-            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-              {entityTypesOf(designation.scope).map((entityType) => (
-                <LiveRow
-                  key={entityType}
-                  entityType={entityType}
-                  live={designation.adoptedEntityTypes.includes(entityType)}
-                />
-              ))}
-            </ul>
-          </div>
-        </Panel>
-      ) : null}
     </>
   )
 }

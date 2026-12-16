@@ -330,11 +330,7 @@ export const designationCopy = {
     pendingMessage: (organisation: string, entityTypes: string): string =>
       `NDI has proposed that ${organisation} act as the authority that confirms ${entityTypes}.`,
     pendingOpen: 'Review it',
-    ndiHeading: 'NDI’s access',
-    ndiPresent:
-      'NDI’s service account can send the request you approved, in your name. Remove it and that stops immediately.',
-    ndiRemoved:
-      'NDI’s service account can no longer send in your name. Your designation and what you’ve agreed are unchanged, and you can turn it back on.',
+    ndiChangeHeading: 'Change NDI’s access',
     removeAccess: 'Remove NDI’s access',
     removeConfirmTitle: 'Remove NDI’s access?',
     removeConfirm:
@@ -354,13 +350,6 @@ export const designationCopy = {
     stoppedUnavailable: (organisation: string): string =>
       `${organisation} is no longer available, so requests in its name are refused. Its designation is unchanged.`,
     stoppedAction: 'Put the previous issuing identity back, or contact NDI.',
-    liveHeading: 'Live in your name',
-    emptyMessage:
-      'You’re designated, but nothing is live in your name yet. People can’t verify with you until you agree what they’ll be asked.',
-    notAdopted: 'Not live — nothing adopted yet.',
-    live: 'Live',
-    adopt: 'Review and adopt',
-    adoptSoon: 'Coming with the adoption screens.',
     notOwner: (owner: string): string =>
       `Only the owner of your organisation can change this. That is ${owner}.`,
     none: 'Your organisation has no designation.',

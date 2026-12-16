@@ -62,15 +62,9 @@ function iconFor(name?: string): IconName {
 const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
   { label: 'Invitations', href: '/invitations', icon: 'mail' },
   { label: 'Developer settings', href: '/developers-setting', icon: 'key' },
-  ...(DESIGNATIONS_ENABLED
-    ? [
-        {
-          label: 'Authority',
-          href: '/authority',
-          icon: 'certificate' as IconName,
-        },
-      ]
-    : []),
+  // The authority console. Its adoption region is always there; the
+  // designation region joins it only while the designations flag is on.
+  { label: 'Authority', href: '/authority', icon: 'certificate' },
 ]
 
 // Platform admins only: agency and administrator invitations (FLOW-ONB-02).
