@@ -115,6 +115,7 @@ export function InviteFormView({
   const [purposeNote, setPurposeNote] = useState(
     prefill.get('purposeNote') ?? '',
   )
+  const [legalBasis, setLegalBasis] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<InvitationProblem | null>(null)
@@ -122,6 +123,8 @@ export function InviteFormView({
   const [sentTo, setSentTo] = useState('')
 
   const isOrganisation = !isAdminPage
+  // Only this purpose creates a designation, so only it carries a legal basis.
+  const isFoundational = isOrganisation && purpose === 'FOUNDATIONAL_ISSUER'
   const approval = needsApproval(kind, purpose, isRoot)
   const namedCustodians = custodians.map((c) => c.trim()).filter(Boolean)
 
@@ -138,6 +141,9 @@ export function InviteFormView({
     }
     if (isOrganisation && !purpose) {
       errors.purpose = copy.purposeRequired
+    }
+    if (isFoundational && !legalBasis.trim()) {
+      errors.legalBasis = copy.legalBasisRequired
     }
     if (isRoot && namedCustodians.length === 0) {
       errors.custodians = copy.custodiansRequired
@@ -164,6 +170,7 @@ export function InviteFormView({
         registrationNumber: registrationNumber.trim() || undefined,
         purpose: purpose || undefined,
         purposeNote: purposeNote.trim() || undefined,
+        legalBasis: isFoundational ? legalBasis.trim() : undefined,
       }
     } else if (isRoot) {
       draft = {
@@ -220,6 +227,7 @@ export function InviteFormView({
     setRegistrationNumber('')
     setPurpose('')
     setPurposeNote('')
+    setLegalBasis('')
     setCustodians([''])
     setRootReason('')
     setFieldErrors({})
@@ -385,6 +393,8 @@ export function InviteFormView({
                 onPurpose={setPurpose}
                 purposeNote={purposeNote}
                 onPurposeNote={setPurposeNote}
+                legalBasis={legalBasis}
+                onLegalBasis={setLegalBasis}
                 errors={fieldErrors}
               />
             ) : (

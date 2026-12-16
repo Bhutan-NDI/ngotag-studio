@@ -5,8 +5,8 @@ import {
   FIELD_CLASS,
   LABEL_CLASS,
 } from '@/components/bhutanndi/ui/formStyles'
+import { type InvitationPurpose, MAX_LEGAL_BASIS } from './invitationContract'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
-import { type InvitationPurpose } from './invitationContract'
 import React from 'react'
 import { invitationCopy } from '@/config/copy/invitations'
 
@@ -131,6 +131,8 @@ interface OrganisationFieldsProps {
   onPurpose: (next: InvitationPurpose) => void
   purposeNote: string
   onPurposeNote: (next: string) => void
+  legalBasis: string
+  onLegalBasis: (next: string) => void
   errors: Record<string, string>
 }
 
@@ -144,6 +146,8 @@ export function OrganisationFields({
   onPurpose,
   purposeNote,
   onPurposeNote,
+  legalBasis,
+  onLegalBasis,
   errors,
 }: OrganisationFieldsProps): React.JSX.Element {
   return (
@@ -202,6 +206,25 @@ export function OrganisationFields({
         ))}
         <FieldError message={errors.purpose} />
       </fieldset>
+
+      {purpose === 'FOUNDATIONAL_ISSUER' ? (
+        <label className={FIELD_BLOCK_CLASS}>
+          <span className={LABEL_CLASS}>{copy.legalBasisLabel}</span>
+          <textarea
+            rows={3}
+            value={legalBasis}
+            maxLength={MAX_LEGAL_BASIS}
+            placeholder={copy.legalBasisPlaceholder}
+            onChange={(e) => onLegalBasis(e.target.value)}
+            aria-invalid={Boolean(errors.legalBasis)}
+            className={`${FIELD_CLASS} py-3`}
+          />
+          <span className="text-bhutanndi-faint text-[12px]">
+            {copy.legalBasisHelper}
+          </span>
+          <FieldError message={errors.legalBasis} />
+        </label>
+      ) : null}
 
       <label className={FIELD_BLOCK_CLASS}>
         <span className={LABEL_CLASS}>{copy.purposeNoteLabel}</span>

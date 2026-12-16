@@ -88,6 +88,11 @@ export const invitationCopy = {
         note: 'Registers as a business. No second administrator is needed.',
       },
     },
+    legalBasisLabel: 'Legal basis',
+    legalBasisHelper:
+      'The law or order that gives it this role, with its reference. The approver sees this.',
+    legalBasisPlaceholder:
+      'For example, the licensing of businesses under the Ministry’s mandate, NDI/DSG/2026/002',
     purposeNoteLabel: 'What it will issue — for the approver',
     purposeNoteHelper: 'Optional. The approver sees this.',
     summaryHeading: 'What this invitation does',
@@ -143,6 +148,7 @@ export const invitationCopy = {
     emailInvalid: 'Enter an email address, like name@agency.gov.bt.',
     orgNameRequired: 'Enter the organisation’s name.',
     purposeRequired: 'Choose what it is being brought on for.',
+    legalBasisRequired: 'State the legal basis.',
     notAllowed:
       'Only platform administrators can invite agencies and administrators.',
     /** Root account (S9, P8) — Kind A only, custodians named, reason optional. */
@@ -395,6 +401,8 @@ export const invitationCopy = {
       'This invitation has changed since you opened it. Refresh to see where it stands.',
     invalid:
       'Some details are missing or not valid. Check the form and try again.',
+    scopeTooMany:
+      'A designation can name at most 10 credential types. Remove some and try again.',
     offline:
       'You’re offline or the platform can’t be reached. Nothing was changed — try again.',
     unavailable:

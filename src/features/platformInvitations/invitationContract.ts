@@ -153,6 +153,15 @@ export const isLastPage = (
     : page.items.length < requestedSize
 }
 
+/** One (entity type, credential type) pair of a designation's scope (platform #192). */
+export interface DesignationScopeItem {
+  entityType: string
+  credentialType: string
+}
+
+/** The platform's limit on the legal basis text (platform #192). */
+export const MAX_LEGAL_BASIS = 2000
+
 export interface CreateInvitationInput {
   kind: InvitationKind
   email: string
@@ -160,6 +169,13 @@ export interface CreateInvitationInput {
   registrationNumber?: string
   purpose?: InvitationPurpose
   purposeNote?: string
+  /**
+   * FOUNDATIONAL_ISSUER only, and required there (platform #192): the
+   * invitation creates the designation, so what it covers and its legal basis
+   * are approved with it. The platform refuses both for any other purpose.
+   */
+  legalBasis?: string
+  scope?: DesignationScopeItem[]
   /** Root-issued Kind A only (S9, S10): the custodians present, and a reason if given. */
   rootCustodians?: string[]
   rootReason?: string
@@ -184,6 +200,7 @@ export const INVITATION_ERROR = {
   NOT_FOUND: 'INVITATION_NOT_FOUND',
   WRONG_STATE: 'INVITATION_WRONG_STATE',
   INVALID_REQUEST: 'INVITATION_INVALID_REQUEST',
+  SCOPE_TOO_MANY_CREDENTIAL_TYPES: 'INVITATION_SCOPE_TOO_MANY_CREDENTIAL_TYPES',
 } as const
 
 export type InvitationErrorKey = keyof typeof INVITATION_ERROR
