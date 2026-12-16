@@ -2,7 +2,6 @@
 
 import {
   type Designation,
-  type DesignationResult,
   type Person,
   entityTypesText,
   scopeText,
@@ -10,22 +9,15 @@ import {
   stageOf,
 } from './designationContract'
 import { MockPreview, useMockPreview, usePreviewSuffix } from './MockPreview'
-import React, { useState } from 'react'
-import {
-  ReasonlessConfirm,
-  StageBadge,
-  messageFor,
-  personName,
-} from './DesignationParts'
-import { removeNdiAccess, restoreNdiAccess } from './designationApi'
+import { StageBadge, personName } from './DesignationParts'
 
 import { DetailList } from '@/components/bhutanndi/ui/DetailList'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
-import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import Link from 'next/link'
 import Loader from '@/components/Loader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
+import React from 'react'
 import { StatusPill } from '@/components/bhutanndi/ui/StatusPill'
 import { designationCopy } from '@/config/copy/designations'
 import { useDesignationList } from './useDesignations'
@@ -40,105 +32,11 @@ const h2 = 'font-display text-bhutanndi-strong m-0 text-[16px] font-semibold'
 const note =
   'border-bhutanndi-grid text-bhutanndi-body m-0 rounded-xl border px-4 py-3 text-[13.5px] leading-[1.55]'
 
-/** NDI's service account: named, its capability stated, its removal offered here. */
-function NdiAccessRegion({
-  designation,
-  isOwner,
-  onChange,
-}: {
-  designation: Designation
-  isOwner: boolean
-  onChange: (next: Designation) => void
-}): React.JSX.Element {
-  const [confirming, setConfirming] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
-  const removed = designation.ndiAccess === 'REMOVED'
-
-  const run = async (
-    call: () => Promise<DesignationResult<Designation>>,
-    done: string,
-  ): Promise<void> => {
-    setBusy(true)
-    const result = await call()
-    setBusy(false)
-    if (!result.ok) {
-      setMessage(messageFor(result.problem))
-      return
-    }
-    setConfirming(false)
-    setMessage(done)
-    onChange(result.value)
-  }
-
-  return (
-    <section
-      className="border-bhutanndi-grid flex flex-col gap-2.5 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-4 py-4"
-      aria-label={copy.ndiChangeHeading}
-    >
-      {/* Whether NDI's access is on is the console's "NDI's access" block
-          above; this is only where it is changed. */}
-      <p className="text-bhutanndi-faint font-bhutanndi-mono m-0 text-[10px] tracking-[0.16em] uppercase">
-        {copy.ndiChangeHeading}
-      </p>
-      {message ? (
-        <p role="status" className="text-bhutanndi-body m-0 text-[13.5px]">
-          {message}
-        </p>
-      ) : null}
-
-      {!isOwner ? (
-        // Disabled with the reason, in place of the control.
-        <p className={note}>{copy.notOwner(designation.ownerName)}</p>
-      ) : removed ? (
-        <div className="flex flex-col gap-1.5">
-          <div>
-            <GradientButton
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void run(() => restoreNdiAccess(designation.id), copy.restored)
-              }
-            >
-              {copy.restoreAccess}
-            </GradientButton>
-          </div>
-          <span className="text-bhutanndi-faint text-[12.5px]">
-            {copy.restoreHint}
-          </span>
-        </div>
-      ) : confirming ? (
-        <ReasonlessConfirm
-          title={copy.removeConfirmTitle}
-          message={copy.removeConfirm}
-          submitLabel={copy.removeSubmit}
-          cancelLabel={copy.cancel}
-          busy={busy}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() =>
-            void run(() => removeNdiAccess(designation.id), copy.removed)
-          }
-        />
-      ) : (
-        <div>
-          <HairlineButton type="button" onClick={() => setConfirming(true)}>
-            {copy.removeAccess}
-          </HairlineButton>
-        </div>
-      )}
-    </section>
-  )
-}
-
 /** The authority's standing view of its designation (SCR-DSG-05). */
 function DesignationCard({
   designation,
-  isOwner,
-  onChange,
 }: {
   designation: Designation
-  isOwner: boolean
-  onChange: (next: Designation) => void
 }): React.JSX.Element {
   const organisation = designation.organisation.name
   const stage = stageOf(designation)
@@ -204,14 +102,6 @@ function DesignationCard({
                 : []),
             ]}
           />
-
-          {active ? (
-            <NdiAccessRegion
-              designation={designation}
-              isOwner={isOwner}
-              onChange={onChange}
-            />
-          ) : null}
         </div>
       </Panel>
     </>
@@ -250,9 +140,8 @@ function PendingCard({
  * shows only while the designations flag is on.
  */
 export function DesignationAuthoritySection(): React.JSX.Element {
-  const { organisationId, role } = useMockPreview()
+  const { organisationId } = useMockPreview()
   const state = useDesignationList()
-  const isOwner = role === 'OWNER'
 
   const mine = (state.data ?? []).filter(
     (item) => item.organisation.id === organisationId,
@@ -290,12 +179,7 @@ export function DesignationAuthoritySection(): React.JSX.Element {
       ))}
 
       {standing.map((item) => (
-        <DesignationCard
-          key={item.id}
-          designation={item}
-          isOwner={isOwner}
-          onChange={() => state.reload()}
-        />
+        <DesignationCard key={item.id} designation={item} />
       ))}
 
       {ended.map((item) => (

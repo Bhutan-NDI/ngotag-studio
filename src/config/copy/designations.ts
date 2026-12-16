@@ -330,17 +330,7 @@ export const designationCopy = {
     pendingMessage: (organisation: string, entityTypes: string): string =>
       `NDI has proposed that ${organisation} act as the authority that confirms ${entityTypes}.`,
     pendingOpen: 'Review it',
-    ndiChangeHeading: 'Change NDI’s access',
-    removeAccess: 'Remove NDI’s access',
-    removeConfirmTitle: 'Remove NDI’s access?',
-    removeConfirm:
-      'NDI’s service account can no longer send requests in your name. What you’ve agreed stays agreed, and you can turn it back on.',
-    removeSubmit: 'Remove NDI’s access',
-    restoreAccess: 'Turn it back on',
-    restoreHint: 'Restores NDI’s access. It adopts nothing again.',
     cancel: 'Cancel',
-    removed: 'Removed. NDI’s service account can no longer send in your name.',
-    restored: 'Back on. It re-adopts nothing.',
     /** Must survive review unchanged (UX-EW-02 §3.2, matches SCR-ADO-04). */
     stoppedStatement:
       'New verifications have stopped until this is put right. Businesses already verified are not affected.',
