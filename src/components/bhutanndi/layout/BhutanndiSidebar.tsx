@@ -2,6 +2,7 @@
 /* eslint-disable sort-imports */
 
 import { AdminNavGroup } from './AdminNavGroup'
+import { DESIGNATIONS_ENABLED } from '@/features/designations/designationsFlag'
 import { Icon, type IconName } from '@/components/bhutanndi/ui/icons'
 import { NavItem } from '../../../../types'
 import { Organization } from '@/features/dashboard/type/organization'
@@ -54,10 +55,6 @@ function iconFor(name?: string): IconName {
   return (name && ICON_MAP[name]) || 'dashboard'
 }
 
-// The designation screens (Flow 5) are built on dummy data; off by default.
-const DESIGNATIONS_ENABLED =
-  process.env.NEXT_PUBLIC_DESIGNATIONS_ENABLED === 'true'
-
 /**
  * Yours rather than the organization's — same rationale as the reference's
  * ACCOUNT block. Both routes are real pages in this app already.
@@ -65,15 +62,9 @@ const DESIGNATIONS_ENABLED =
 const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
   { label: 'Invitations', href: '/invitations', icon: 'mail' },
   { label: 'Developer settings', href: '/developers-setting', icon: 'key' },
-  ...(DESIGNATIONS_ENABLED
-    ? [
-        {
-          label: 'Authority',
-          href: '/authority',
-          icon: 'certificate' as IconName,
-        },
-      ]
-    : []),
+  // The authority console. Its adoption region is always there; the
+  // designation region joins it only while the designations flag is on.
+  { label: 'Authority', href: '/authority', icon: 'certificate' },
 ]
 
 // Platform admins only: agency and administrator invitations (FLOW-ONB-02).

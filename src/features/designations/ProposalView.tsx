@@ -16,7 +16,7 @@ import { MockPreview, useMockPreview, usePreviewSuffix } from './MockPreview'
 import React, { useState } from 'react'
 import { acceptDesignation, declineDesignation } from './designationApi'
 
-import { AUTHORITY_ROUTE } from './AuthorityConsoleView'
+import { AUTHORITY_ROUTE } from './DesignationAuthoritySection'
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { DetailList } from '@/components/bhutanndi/ui/DetailList'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
@@ -63,7 +63,7 @@ function ProposalBody({
   designation: Designation
   onChange: (next: Designation) => void
 }): React.JSX.Element {
-  const { role } = useMockPreview()
+  const { role, organisationId } = useMockPreview()
   const suffix = usePreviewSuffix()
   const [mode, setMode] = useState<Mode>('idle')
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null)
@@ -140,6 +140,17 @@ function ProposalBody({
     )
   }
 
+  if (stage === 'AWAITING_APPROVAL') {
+    return frame(
+      <Panel>
+        <div className="relative z-[4] flex flex-col gap-2">
+          <Heading>{copy.notReadyTitle}</Heading>
+          <p className={bodyText}>{copy.notReadyMessage}</p>
+        </div>
+      </Panel>,
+    )
+  }
+
   if (stage === 'WITHDRAWN') {
     return frame(
       <Panel>
@@ -208,6 +219,10 @@ function ProposalBody({
               {copy.continue}
             </Link>
           </p>
+        ) : designation.organisation.id !== organisationId ? (
+          // Sample data: the real check is against the signed-in account's
+          // organisations, once there is one.
+          <p className={note}>{copy.notYours}</p>
         ) : role !== 'OWNER' ? (
           // Disabled with the reason, in place of the controls.
           <p className={note}>{copy.notOwner(designation.ownerName)}</p>

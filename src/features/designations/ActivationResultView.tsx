@@ -165,6 +165,9 @@ function ChecksBody({
     if (kind === 'rerun' && !allChecksPassed(result.value.activation)) {
       setNotice(copy.stillFailing)
     }
+    if (kind === 'grant' && !allChecksPassed(result.value.activation)) {
+      setNotice(copy.grantedOthersFailing)
+    }
     if (kind === 'withdraw') {
       router.push(reviewHref)
     }
@@ -196,6 +199,7 @@ function ChecksBody({
     <div className="flex flex-col gap-6 p-6">
       <PageHeader
         crumbs={[
+          { label: designationCopy.list.group },
           { label: designationCopy.list.crumb, href: DESIGNATIONS_ROUTE },
           { label: copy.crumb },
         ]}

@@ -74,6 +74,8 @@ export const designationCopy = {
 
   /** The administrator's list: every pending item reachable, never only by email. */
   list: {
+    /** The group the administrator pages sit under, as the prototype has it. */
+    group: 'NDI administration',
     crumb: 'Designations',
     title: 'Designations',
     intro:
@@ -239,6 +241,13 @@ export const designationCopy = {
     contactNdi: 'Contact NDI',
     alreadyDecided:
       'This has already been decided. Reload to see where it stands.',
+    /** The proposal names a different organisation from the one being viewed. */
+    notYours:
+      'This proposal is for a different organisation. Switch to the organisation it names to decide on it.',
+    /** NDI hasn't approved the proposal yet, so there is nothing to decide. */
+    notReadyTitle: 'This isn’t ready for you yet',
+    notReadyMessage:
+      'NDI is still approving this proposal. You will be told when it is ready for you to read and decide on.',
   },
 
   /** SCR-DSG-04 — the one screen where the platform’s own words are used. */
@@ -270,6 +279,8 @@ export const designationCopy = {
     withdrawSubmit: 'Withdraw this designation',
     cancel: 'Cancel',
     stillFailing: 'Still failing. Nothing has changed.',
+    grantedOthersFailing:
+      'Access granted. Another check still fails, so nothing has been switched on.',
     checks: {
       P2: 'Accepted by the organisation, and NDI’s access granted',
       P3: 'Organisation set up — agent and wallet',
@@ -319,21 +330,7 @@ export const designationCopy = {
     pendingMessage: (organisation: string, entityTypes: string): string =>
       `NDI has proposed that ${organisation} act as the authority that confirms ${entityTypes}.`,
     pendingOpen: 'Review it',
-    ndiHeading: 'NDI’s access',
-    ndiPresent:
-      'NDI’s service account can send the request you approved, in your name. Remove it and that stops immediately.',
-    ndiRemoved:
-      'NDI’s service account can no longer send in your name. Your designation and what you’ve agreed are unchanged, and you can turn it back on.',
-    removeAccess: 'Remove NDI’s access',
-    removeConfirmTitle: 'Remove NDI’s access?',
-    removeConfirm:
-      'NDI’s service account can no longer send requests in your name. What you’ve agreed stays agreed, and you can turn it back on.',
-    removeSubmit: 'Remove NDI’s access',
-    restoreAccess: 'Turn it back on',
-    restoreHint: 'Restores NDI’s access. It adopts nothing again.',
     cancel: 'Cancel',
-    removed: 'Removed. NDI’s service account can no longer send in your name.',
-    restored: 'Back on. It re-adopts nothing.',
     /** Must survive review unchanged (UX-EW-02 §3.2, matches SCR-ADO-04). */
     stoppedStatement:
       'New verifications have stopped until this is put right. Businesses already verified are not affected.',
@@ -343,13 +340,6 @@ export const designationCopy = {
     stoppedUnavailable: (organisation: string): string =>
       `${organisation} is no longer available, so requests in its name are refused. Its designation is unchanged.`,
     stoppedAction: 'Put the previous issuing identity back, or contact NDI.',
-    liveHeading: 'Live in your name',
-    emptyMessage:
-      'You’re designated, but nothing is live in your name yet. People can’t verify with you until you agree what they’ll be asked.',
-    notAdopted: 'Not live — nothing adopted yet.',
-    live: 'Live',
-    adopt: 'Review and adopt',
-    adoptSoon: 'Coming with the adoption screens.',
     notOwner: (owner: string): string =>
       `Only the owner of your organisation can change this. That is ${owner}.`,
     none: 'Your organisation has no designation.',

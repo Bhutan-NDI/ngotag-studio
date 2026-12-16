@@ -40,9 +40,8 @@ const preventRedirectOnPaths = [
   '/verification',
   '/mobile-verifier',
   '/platform',
-  // The authority console (SCR-DSG-05) and the proposal it is asked to accept.
-  '/authority',
   '/organisation-invitations',
+  '/authority',
 ]
 const excludeRouteForSessionCheck = [
   '/verify-email-success',

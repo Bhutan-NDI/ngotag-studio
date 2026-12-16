@@ -6,6 +6,13 @@
  * call, map the response onto `Designation`, and delete the mock. The
  * signatures are what the screens rely on, so they stay as they are.
  *
+ * Before this goes live, the mock's stand-ins for who is who also need real
+ * checks, not only the data calls:
+ * - the owner's role and organisation come from `?role=` and `?org=` in
+ *   `MockPreview.tsx`; they must come from the signed-in account;
+ * - `isProposer` in `designationContract.ts` matches `MOCK_SELF_ID`;
+ * - `/authority` has no owner gate yet.
+ *
  * Owners at the platform: Sanjeep (create and propose/approve), Badal (accept
  * and grant, remove and restore NDI's access), Tashi (register and activation).
  */
@@ -338,48 +345,6 @@ export async function rerunActivation(
       status: 'ACTIVE',
       activatedAt: stamp(),
       activation: allPass(),
-    }),
-  )
-}
-
-/** SCR-DSG-05: the same control as SCR-ADO-04 option A (EW-FLOW5-SD §4.4). */
-export async function removeNdiAccess(
-  id: string,
-): Promise<DesignationResult<Designation>> {
-  await wait(400)
-  const found = mockStore.find(id)
-  if (!found) {
-    return fail('NOT_FOUND')
-  }
-  if (found.status !== 'ACTIVE') {
-    return fail('WRONG_STATE')
-  }
-  return ok(
-    mockStore.replace({
-      ...found,
-      ndiAccess: 'REMOVED',
-      ndiAccessChangedAt: stamp(),
-    }),
-  )
-}
-
-/** FLOW-ORG-03 A4: restores; re-adopts nothing. */
-export async function restoreNdiAccess(
-  id: string,
-): Promise<DesignationResult<Designation>> {
-  await wait(400)
-  const found = mockStore.find(id)
-  if (!found) {
-    return fail('NOT_FOUND')
-  }
-  if (found.status !== 'ACTIVE') {
-    return fail('WRONG_STATE')
-  }
-  return ok(
-    mockStore.replace({
-      ...found,
-      ndiAccess: 'GRANTED',
-      ndiAccessChangedAt: stamp(),
     }),
   )
 }

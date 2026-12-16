@@ -47,7 +47,6 @@ const STATUS_TONE: Record<string, Tone> = {
   'finishing set-up': 'pending',
   'waiting for you': 'pending',
   designated: 'positive',
-  live: 'positive',
   withdrawn: 'negative',
   stopped: 'warning',
   // Agency and administrator invitations (src/config/copy/invitations.ts).
@@ -58,6 +57,9 @@ const STATUS_TONE: Record<string, Tone> = {
   'no longer valid': 'negative',
   accepted: 'positive',
   active: 'positive',
+  // Authority console (src/config/copy/adoption.ts).
+  live: 'positive',
+  paused: 'warning',
   verified: 'positive',
   valid: 'positive',
   completed: 'positive',
@@ -79,7 +81,7 @@ export function StatusPill({ status }: { status: string }): React.JSX.Element {
   const tone = TONES[STATUS_TONE[status] ?? 'neutral']
   return (
     <span
-      className="border-bhutanndi-grid inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium whitespace-nowrap capitalize"
+      className="border-bhutanndi-grid inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium whitespace-nowrap"
       style={{ color: tone.fg, background: tone.bg }}
     >
       <span
@@ -87,7 +89,8 @@ export function StatusPill({ status }: { status: string }): React.JSX.Element {
         className="h-1.5 w-1.5 flex-none rounded-full"
         style={{ background: tone.dot }}
       />
-      {status}
+      {/* Sentence case, as the prototype has it. */}
+      <span className="first-letter:uppercase">{status}</span>
     </span>
   )
 }

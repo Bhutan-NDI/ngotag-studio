@@ -359,7 +359,11 @@ export const mockStore = {
   reset: (): void => {
     store = null
     if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem(STORAGE_KEY)
+      try {
+        window.sessionStorage.removeItem(STORAGE_KEY)
+      } catch {
+        // Storage is blocked: there is nothing stored to clear.
+      }
     }
   },
 }

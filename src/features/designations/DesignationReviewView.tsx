@@ -149,7 +149,10 @@ function ReviewBody({
   const stage = stageOf(designation)
   const mine = isProposer(designation, account?.id)
   // The NDI root account never decides on a proposal (FLOW-ONB-02 S2).
-  const mayDecide = !mine && account?.isRootAccount !== true
+  // Until the account is known, nothing is offered: the proposer or the root
+  // account must not see Approve and Refuse while the profile loads.
+  const loadingAccount = account === undefined
+  const mayDecide = !loadingAccount && !mine && account?.isRootAccount !== true
   const organisation = designation.organisation.name
 
   const run = async (
@@ -185,6 +188,7 @@ function ReviewBody({
     <div className="flex flex-col gap-6 p-6">
       <PageHeader
         crumbs={[
+          { label: designationCopy.list.group },
           { label: designationCopy.list.crumb, href: DESIGNATIONS_ROUTE },
           { label: organisation },
         ]}
@@ -229,7 +233,7 @@ function ReviewBody({
             </p>
           ) : null}
 
-          {stage === 'AWAITING_APPROVAL' ? (
+          {stage === 'AWAITING_APPROVAL' && !loadingAccount ? (
             mine ? (
               // E7: in place of a working control, never after pressing it.
               <div className={`${note} flex items-start gap-2.5`}>
@@ -338,7 +342,9 @@ function ReviewBody({
 
           {mode === 'idle' && designation.status === 'PENDING' ? (
             <div className="flex flex-wrap items-center gap-2.5">
-              {stage === 'AWAITING_APPROVAL' && (mine || mayDecide) ? (
+              {stage === 'AWAITING_APPROVAL' &&
+              !loadingAccount &&
+              (mine || mayDecide) ? (
                 <>
                   <GradientButton
                     type="button"
@@ -366,15 +372,19 @@ function ReviewBody({
                   )}
                 </>
               ) : null}
-              <HairlineButton
-                type="button"
-                disabled={busy !== null}
-                onClick={() => setMode('withdrawing')}
-              >
-                {stage === 'AWAITING_APPROVAL'
-                  ? copy.withdrawIt
-                  : copy.withdraw}
-              </HairlineButton>
+              {/* Before approval only the proposer takes it back; anyone else
+                  refuses it. */}
+              {stage !== 'AWAITING_APPROVAL' || mine ? (
+                <HairlineButton
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => setMode('withdrawing')}
+                >
+                  {stage === 'AWAITING_APPROVAL'
+                    ? copy.withdrawIt
+                    : copy.withdraw}
+                </HairlineButton>
+              ) : null}
               {mine && stage === 'AWAITING_APPROVAL' ? (
                 <span
                   id="approve-unavailable"
