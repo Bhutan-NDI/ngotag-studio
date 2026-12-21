@@ -126,7 +126,7 @@ export function InviteFormView({
     knownScopeKeys(prefill.getAll('scope')),
   )
   // What the invitation being corrected covered that is no longer on the list.
-  const [leftOutScope] = useState(() =>
+  const [leftOutScope, setLeftOutScope] = useState(() =>
     unknownScopeKeys(prefill.getAll('scope')),
   )
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -251,6 +251,7 @@ export function InviteFormView({
     setPurposeNote('')
     setLegalBasis('')
     setScopeKeys([])
+    setLeftOutScope([])
     setCustodians([''])
     setRootReason('')
     setFieldErrors({})
