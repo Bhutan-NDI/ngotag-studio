@@ -5,6 +5,7 @@ import {
   knownScopeKeys,
   scopeFromKeys,
   scopeKey,
+  scopeLines,
 } from './scopeOptions'
 import { describe, expect, it } from 'vitest'
 
@@ -49,5 +50,19 @@ describe('the scope a foundational-issuer invitation can name', () => {
     )
     expect(hasTooManyCredentialTypes(eleven)).toBe(true)
     expect(hasTooManyCredentialTypes(eleven.slice(0, 10))).toBe(false)
+  })
+})
+
+describe('scopeLines', () => {
+  it('words each pair, and keeps the identifiers of one that is not on the list', () => {
+    expect(
+      scopeLines([
+        { entityType: first.entityType, credentialType: first.credentialType },
+        { entityType: 'OTHER', credentialType: 'Thing' },
+      ]),
+    ).toEqual([
+      `${first.entityTypeLabel} — ${first.credentialTypeLabel}`,
+      'OTHER — Thing',
+    ])
   })
 })

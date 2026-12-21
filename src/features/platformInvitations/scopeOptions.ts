@@ -56,3 +56,18 @@ export const hasTooManyCredentialTypes = (
 ): boolean =>
   new Set(scope.map((pair) => pair.credentialType)).size >
   MAX_SCOPE_CREDENTIAL_TYPES
+
+/**
+ * A designation's scope in words, one line per pair, using the labels above.
+ * A pair that isn't on the list (the list changes, or the platform holds an
+ * older value) shows its identifiers rather than being dropped.
+ */
+export const scopeLines = (scope: DesignationScopeItem[]): string[] =>
+  scope.map((pair) => {
+    const choice = SCOPE_CHOICES.find(
+      (item) => scopeKey(item) === scopeKey(pair),
+    )
+    return choice
+      ? choiceLine(choice)
+      : `${pair.entityType} — ${pair.credentialType}`
+  })

@@ -42,6 +42,7 @@ import { IdentityRequired } from './IdentityRequired'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { StatusPill } from '@/components/bhutanndi/ui/StatusPill'
 import { adminProblemMessage } from './invitationMessages'
+import { designationRows } from './approvalDesignationRows'
 
 const copy = invitationCopy.approvals
 
@@ -234,6 +235,7 @@ export function ApprovalCard({
     ...(invitation.purposeNote
       ? [{ label: copy.willIssue, value: invitation.purposeNote }]
       : []),
+    ...designationRows(invitation),
     { label: copy.invitationTo, value: invitation.email },
     {
       label: copy.proposedByLabel,

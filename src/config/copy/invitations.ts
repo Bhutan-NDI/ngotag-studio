@@ -190,6 +190,10 @@ export const invitationCopy = {
     invitationTo: 'Invitation to',
     proposedByLabel: 'Proposed by',
     willIssue: 'What it will issue',
+    willConfirm: 'It will confirm',
+    legalBasis: 'Legal basis',
+    designationMissing:
+      'Not recorded on this invitation. Check with the administrator who proposed it before you approve.',
     hint: 'Approving sends the invitation. Refusing means it is never sent.',
     approveTitle: (subject: string): string => `Approve ${subject}?`,
     approveStopsHeading: 'What happens',
