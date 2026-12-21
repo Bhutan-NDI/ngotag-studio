@@ -1,20 +1,27 @@
 'use client'
 
-import { FrameHeading, FrameText, InvitationFrame } from './InvitationFrame'
+import {
+  ConsequenceBox,
+  FrameHeading,
+  FrameText,
+  InfoNote,
+  InvitationFrame,
+} from './InvitationFrame'
 import {
   type InvitationProblem,
   type InviteeState,
   type InviteeView,
   classifyInvitationFailure,
+  daysLeft,
   inviteeStateOf,
 } from './invitationContract'
 import React, { useCallback, useEffect, useState } from 'react'
 import { readMyInvitation, respondToInvitation } from './invitationApi'
 import { useParams, useRouter } from 'next/navigation'
 
-import { DetailList } from '@/components/bhutanndi/ui/DetailList'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
+import { Icon } from '@/components/bhutanndi/ui/icons'
 import { IdentityRequired } from './IdentityRequired'
 import Loader from '@/components/Loader'
 import { SUPPORT_ROUTE } from '@/config/copy/onboarding'
@@ -314,7 +321,7 @@ export function ReviewInvitationView(): React.JSX.Element {
     // invitees are lost.
     return (
       <InvitationFrame>
-        <FrameText tone="body">{copy.needAccount}</FrameText>
+        <InfoNote>{copy.needAccount}</InfoNote>
         <GradientButton
           type="button"
           block
@@ -323,6 +330,7 @@ export function ReviewInvitationView(): React.JSX.Element {
           }
         >
           {copy.createAccount}
+          <Icon name="arrowRight" size={15} />
         </GradientButton>
         <FrameText>
           {copy.haveAccount}{' '}
@@ -355,32 +363,34 @@ export function ReviewInvitationView(): React.JSX.Element {
   }
 
   const expires = formatDate(view.expiresAt)
+  const days = daysLeft(view.expiresAt)
 
   return (
     <InvitationFrame>
       <FrameHeading>{copy.heading(inviter, organisation)}</FrameHeading>
 
-      <DetailList
-        items={[
-          {
-            label: copy.whatYouCanDo,
-            value: isAdmin
-              ? copy.youWillAdmin
-              : copy.youWillOrganisation(organisation),
-          },
-          {
-            label: copy.whatItDoesNot,
-            value: isAdmin
-              ? copy.notIncludedAdmin
-              : copy.notIncludedOrganisation(organisation),
-          },
-          ...(view.purposeNote
-            ? [{ label: copy.purposeNote, value: view.purposeNote }]
-            : []),
-        ]}
+      <ConsequenceBox
+        doesHeading={copy.whatYouCanDo}
+        does={
+          isAdmin ? copy.youWillAdmin : copy.youWillOrganisation(organisation)
+        }
+        doesNotHeading={copy.whatItDoesNot}
+        doesNot={
+          isAdmin
+            ? copy.notIncludedAdmin
+            : copy.notIncludedOrganisation(organisation)
+        }
+        whyHeading={copy.purposeNote}
+        why={view.purposeNote}
       />
 
-      {expires ? <FrameText>{copy.expires(expires)}</FrameText> : null}
+      {expires ? (
+        <FrameText>
+          {copy.expiresLabel}
+          {' · '}
+          {days === null ? expires : copy.daysLeft(days)}
+        </FrameText>
+      ) : null}
 
       {actionProblem === 'E15' || needsIdentity ? (
         <IdentityRequired action="accept" />
