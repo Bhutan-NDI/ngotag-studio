@@ -109,7 +109,7 @@ export const designationCopy = {
     title: 'Propose a designation',
     organisationLabel: 'Organisation',
     organisationHelp:
-      'An organisation already on the platform. Its own officer will be asked to accept.',
+      'An organisation already on the platform. The official you name below will be asked to accept.',
     organisationPlaceholder: 'Choose an organisation',
     officialLabel: 'The authority’s official',
     officialHelp: (organisation: string): string =>

@@ -27,13 +27,11 @@ import { MockPreview } from './MockPreview'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { designationCopy } from '@/config/copy/designations'
-import { emailRegex } from '@/config/CommonConstant'
+import { proposeErrors } from './proposeValidation'
 import { useRouter } from 'next/navigation'
 
 const copy = designationCopy.propose
 const DRAFT_KEY = 'designation-draft'
-
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface Draft {
   organisationId: string
@@ -117,25 +115,13 @@ export function ProposeDesignationView(): React.JSX.Element {
   }
 
   const validate = (): boolean => {
-    const next: Record<string, string> = {}
-    if (!organisationId) {
-      next.organisation = copy.organisationRequired
-    }
-    if (!officialName.trim()) {
-      next.officialName = copy.officialNameRequired
-    }
-    const address = officialEmail.trim()
-    if (!address) {
-      next.officialEmail = copy.officialEmailRequired
-    } else if (!EMAIL_SHAPE.test(address) || !emailRegex.test(address)) {
-      next.officialEmail = copy.officialEmailInvalid
-    }
-    if (scope.length === 0) {
-      next.scope = copy.scopeRequired
-    }
-    if (!legalBasis.trim()) {
-      next.legalBasis = copy.legalBasisRequired
-    }
+    const next = proposeErrors({
+      organisationId,
+      officialName,
+      officialEmail,
+      scopeCount: scope.length,
+      legalBasis,
+    })
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -275,6 +261,12 @@ export function ProposeDesignationView(): React.JSX.Element {
               options={organisations}
               placeholder={copy.organisationPlaceholder}
               onChange={(value) => {
+                // The official was agreed with the organisation first chosen;
+                // switching to another one means naming its official instead.
+                if (organisationId && value !== organisationId) {
+                  setOfficialName('')
+                  setOfficialEmail('')
+                }
                 setOrganisationId(value)
                 setErrors((e) => ({ ...e, organisation: '' }))
               }}
