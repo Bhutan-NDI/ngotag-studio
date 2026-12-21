@@ -43,7 +43,9 @@ export function StageBadge({
       status={
         stage === 'ACTIVE' && designation.stop
           ? designationCopy.stopped
-          : stageLabel(stage)
+          : stage === 'AWAITING_ACTIVATION' && designation.registry
+            ? designationCopy.notListed
+            : stageLabel(stage)
       }
     />
   )

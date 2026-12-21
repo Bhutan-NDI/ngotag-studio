@@ -6,6 +6,7 @@ import {
   type DesignationResult,
   allChecksPassed,
   entityTypesText,
+  registryAllowsRerun,
   shortDate,
   stageOf,
 } from './designationContract'
@@ -36,6 +37,9 @@ import { useRouter } from 'next/navigation'
 
 const copy = designationCopy.activation
 
+const officialOf = (designation: Designation): string =>
+  designation.official?.name ?? designation.ownerName
+
 /** The platform's own words, because an engineer acts on them (UXD-19). */
 function failureText(check: ActivationCheck, designation: Designation): string {
   const organisation = designation.organisation.name
@@ -52,6 +56,32 @@ function failureText(check: ActivationCheck, designation: Designation): string {
       return copy.e4(organisation, (check.missing ?? []).join(', '))
     case 'E5':
       return copy.e5(check.incumbent ?? '', check.incumbentEntityType ?? '')
+    case 'E16':
+      return copy.e16(
+        organisation,
+        (check.accounts ?? [])
+          .map((account) => `${account.name} (${account.role})`)
+          .join(', '),
+        officialOf(designation),
+      )
+    default:
+      return ''
+  }
+}
+
+/** The Trust Registry's outcome in the specification's words (§3.5). */
+function registryText(designation: Designation): string {
+  const { registry } = designation
+  const authority = designation.organisation.name
+  switch (registry?.problem) {
+    case 'E17':
+      return copy.e17(authority)
+    case 'E18':
+      return copy.e18
+    case 'E19':
+      return copy.e19(authority, registry.reason ?? '')
+    case 'E21':
+      return copy.e21(authority)
     default:
       return ''
   }
@@ -110,9 +140,11 @@ function CheckRow({
               : check.observed
                 ? `${copy.observed}: ${check.observed} · `
                 : ''}
-            {resolvedByNdi(check)
-              ? copy.resolvedByNdi
-              : copy.resolvedByAuthority}
+            {check.failure === 'E16'
+              ? copy.resolvedByOfficial(officialOf(designation))
+              : resolvedByNdi(check)
+                ? copy.resolvedByNdi
+                : copy.resolvedByAuthority}
           </p>
           <p className="text-bhutanndi-body m-0 text-[13.5px] leading-[1.6]">
             {failureText(check, designation)}
@@ -146,7 +178,9 @@ function ChecksBody({
   const checks = designation.activation
   const stage = stageOf(designation)
   const organisation = designation.organisation.name
-  const passed = allChecksPassed(checks)
+  const checksPassed = allChecksPassed(checks)
+  // Passing every check isn't enough while the listing has failed.
+  const passed = checksPassed && designation.registry === null
   const failing = (checks ?? []).filter((check) => check.result === 'FAIL')
   const reviewHref = `${DESIGNATIONS_ROUTE}/${designation.id}`
 
@@ -175,9 +209,15 @@ function ChecksBody({
   }
 
   const copyDetails = async (): Promise<void> => {
-    const lines = failing.map(
-      (check) => `${copy.checks[check.id]}: ${failureText(check, designation)}`,
-    )
+    const lines = [
+      ...failing.map(
+        (check) =>
+          `${copy.checks[check.id]}: ${failureText(check, designation)}`,
+      ),
+      ...(designation.registry
+        ? [`${copy.registryKicker}: ${registryText(designation)}`]
+        : []),
+    ]
     try {
       await navigator.clipboard.writeText([organisation, ...lines].join('\n'))
       setCopied(true)
@@ -189,6 +229,8 @@ function ChecksBody({
   let statusLine = ''
   if (passed) {
     statusLine = copy.success(organisation)
+  } else if (checksPassed) {
+    statusLine = copy.checksPassedNotListed
   } else if (failing.length === 1) {
     statusLine = copy.oneFailed
   } else if (failing.length > 1) {
@@ -253,6 +295,23 @@ function ChecksBody({
                   />
                 ))}
               </ol>
+              {designation.registry ? (
+                <div
+                  role="status"
+                  className="flex flex-col gap-2 rounded-xl border px-4 py-3.5"
+                  style={{ borderColor: 'var(--bhutanndi-text-danger)' }}
+                >
+                  <p className="text-bhutanndi-faint font-bhutanndi-mono m-0 text-[10px] tracking-[0.16em] uppercase">
+                    {copy.registryKicker}
+                  </p>
+                  <p className="text-bhutanndi-faint m-0 text-[12.5px]">
+                    {copy.resolvedByNdi}
+                  </p>
+                  <p className="text-bhutanndi-body m-0 text-[13.5px] leading-[1.6]">
+                    {registryText(designation)}
+                  </p>
+                </div>
+              ) : null}
               <p className="text-bhutanndi-faint m-0 text-[12.5px]">
                 {copy.lastRun(
                   shortDate(designation.activatedAt ?? designation.acceptedAt),
@@ -285,7 +344,8 @@ function ChecksBody({
                   {copy.continue}
                 </GradientButton>
               ) : null}
-              {stage === 'AWAITING_ACTIVATION' ? (
+              {stage === 'AWAITING_ACTIVATION' &&
+              registryAllowsRerun(designation.registry) ? (
                 <GradientButton
                   type="button"
                   disabled={busy !== null}
@@ -296,7 +356,7 @@ function ChecksBody({
                   {busy === 'rerun' ? copy.rerunning : copy.rerun}
                 </GradientButton>
               ) : null}
-              {failing.length > 0 ? (
+              {failing.length > 0 || designation.registry ? (
                 <HairlineButton
                   type="button"
                   onClick={() => void copyDetails()}

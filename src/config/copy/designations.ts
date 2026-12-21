@@ -39,6 +39,8 @@ export const designationCopy = {
     WITHDRAWN: 'withdrawn',
   } satisfies Record<DesignationStage, string>,
   stopped: 'stopped',
+  /** Every check passed, but NDI's public list hasn't taken it (E17–E21). */
+  notListed: 'not on the trusted list yet',
   /** The authority's own view of an accepted designation, before it is on. */
   waitingForYou: 'Waiting for you',
   notLive: 'Not live',
@@ -332,6 +334,7 @@ export const designationCopy = {
       P4: 'Issuing identity is did:ethr on the national network',
       P5: 'Entitlements: schema creation, issuance, verification',
       P6: 'No other foundational issuer for these entity types',
+      P8: 'Only the official has more than member access',
     },
     /** E1 */
     e1: (organisation: string): string =>
@@ -348,6 +351,26 @@ export const designationCopy = {
     /** E4 */
     e4: (organisation: string, missing: string): string =>
       `${organisation} is missing: ${missing}. NDI grants these.`,
+    /** E16 */
+    e16: (organisation: string, accounts: string, official: string): string =>
+      `Other accounts in ${organisation} have more than member access: ${accounts}. Only ${official} can have more than member access before this is switched on.`,
+    resolvedByOfficial: (official: string): string =>
+      `Resolved by ${official}, in the members list`,
+    /** After the checks: NDI's public list (FLOW-ORG-02 step 4a). NDI only. */
+    registryKicker: 'NDI’s public list of trusted organisations',
+    checksPassedNotListed:
+      'Every check passed, but nothing has been switched on yet.',
+    /** E17 */
+    e17: (authority: string): string =>
+      `We couldn’t add ${authority} to NDI’s public list of trusted organisations yet. We’re trying again; nothing is switched on until it works.`,
+    /** E18 */
+    e18: 'This organisation’s issuing identity is already on NDI’s public list under another organisation. Don’t switch this on until that is put right.',
+    /** E19 */
+    e19: (authority: string, reason: string): string =>
+      `NDI’s public list of trusted organisations refused to add ${authority}: ${reason}. Nothing is switched on. Put this right, then switch it on again.`,
+    /** E21 */
+    e21: (authority: string): string =>
+      `NDI’s public list of trusted organisations has ${authority}, but no longer trusts its issuing identity. Nothing is switched on until that is put right.`,
     /** E5 */
     e5: (authority: string, entityType: string): string =>
       `${authority} is already the foundational issuer for ${entityType}. Only one authority can be, so this can’t be switched on.`,

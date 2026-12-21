@@ -45,6 +45,7 @@ const STATUS_TONE: Record<string, Tone> = {
   'waiting for the organisation': 'pending',
   'waiting for ownership': 'pending',
   'checks not passing': 'warning',
+  'not on the trusted list yet': 'warning',
   'finishing set-up': 'pending',
   'waiting for you': 'pending',
   designated: 'positive',

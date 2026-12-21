@@ -49,11 +49,12 @@ const fail = <T>(
 const YOU = { id: MOCK_SELF_ID, name: 'You' }
 const stamp = (): string => new Date().toISOString()
 
-const allPass = (): ActivationCheck[] =>
-  (['P2', 'P3', 'P4', 'P5', 'P6'] as const).map((id) => ({
-    id,
-    result: 'PASS' as const,
-  }))
+/** Every check passed; Kind E also runs P8, the official as the only owner. */
+const allPass = (designation: Designation): ActivationCheck[] =>
+  (designation.kind === 'E'
+    ? (['P2', 'P3', 'P4', 'P5', 'P6', 'P8'] as const)
+    : (['P2', 'P3', 'P4', 'P5', 'P6'] as const)
+  ).map((id) => ({ id, result: 'PASS' as const }))
 
 export interface ProposeInput {
   organisationId: string
@@ -249,7 +250,8 @@ export async function acceptDesignation(
         ...accepted,
         status: 'ACTIVE',
         activatedAt: stamp(),
-        activation: allPass(),
+        activation: allPass(found),
+        registry: null,
       }),
     )
   }
@@ -267,6 +269,9 @@ export async function acceptDesignation(
           missing: ['schemaCreate'],
         },
         { id: 'P6', result: 'PASS' },
+        ...(found.kind === 'E'
+          ? [{ id: 'P8' as const, result: 'PASS' as const }]
+          : []),
       ],
     }),
   )
@@ -299,7 +304,8 @@ export async function grantEntitlements(
       ...found,
       status: 'ACTIVE',
       activatedAt: stamp(),
-      activation: allPass(),
+      activation: allPass(found),
+      registry: null,
     }),
   )
 }
@@ -407,7 +413,8 @@ export async function rerunActivation(
       ...found,
       status: 'ACTIVE',
       activatedAt: stamp(),
-      activation: allPass(),
+      activation: allPass(found),
+      registry: null,
     }),
   )
 }

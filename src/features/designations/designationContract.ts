@@ -59,10 +59,11 @@ export type NdiAccess = 'GRANTED' | 'REMOVED'
  */
 export type StopReason = 'IDENTITY_CHANGED' | 'ORGANISATION_UNAVAILABLE'
 
-export type CheckId = 'P2' | 'P3' | 'P4' | 'P5' | 'P6'
+/** P8 runs for Kind E only: the official is the only one above member. */
+export type CheckId = 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'P8'
 
 /** The flow's error ids for a failed check. */
-export type CheckFailure = 'E1' | 'E2' | 'E3' | 'E4' | 'E5'
+export type CheckFailure = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E16'
 
 export interface ActivationCheck {
   id: CheckId
@@ -77,7 +78,29 @@ export interface ActivationCheck {
   /** E5: the authority already designated for the entity type. */
   incumbent?: string
   incumbentEntityType?: string
+  /** E16: the other accounts with more than member access, and their roles. */
+  accounts?: { name: string; role: string }[]
 }
+
+/**
+ * After the checks pass, NDI lists the authority on its public list of trusted
+ * organisations (FLOW-ORG-02 step 4a). These are the ways that can fail.
+ */
+export type RegistryProblem = 'E17' | 'E18' | 'E19' | 'E21'
+
+export interface RegistryOutcome {
+  problem: RegistryProblem
+  /** E19: why the list refused. */
+  reason?: string
+}
+
+/**
+ * Whether "Re-run checks" is offered. E17 is retried by the platform itself,
+ * and E18 must not be switched on until another organisation's listing is put
+ * right, so neither offers it.
+ */
+export const registryAllowsRerun = (outcome: RegistryOutcome | null): boolean =>
+  outcome === null || outcome.problem === 'E19' || outcome.problem === 'E21'
 
 export interface Designation {
   id: string
@@ -118,6 +141,8 @@ export interface Designation {
   activatedAt: string | null
   /** The last activation attempt, once there has been one. */
   activation: ActivationCheck[] | null
+  /** Set when the checks passed but the listing failed; nothing is on. */
+  registry: RegistryOutcome | null
   ndiAccess: NdiAccess
   ndiAccessChangedAt: string | null
   stop: StopReason | null
