@@ -92,6 +92,8 @@ export const invitationCopy = {
     scopeHelper:
       'Once this is approved and switched on, the scope can’t be edited. Widening it later means a new designation and a second approval.',
     scopeRequired: 'Choose at least one thing it will confirm.',
+    scopeLeftOut: (lines: string[]): string =>
+      `The invitation you are correcting also covered ${lines.join(', ')}, which isn’t on the list any more, so it isn’t ticked. Choose again if it should still be covered.`,
     legalBasisLabel: 'Legal basis',
     legalBasisHelper:
       'The law or order that gives it this role, with its reference. The approver sees this.',

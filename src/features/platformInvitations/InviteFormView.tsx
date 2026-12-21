@@ -25,6 +25,7 @@ import {
   hasTooManyCredentialTypes,
   knownScopeKeys,
   scopeFromKeys,
+  unknownScopeKeys,
 } from './scopeOptions'
 import { useRouter, useSearchParams } from 'next/navigation'
 
@@ -123,6 +124,10 @@ export function InviteFormView({
   const [legalBasis, setLegalBasis] = useState(prefill.get('legalBasis') ?? '')
   const [scopeKeys, setScopeKeys] = useState<string[]>(
     knownScopeKeys(prefill.getAll('scope')),
+  )
+  // What the invitation being corrected covered that is no longer on the list.
+  const [leftOutScope] = useState(() =>
+    unknownScopeKeys(prefill.getAll('scope')),
   )
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -415,6 +420,7 @@ export function InviteFormView({
                 onLegalBasis={setLegalBasis}
                 scopeKeys={scopeKeys}
                 onScopeKeys={setScopeKeys}
+                leftOutScope={leftOutScope}
                 errors={fieldErrors}
               />
             ) : (

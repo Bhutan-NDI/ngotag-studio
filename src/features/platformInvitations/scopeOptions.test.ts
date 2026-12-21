@@ -5,6 +5,8 @@ import {
   knownScopeKeys,
   scopeFromKeys,
   scopeKey,
+  scopeKeyLine,
+  unknownScopeKeys,
 } from './scopeOptions'
 import { describe, expect, it } from 'vitest'
 
@@ -49,5 +51,19 @@ describe('the scope a foundational-issuer invitation can name', () => {
     )
     expect(hasTooManyCredentialTypes(eleven)).toBe(true)
     expect(hasTooManyCredentialTypes(eleven.slice(0, 10))).toBe(false)
+  })
+})
+
+describe('unknownScopeKeys', () => {
+  it('names the pairs of a corrected invitation that are not on the list, and only those', () => {
+    expect(unknownScopeKeys([scopeKey(first), 'SOLE|TradeLicence'])).toEqual([
+      'SOLE|TradeLicence',
+    ])
+    expect(unknownScopeKeys([scopeKey(first)])).toEqual([])
+    expect(unknownScopeKeys([])).toEqual([])
+  })
+
+  it('shows a key with its identifiers as they are', () => {
+    expect(scopeKeyLine('SOLE|TradeLicence')).toBe('SOLE — TradeLicence')
   })
 })

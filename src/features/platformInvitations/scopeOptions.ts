@@ -56,3 +56,16 @@ export const hasTooManyCredentialTypes = (
 ): boolean =>
   new Set(scope.map((pair) => pair.credentialType)).size >
   MAX_SCOPE_CREDENTIAL_TYPES
+
+/**
+ * Keys from a link or an earlier invitation that are no longer on the list.
+ * "Correct the address" can't tick them, so the form says which were left out
+ * instead of quietly sending a narrower scope.
+ */
+export const unknownScopeKeys = (keys: string[]): string[] =>
+  keys.filter(
+    (key) => !SCOPE_CHOICES.some((choice) => scopeKey(choice) === key),
+  )
+
+/** A key as a line for the person to read, with its identifiers as they are. */
+export const scopeKeyLine = (key: string): string => key.replace('|', ' — ')
