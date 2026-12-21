@@ -92,8 +92,12 @@ export interface CreateInvitationResult {
 /** What SCR-INV-01 tells the admin about an invitation just sent or queued. */
 export interface SentOutcome {
   tone: 'success' | 'danger'
+  /** Which of the four results this is, for the actions the result offers. */
+  state: 'queued' | 'sent' | 'notDelivered' | 'existing'
   title: string
   message: string
+  /** Said after the message: what happened to the invitation being corrected. */
+  note?: string
 }
 
 /** GET /platform/organisation-invitations (PR #159): one page, newest first. */
