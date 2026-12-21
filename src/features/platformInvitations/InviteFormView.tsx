@@ -21,6 +21,11 @@ import {
 import React, { useState } from 'react'
 import { adminProblemMessage, sentOutcome } from './invitationMessages'
 import { createInvitation, revokeInvitation } from './invitationApi'
+import {
+  hasTooManyCredentialTypes,
+  knownScopeKeys,
+  scopeFromKeys,
+} from './scopeOptions'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
@@ -115,7 +120,10 @@ export function InviteFormView({
   const [purposeNote, setPurposeNote] = useState(
     prefill.get('purposeNote') ?? '',
   )
-  const [legalBasis, setLegalBasis] = useState('')
+  const [legalBasis, setLegalBasis] = useState(prefill.get('legalBasis') ?? '')
+  const [scopeKeys, setScopeKeys] = useState<string[]>(
+    knownScopeKeys(prefill.getAll('scope')),
+  )
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<InvitationProblem | null>(null)
@@ -145,6 +153,14 @@ export function InviteFormView({
     if (isFoundational && !legalBasis.trim()) {
       errors.legalBasis = copy.legalBasisRequired
     }
+    if (isFoundational) {
+      const scope = scopeFromKeys(scopeKeys)
+      if (scope.length === 0) {
+        errors.scope = copy.scopeRequired
+      } else if (hasTooManyCredentialTypes(scope)) {
+        errors.scope = invitationCopy.errors.scopeTooMany
+      }
+    }
     if (isRoot && namedCustodians.length === 0) {
       errors.custodians = copy.custodiansRequired
     }
@@ -171,6 +187,7 @@ export function InviteFormView({
         purpose: purpose || undefined,
         purposeNote: purposeNote.trim() || undefined,
         legalBasis: isFoundational ? legalBasis.trim() : undefined,
+        scope: isFoundational ? scopeFromKeys(scopeKeys) : undefined,
       }
     } else if (isRoot) {
       draft = {
@@ -228,6 +245,7 @@ export function InviteFormView({
     setPurpose('')
     setPurposeNote('')
     setLegalBasis('')
+    setScopeKeys([])
     setCustodians([''])
     setRootReason('')
     setFieldErrors({})
@@ -395,6 +413,8 @@ export function InviteFormView({
                 onPurposeNote={setPurposeNote}
                 legalBasis={legalBasis}
                 onLegalBasis={setLegalBasis}
+                scopeKeys={scopeKeys}
+                onScopeKeys={setScopeKeys}
                 errors={fieldErrors}
               />
             ) : (

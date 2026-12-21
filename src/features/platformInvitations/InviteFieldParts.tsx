@@ -6,6 +6,7 @@ import {
   LABEL_CLASS,
 } from '@/components/bhutanndi/ui/formStyles'
 import { type InvitationPurpose, MAX_LEGAL_BASIS } from './invitationContract'
+import { SCOPE_CHOICES, choiceLine, scopeKey } from './scopeOptions'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import React from 'react'
 import { invitationCopy } from '@/config/copy/invitations'
@@ -133,6 +134,8 @@ interface OrganisationFieldsProps {
   onPurposeNote: (next: string) => void
   legalBasis: string
   onLegalBasis: (next: string) => void
+  scopeKeys: string[]
+  onScopeKeys: (next: string[]) => void
   errors: Record<string, string>
 }
 
@@ -148,6 +151,8 @@ export function OrganisationFields({
   onPurposeNote,
   legalBasis,
   onLegalBasis,
+  scopeKeys,
+  onScopeKeys,
   errors,
 }: OrganisationFieldsProps): React.JSX.Element {
   return (
@@ -206,6 +211,41 @@ export function OrganisationFields({
         ))}
         <FieldError message={errors.purpose} />
       </fieldset>
+
+      {purpose === 'FOUNDATIONAL_ISSUER' ? (
+        <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
+          <legend className={`${LABEL_CLASS} mb-2`}>{copy.scopeLabel}</legend>
+          {SCOPE_CHOICES.map((choice) => {
+            const key = scopeKey(choice)
+            const checked = scopeKeys.includes(key)
+            return (
+              <label
+                key={key}
+                data-selected={checked ? '1' : '0'}
+                className="border-bhutanndi-grid text-bhutanndi-strong flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-[14px] font-medium data-[selected='1']:border-[var(--bhutanndi-accent)] data-[selected='1']:bg-[var(--bhutanndi-fill-sunk)]"
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    onScopeKeys(
+                      checked
+                        ? scopeKeys.filter((k) => k !== key)
+                        : [...scopeKeys, key],
+                    )
+                  }
+                  className="size-4 cursor-pointer"
+                />
+                {choiceLine(choice)}
+              </label>
+            )
+          })}
+          <span className="text-bhutanndi-faint text-[12px]">
+            {copy.scopeHelper}
+          </span>
+          <FieldError message={errors.scope} />
+        </fieldset>
+      ) : null}
 
       {purpose === 'FOUNDATIONAL_ISSUER' ? (
         <label className={FIELD_BLOCK_CLASS}>

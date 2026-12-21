@@ -88,6 +88,10 @@ export const invitationCopy = {
         note: 'Registers as a business. No second administrator is needed.',
       },
     },
+    scopeLabel: 'It will confirm',
+    scopeHelper:
+      'Once this is approved and switched on, the scope can’t be edited. Widening it later means a new designation and a second approval.',
+    scopeRequired: 'Choose at least one thing it will confirm.',
     legalBasisLabel: 'Legal basis',
     legalBasisHelper:
       'The law or order that gives it this role, with its reference. The approver sees this.',

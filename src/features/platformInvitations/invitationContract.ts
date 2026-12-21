@@ -24,6 +24,19 @@ export type InvitationPurpose =
   | 'ACCREDITATION'
   | 'BUSINESS_REGISTRATION'
 
+/**
+ * The designation a foundational-issuer invitation creates, as the platform's
+ * list and invitee routes return it (platform #192). Null or absent for any
+ * other purpose.
+ */
+export interface InvitationDesignation {
+  id: string
+  /** PENDING · ACTIVE · WITHDRAWN. */
+  status: string
+  legalBasis: string
+  scope: DesignationScopeItem[]
+}
+
 /** The Annex C.1 record, as an admin sees it. Dates arrive as ISO strings. */
 export interface OrganisationInvitation {
   id: string
@@ -44,6 +57,7 @@ export interface OrganisationInvitation {
   registrationNumber: string | null
   purpose: InvitationPurpose | null
   purposeNote: string | null
+  designation?: InvitationDesignation | null
   requiresApproval: boolean
   approvedBy: string | null
   approvedAt: string | null
@@ -77,6 +91,7 @@ export interface InviteeView {
   registrationNumber: string | null
   purpose: InvitationPurpose | null
   purposeNote: string | null
+  designation?: InvitationDesignation | null
   expiresAt: string | null
 }
 
