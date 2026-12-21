@@ -29,6 +29,7 @@ export const designationCopy = {
   /** Words for where a designation stands, for the status pill. */
   stage: {
     AWAITING_APPROVAL: 'waiting for a second administrator',
+    AWAITING_OWNERSHIP: 'waiting for ownership',
     AWAITING_AUTHORITY: 'waiting for the organisation',
     AWAITING_ACTIVATION: 'checks not passing',
     ACTIVE: 'designated',
@@ -101,6 +102,7 @@ export const designationCopy = {
       `Accepted by ${who}, ${date}`,
     sinceLine: (date: string): string => `Since ${date}`,
     endedLine: (date: string): string => `Ended ${date}`,
+    delisted: 'taken off the trusted list',
   },
 
   /** SCR-DSG-01 */
@@ -196,6 +198,27 @@ export const designationCopy = {
     withdrawn: 'Withdrawn.',
     waiting: (organisation: string): string =>
       `${organisation} hasn’t accepted yet.`,
+    waitingForOwnership: (
+      official: string,
+      organisation: string,
+      date: string,
+    ): string =>
+      `Waiting for ${official} to take ownership of ${organisation} since ${date}.`,
+    approvedOwnership: (official: string, organisation: string): string =>
+      `Approved. ${official} has been invited to take ownership of ${organisation}.`,
+    withdrawCancelsInvitation: (official: string): string =>
+      `Your reason is shown to the organisation. Withdrawing also cancels ${official}’s invitation to take ownership.`,
+    handoverDeclined: (official: string, organisation: string): string =>
+      `${official} declined to take ownership of ${organisation}.`,
+    handoverDeclinedNote: 'The designation is withdrawn and nothing changed.',
+    proposeAgain: 'Propose again',
+    delisted: (organisation: string): string =>
+      `${organisation} has been taken off NDI’s public list of trusted organisations, because its designation was not switched on.`,
+    sampleKicker: 'Sample only',
+    sampleOwnershipHelp:
+      'On the platform, the official answers their invitation. Here you can play their part.',
+    sampleTakeOwnership: 'They take ownership',
+    sampleDeclineOwnership: 'They decline',
     notOn: (organisation: string): string =>
       `It hasn’t been switched on. If it shouldn’t go ahead, withdraw it with a reason. ${organisation} is told.`,
     checksFailing: 'Accepted, but not every activation check passes yet.',
@@ -257,6 +280,8 @@ export const designationCopy = {
     notReadyTitle: 'This isn’t ready for you yet',
     notReadyMessage:
       'NDI is still approving this proposal. You will be told when it is ready for you to read and decide on.',
+    notReadyOwnership: (official: string, organisation: string): string =>
+      `This is waiting for ${official} to take ownership of ${organisation}. Once they have, they decide on it.`,
   },
 
   /** SCR-DSG-04 — the one screen where the platform’s own words are used. */

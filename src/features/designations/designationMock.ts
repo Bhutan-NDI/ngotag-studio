@@ -66,6 +66,12 @@ function make(
     withdrawnAt: null,
     withdrawReason: null,
     declinedByAuthority: false,
+    // An approved sample has its owner already, unless it says otherwise.
+    ownershipTakenAt: partial.approvedBy
+      ? (partial.approvedAt ?? '2026-11-21T09:00:00.000Z')
+      : null,
+    ownershipDeclinedAt: null,
+    delistedAt: null,
     activatedAt: null,
     activation: null,
     ndiAccess: 'GRANTED',
@@ -131,6 +137,73 @@ const seed = (): Designation[] => [
     approvedBy: THIRD_ADMIN,
     approvedAt: '2026-12-03T10:00:00.000Z',
     proposedAt: '2026-12-02T08:00:00.000Z',
+  }),
+  // Kind E, approved: waiting for the official to take ownership (E15).
+  make({
+    id: 'dsg-bicma',
+    organisation: {
+      id: 'org-bicma',
+      name: 'Bhutan InfoComm and Media Authority (sample)',
+    },
+    ownerName: 'Sonam Choden',
+    scope: [
+      { entityType: 'Cable TV operators', credentialType: 'Cable TV Licence' },
+      {
+        entityType: 'Internet service providers',
+        credentialType: 'ISP Licence',
+      },
+    ],
+    status: 'PENDING',
+    approvedBy: THIRD_ADMIN,
+    approvedAt: '2026-12-15T10:00:00.000Z',
+    ownershipTakenAt: null,
+    proposedAt: '2026-12-12T08:00:00.000Z',
+  }),
+  // Kind E: the official declined to take ownership, so it ended (E14).
+  make({
+    id: 'dsg-postal',
+    organisation: {
+      id: 'org-postal',
+      name: 'Bhutan Postal Corporation (sample)',
+    },
+    ownerName: 'Kinga Wangdi',
+    scope: [
+      { entityType: 'Courier services', credentialType: 'Courier Licence' },
+    ],
+    status: 'WITHDRAWN',
+    approvedBy: OTHER_ADMIN,
+    approvedAt: '2026-12-10T10:00:00.000Z',
+    ownershipTakenAt: null,
+    ownershipDeclinedAt: '2026-12-11T09:30:00.000Z',
+    withdrawnBy: { id: 'official-postal', name: 'Kinga Wangdi' },
+    withdrawnAt: '2026-12-11T09:30:00.000Z',
+    proposedAt: '2026-12-09T08:00:00.000Z',
+  }),
+  // Withdrawn after it was listed, so it was taken off the trusted list (E20).
+  make({
+    id: 'dsg-standards',
+    organisation: {
+      id: 'org-standards',
+      name: 'Bhutan Standards Bureau (sample)',
+    },
+    ownerName: 'Dawa Penjor',
+    scope: [
+      {
+        entityType: 'Testing laboratories',
+        credentialType: 'Laboratory Accreditation',
+      },
+    ],
+    status: 'WITHDRAWN',
+    approvedBy: THIRD_ADMIN,
+    approvedAt: '2026-11-18T10:00:00.000Z',
+    acceptedBy: { id: 'owner-standards', name: 'Dawa Penjor' },
+    acceptedAt: '2026-11-20T09:00:00.000Z',
+    withdrawnBy: OTHER_ADMIN,
+    withdrawnAt: '2026-12-05T11:00:00.000Z',
+    withdrawReason:
+      'The activation checks could not pass before the scope changed. A new proposal will follow.',
+    delistedAt: '2026-12-05T11:00:00.000Z',
+    proposedAt: '2026-11-17T08:00:00.000Z',
   }),
   // Active, nothing adopted yet: the authority console's empty state.
   make({
@@ -313,7 +386,8 @@ const seed = (): Designation[] => [
   }),
 ]
 
-const STORAGE_KEY = 'designation-mock-store'
+// v2: the samples gained the ownership handover (E14, E15) and E20.
+const STORAGE_KEY = 'designation-mock-store-v2'
 
 /**
  * The store lives for the browser tab, not just the page: the sidebar loads
@@ -391,6 +465,9 @@ export const MOCK_ORGANISATIONS: { id: string; name: string }[] = [
   { id: 'org-agri', name: 'Department of Agriculture (sample)' },
   { id: 'org-health', name: 'Health Licensing Board (sample)' },
   { id: 'org-second', name: 'Registry of Associations (sample)' },
+  { id: 'org-bicma', name: 'Bhutan InfoComm and Media Authority (sample)' },
+  { id: 'org-postal', name: 'Bhutan Postal Corporation (sample)' },
+  { id: 'org-standards', name: 'Bhutan Standards Bureau (sample)' },
 ]
 
 /** What an authority may be designated for: entity type, its credential, and who holds it. */
@@ -398,6 +475,9 @@ export const MOCK_SCOPE_OPTIONS: ScopeOption[] = [
   { ...company, heldBy: 'Corporate Regulatory Authority' },
   { entityType: 'Sole proprietorships', credentialType: 'Trade Licence' },
   { entityType: 'Partnerships', credentialType: 'Trade Licence' },
+  { entityType: 'Cable TV operators', credentialType: 'Cable TV Licence' },
+  { entityType: 'Internet service providers', credentialType: 'ISP Licence' },
+  { entityType: 'Courier services', credentialType: 'Courier Licence' },
   {
     entityType: 'Cottage businesses',
     credentialType: 'Cottage Industry Registration',

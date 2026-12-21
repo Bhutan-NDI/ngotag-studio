@@ -140,12 +140,19 @@ function ProposalBody({
     )
   }
 
-  if (stage === 'AWAITING_APPROVAL') {
+  if (stage === 'AWAITING_APPROVAL' || stage === 'AWAITING_OWNERSHIP') {
     return frame(
       <Panel>
         <div className="relative z-[4] flex flex-col gap-2">
           <Heading>{copy.notReadyTitle}</Heading>
-          <p className={bodyText}>{copy.notReadyMessage}</p>
+          <p className={bodyText}>
+            {stage === 'AWAITING_OWNERSHIP'
+              ? copy.notReadyOwnership(
+                  designation.official?.name ?? designation.ownerName,
+                  organisation,
+                )
+              : copy.notReadyMessage}
+          </p>
         </div>
       </Panel>,
     )

@@ -33,6 +33,7 @@ function subline(designation: Designation): string {
         designation.proposedBy.name,
         shortDate(designation.proposedAt),
       )
+    case 'AWAITING_OWNERSHIP':
     case 'AWAITING_AUTHORITY':
       return copy.approvedLine(
         designation.approvedBy?.name ?? '',
@@ -46,7 +47,10 @@ function subline(designation: Designation): string {
     case 'ACTIVE':
       return copy.sinceLine(shortDate(designation.activatedAt))
     default:
-      return copy.endedLine(shortDate(designation.withdrawnAt))
+      // E20 is shown to NDI wherever the ended designation appears.
+      return designation.delistedAt
+        ? `${copy.endedLine(shortDate(designation.withdrawnAt))} · ${copy.delisted}`
+        : copy.endedLine(shortDate(designation.withdrawnAt))
   }
 }
 
@@ -127,7 +131,8 @@ export function DesignationsListView(): React.JSX.Element {
       all.filter((item) => stageOf(item) === stage)
     return {
       awaitingApproval: at('AWAITING_APPROVAL'),
-      withAuthority: at('AWAITING_AUTHORITY'),
+      // Waiting on the organisation's side: its official, then its owner.
+      withAuthority: [...at('AWAITING_OWNERSHIP'), ...at('AWAITING_AUTHORITY')],
       checking: at('AWAITING_ACTIVATION'),
       designated: at('ACTIVE'),
       ended: at('WITHDRAWN'),
