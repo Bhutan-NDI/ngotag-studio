@@ -84,3 +84,11 @@ export const orgLandingPage = (
   }
   return '/dashboard'
 }
+
+/**
+ * Only an organisation's owner or admin may make a new DID primary; the
+ * backend refuses anyone else. While the roles aren't known yet, keep asking
+ * for primary so an owner's DID isn't silently created as non-primary.
+ */
+export const canCreatePrimaryDid = (roles: string[]): boolean =>
+  roles.length === 0 || roles.includes('owner') || roles.includes('admin')
