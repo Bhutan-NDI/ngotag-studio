@@ -1,6 +1,6 @@
+import { approvalBlocked, approvalDesignation } from './approvalDesignation'
 import { describe, expect, it } from 'vitest'
 import type { OrganisationInvitation } from './invitationContract'
-import { approvalDesignation } from './approvalDesignation'
 
 const base = {
   id: 'inv-1',
@@ -53,5 +53,34 @@ describe('approvalDesignation', () => {
     expect(approvalDesignation({ ...base, kind: 'PLATFORM_ADMIN' })).toEqual({
       state: 'none',
     })
+  })
+})
+
+describe('approvalBlocked', () => {
+  it('lets a pending designation through, and any other invitation', () => {
+    expect(approvalBlocked({ ...base, designation }, false)).toBeNull()
+    expect(
+      approvalBlocked({ ...base, purpose: 'BUSINESS_REGISTRATION' }, false),
+    ).toBeNull()
+    expect(
+      approvalBlocked({ ...base, kind: 'PLATFORM_ADMIN' }, false),
+    ).toBeNull()
+  })
+
+  it('blocks one with no designation, and says what to do instead', () => {
+    expect(approvalBlocked({ ...base, designation: null }, false)).toBe(
+      'This invitation was made before its scope was recorded, so it can’t be approved. Refuse it and send a new one.',
+    )
+    // The proposer can't refuse their own, only withdraw it.
+    expect(approvalBlocked(base, true)).toContain('Withdraw it')
+  })
+
+  it('blocks one whose designation is no longer pending', () => {
+    const withdrawn = {
+      ...base,
+      designation: { ...designation, status: 'WITHDRAWN' },
+    }
+    expect(approvalBlocked(withdrawn, false)).toContain('no longer open')
+    expect(approvalBlocked(withdrawn, false)).toContain('Refuse it')
   })
 })

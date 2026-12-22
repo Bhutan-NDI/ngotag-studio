@@ -1,4 +1,5 @@
 import type { OrganisationInvitation } from './invitationContract'
+import { invitationCopy } from '@/config/copy/invitations'
 import { scopeLines } from './scopeOptions'
 
 export type ApprovalDesignation =
@@ -31,4 +32,26 @@ export function approvalDesignation(
     lines: scopeLines(designation.scope),
     legalBasis: designation.legalBasis,
   }
+}
+
+/**
+ * Why a foundational-issuer invitation can't be approved, or null when it can.
+ * The platform approves the designation along with the invitation, so it
+ * refuses one with no designation, or whose designation is no longer pending
+ * (ngotag-platform#192). Said up front, in place of an approval that would
+ * always fail. The proposer withdraws it; anyone else refuses it.
+ */
+export function approvalBlocked(
+  invitation: OrganisationInvitation,
+  isMine: boolean,
+): string | null {
+  const { approvals } = invitationCopy
+  const { state } = approvalDesignation(invitation)
+  if (state === 'missing') {
+    return approvals.cannotApproveMissing(isMine)
+  }
+  if (state === 'recorded' && invitation.designation?.status !== 'PENDING') {
+    return approvals.cannotApproveClosed(isMine)
+  }
+  return null
 }
