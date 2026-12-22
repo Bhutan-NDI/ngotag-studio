@@ -6,7 +6,12 @@ import {
   LABEL_CLASS,
 } from '@/components/bhutanndi/ui/formStyles'
 import { type InvitationPurpose, MAX_LEGAL_BASIS } from './invitationContract'
-import { SCOPE_CHOICES, choiceLine, scopeKey } from './scopeOptions'
+import {
+  SCOPE_CHOICES,
+  choiceLine,
+  scopeKey,
+  scopeKeyLine,
+} from './scopeOptions'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import React from 'react'
 import { invitationCopy } from '@/config/copy/invitations'
@@ -136,6 +141,8 @@ interface OrganisationFieldsProps {
   onLegalBasis: (next: string) => void
   scopeKeys: string[]
   onScopeKeys: (next: string[]) => void
+  /** Scope keys of the invitation being corrected that are no longer offered. */
+  leftOutScope: string[]
   errors: Record<string, string>
 }
 
@@ -153,6 +160,7 @@ export function OrganisationFields({
   onLegalBasis,
   scopeKeys,
   onScopeKeys,
+  leftOutScope,
   errors,
 }: OrganisationFieldsProps): React.JSX.Element {
   return (
@@ -234,7 +242,7 @@ export function OrganisationFields({
                         : [...scopeKeys, key],
                     )
                   }
-                  className="size-4 cursor-pointer"
+                  className="ndi-check flex-none"
                 />
                 {choiceLine(choice)}
               </label>
@@ -243,6 +251,14 @@ export function OrganisationFields({
           <span className="text-bhutanndi-faint text-[12px]">
             {copy.scopeHelper}
           </span>
+          {leftOutScope.length > 0 ? (
+            <span
+              role="status"
+              className="text-bhutanndi-body text-[13px] leading-[1.5]"
+            >
+              {copy.scopeLeftOut(leftOutScope.map(scopeKeyLine))}
+            </span>
+          ) : null}
           <FieldError message={errors.scope} />
         </fieldset>
       ) : null}
