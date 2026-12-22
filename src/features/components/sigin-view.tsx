@@ -24,7 +24,7 @@ export default function SignInPage(): React.JSX.Element {
             Your identity, <span className="ndi-wave-text">verified once</span>
           </>
         }
-        lead="Bhutan NDI Studio is where organizations issue and verify digital credentials."
+        lead="Bhutan NDI Studio is where organisations issue and verify digital credentials."
       >
         <UserAuthForm />
       </BhutanndiAuthShell>

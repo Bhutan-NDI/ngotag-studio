@@ -45,7 +45,7 @@ export function BhutanndiAppShell({
           {children}
         </main>
         <footer className="text-bhutanndi-faint py-6 text-center text-[12px]">
-          © 2026 Bhutan NDI Studio · All rights reserved.
+          © {new Date().getFullYear()} Bhutan NDI Studio · All rights reserved.
         </footer>
       </div>
     </div>
