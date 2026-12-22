@@ -5,8 +5,14 @@ import {
   FIELD_CLASS,
   LABEL_CLASS,
 } from '@/components/bhutanndi/ui/formStyles'
+import { type InvitationPurpose, MAX_LEGAL_BASIS } from './invitationContract'
+import {
+  SCOPE_CHOICES,
+  choiceLine,
+  scopeKey,
+  scopeKeyLine,
+} from './scopeOptions'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
-import { type InvitationPurpose } from './invitationContract'
 import React from 'react'
 import { invitationCopy } from '@/config/copy/invitations'
 
@@ -131,6 +137,12 @@ interface OrganisationFieldsProps {
   onPurpose: (next: InvitationPurpose) => void
   purposeNote: string
   onPurposeNote: (next: string) => void
+  legalBasis: string
+  onLegalBasis: (next: string) => void
+  scopeKeys: string[]
+  onScopeKeys: (next: string[]) => void
+  /** Scope keys of the invitation being corrected that are no longer offered. */
+  leftOutScope: string[]
   errors: Record<string, string>
 }
 
@@ -144,6 +156,11 @@ export function OrganisationFields({
   onPurpose,
   purposeNote,
   onPurposeNote,
+  legalBasis,
+  onLegalBasis,
+  scopeKeys,
+  onScopeKeys,
+  leftOutScope,
   errors,
 }: OrganisationFieldsProps): React.JSX.Element {
   return (
@@ -202,6 +219,68 @@ export function OrganisationFields({
         ))}
         <FieldError message={errors.purpose} />
       </fieldset>
+
+      {purpose === 'FOUNDATIONAL_ISSUER' ? (
+        <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
+          <legend className={`${LABEL_CLASS} mb-2`}>{copy.scopeLabel}</legend>
+          {SCOPE_CHOICES.map((choice) => {
+            const key = scopeKey(choice)
+            const checked = scopeKeys.includes(key)
+            return (
+              <label
+                key={key}
+                data-selected={checked ? '1' : '0'}
+                className="border-bhutanndi-grid text-bhutanndi-strong flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-[14px] font-medium data-[selected='1']:border-[var(--bhutanndi-accent)] data-[selected='1']:bg-[var(--bhutanndi-fill-sunk)]"
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    onScopeKeys(
+                      checked
+                        ? scopeKeys.filter((k) => k !== key)
+                        : [...scopeKeys, key],
+                    )
+                  }
+                  className="ndi-check flex-none"
+                />
+                {choiceLine(choice)}
+              </label>
+            )
+          })}
+          <span className="text-bhutanndi-faint text-[12px]">
+            {copy.scopeHelper}
+          </span>
+          {leftOutScope.length > 0 ? (
+            <span
+              role="status"
+              className="text-bhutanndi-body text-[13px] leading-[1.5]"
+            >
+              {copy.scopeLeftOut(leftOutScope.map(scopeKeyLine))}
+            </span>
+          ) : null}
+          <FieldError message={errors.scope} />
+        </fieldset>
+      ) : null}
+
+      {purpose === 'FOUNDATIONAL_ISSUER' ? (
+        <label className={FIELD_BLOCK_CLASS}>
+          <span className={LABEL_CLASS}>{copy.legalBasisLabel}</span>
+          <textarea
+            rows={3}
+            value={legalBasis}
+            maxLength={MAX_LEGAL_BASIS}
+            placeholder={copy.legalBasisPlaceholder}
+            onChange={(e) => onLegalBasis(e.target.value)}
+            aria-invalid={Boolean(errors.legalBasis)}
+            className={`${FIELD_CLASS} py-3`}
+          />
+          <span className="text-bhutanndi-faint text-[12px]">
+            {copy.legalBasisHelper}
+          </span>
+          <FieldError message={errors.legalBasis} />
+        </label>
+      ) : null}
 
       <label className={FIELD_BLOCK_CLASS}>
         <span className={LABEL_CLASS}>{copy.purposeNoteLabel}</span>
