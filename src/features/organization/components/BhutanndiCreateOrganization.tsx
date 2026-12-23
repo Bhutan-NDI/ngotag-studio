@@ -22,6 +22,7 @@ import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import React from 'react'
 import { Stepper } from '@/components/bhutanndi/ui/Stepper'
+import { invitationCopy } from '@/config/copy/invitations'
 import { pathRoutes } from '@/config/pathRoutes'
 import { stepLabels } from '@/config/CommonConstant'
 
@@ -49,6 +50,8 @@ const VISIBILITY_OPTIONS: {
 ]
 
 interface BhutanndiCreateOrganizationProps {
+  /** The name comes from the invitation, and the platform refuses any other. */
+  nameLocked?: boolean
   values: OrgProfileFormValues
   errors: FormikErrors<OrgProfileFormValues>
   touched: FormikTouched<OrgProfileFormValues>
@@ -100,6 +103,7 @@ interface BhutanndiCreateOrganizationProps {
  * a pick-one card pair reads better than a toggle with no starting state.
  */
 export function BhutanndiCreateOrganization({
+  nameLocked,
   values,
   errors,
   touched,
@@ -188,9 +192,15 @@ export function BhutanndiCreateOrganization({
                 value={values.name}
                 onChange={(e) => setFieldValue('name', e.target.value)}
                 onBlur={handleBlur}
+                readOnly={nameLocked}
                 className={`${FIELD_CLASS} h-12`}
                 placeholder="Ministry of Health"
               />
+              {nameLocked ? (
+                <p className="text-bhutanndi-faint text-[12px]">
+                  {invitationCopy.registration.lockedName}
+                </p>
+              ) : null}
               {errors.name && touched.name ? (
                 <p
                   className="text-[12px]"

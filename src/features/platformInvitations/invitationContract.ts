@@ -93,6 +93,8 @@ export interface InviteeView {
   purposeNote: string | null
   designation?: InvitationDesignation | null
   expiresAt: string | null
+  /** The organisation registered with this invitation, if any. */
+  registeredOrgId?: string | null
 }
 
 /** POST /platform/organisation-invitations and …/:id/approve. */
