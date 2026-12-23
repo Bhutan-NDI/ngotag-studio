@@ -42,6 +42,8 @@ import { IdentityRequired } from './IdentityRequired'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { StatusPill } from '@/components/bhutanndi/ui/StatusPill'
 import { adminProblemMessage } from './invitationMessages'
+import { approvalBlocked } from './approvalDesignation'
+import { designationRows } from './approvalDesignationRows'
 
 const copy = invitationCopy.approvals
 
@@ -130,6 +132,10 @@ export function ApprovalCard({
     ? invitation.email
     : (invitation.orgName ?? invitation.email)
   const off = readOnly || answered || busy !== null
+  const blocked = approvalBlocked(invitation, isMine)
+  // E11 and a blocked approval: said in place of the controls, never after
+  // pressing them.
+  const guidance = blocked ?? (selfApproval ? copy.selfApproval : copy.hint)
 
   const fail = (
     failure: Parameters<typeof classifyInvitationFailure>[0],
@@ -234,6 +240,7 @@ export function ApprovalCard({
     ...(invitation.purposeNote
       ? [{ label: copy.willIssue, value: invitation.purposeNote }]
       : []),
+    ...designationRows(invitation),
     { label: copy.invitationTo, value: invitation.email },
     {
       label: copy.proposedByLabel,
@@ -304,16 +311,9 @@ export function ApprovalCard({
         ) : null}
 
         <div className="border-bhutanndi-subtle flex flex-col gap-3 border-t pt-4">
-          {selfApproval ? (
-            // E11: in place of the controls, never after pressing them.
-            <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.55]">
-              {copy.selfApproval}
-            </p>
-          ) : (
-            <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.55]">
-              {copy.hint}
-            </p>
-          )}
+          <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.55]">
+            {guidance}
+          </p>
 
           {asking && !selfApproval ? (
             <label className={FIELD_BLOCK_CLASS}>
@@ -352,7 +352,7 @@ export function ApprovalCard({
               <>
                 <GradientButton
                   type="button"
-                  disabled={off}
+                  disabled={off || blocked !== null}
                   onClick={() => setStep('approve')}
                 >
                   <Icon name="check" size={15} strokeWidth={2} />

@@ -12,6 +12,7 @@ import { SignUpFrame } from '@/features/signup/SignUpFrame'
 import { isBhutanndiTheme } from '@/lib/active-theme'
 import { signUpCopy } from '@/config/copy/onboarding'
 import { useSearchParams } from 'next/navigation'
+import { withEmail } from '@/features/signup/emailFromLink'
 
 interface SignUpUserProps {
   invitationVerified?: boolean
@@ -49,7 +50,10 @@ export default function SignUpUser({
   if (redirectTo && clientAlias) {
     signInUrl = `/sign-in?redirectTo=${encodeURIComponent(redirectTo)}&clientAlias=${clientAlias}`
   } else if (isInvitationReturn(redirectTo)) {
-    signInUrl = `/sign-in?redirectTo=${encodeURIComponent(redirectTo ?? '')}`
+    signInUrl = withEmail(
+      `/sign-in?redirectTo=${encodeURIComponent(redirectTo ?? '')}`,
+      userEmail ?? '',
+    )
   }
 
   // Returning from marketplace landing means the user has a purchase token —
