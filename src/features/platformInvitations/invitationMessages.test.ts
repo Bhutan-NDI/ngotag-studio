@@ -4,6 +4,7 @@ import type {
   OrganisationInvitation,
 } from './invitationContract'
 import {
+  adminProblemMessage,
   confirmIdentityHref,
   returnPathOf,
   sentOutcome,
@@ -115,5 +116,14 @@ describe('sentOutcome', () => {
     expect(out.title).toBe(copy.sentNotDeliveredTitle)
     expect(out.tone).toBe('danger')
     expect(out.message).toBe(copy.sentNotDelivered('someone@example.com'))
+  })
+})
+
+describe('adminProblemMessage', () => {
+  it('says why a scope naming too many credential types was refused', () => {
+    expect(adminProblemMessage('SCOPE_TOO_MANY_CREDENTIAL_TYPES')).toBe(
+      invitationCopy.errors.scopeTooMany,
+    )
+    expect(invitationCopy.errors.scopeTooMany).toContain('10 credential types')
   })
 })
