@@ -14,6 +14,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import React, { useState } from 'react'
+import { emailFromLink, withEmail } from '@/features/signup/emailFromLink'
 import { forgotPassword, getUserProfile } from '@/app/api/Auth'
 import { useRouter, useSearchParams } from 'next/navigation'
 
@@ -28,6 +29,7 @@ import Loader from '@/components/Loader'
 import { apiStatusCodes } from '@/config/CommonConstant'
 import { generateAuthenticationOption } from '@/app/api/Fido'
 import { isBhutanndiTheme } from '@/lib/active-theme'
+import { isInvitationReturn } from '@/features/signup/signupSession'
 import { safeInternalRedirect } from '@/utils/safeRedirect'
 import { setProfile } from '@/lib/profileSlice'
 import { signIn } from 'next-auth/react'
@@ -62,21 +64,27 @@ export default function SignInViewPage(): React.JSX.Element {
   const token = useAppSelector((state) => state.auth.token)
   const dispatch = useDispatch()
   const route = useRouter()
+  const searchParams = useSearchParams()
+  // A link from an email says whose it is (?email=): start with it filled in.
+  const linkEmail = emailFromLink(searchParams)
   const signInForm = useForm<SignInFormValues>({
     resolver: zodResolver(signInSchema),
     defaultValues: {
-      email: '',
+      email: linkEmail,
       password: '',
     },
   })
-
-  const searchParams = useSearchParams()
 
   const redirectTo = searchParams?.get('redirectTo')
   const clientAlias = searchParams?.get('clientAlias')
 
   // Null while public sign-up is off, except on the way back to an invitation.
-  const signUpUrl = signUpLinkFor({ redirectTo, clientAlias })
+  const signUpLink = signUpLinkFor({ redirectTo, clientAlias })
+  // On the way back to an invitation the address carries on to sign-up too.
+  const signUpUrl =
+    signUpLink && isInvitationReturn(redirectTo ?? null)
+      ? withEmail(signUpLink, linkEmail)
+      : signUpLink
 
   const handleSignIn = async (values: {
     email: string

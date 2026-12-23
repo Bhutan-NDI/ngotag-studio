@@ -29,6 +29,15 @@ export interface Person {
   name: string
 }
 
+/**
+ * The person at the authority NDI has agreed with (FLOW-ORG-02 A1a). When the
+ * designation is approved they are invited to become the organisation's owner.
+ */
+export interface Official {
+  name: string
+  email: string
+}
+
 /** One thing the authority may confirm: an entity type and the credential for it. */
 export interface ScopePair {
   entityType: string
@@ -75,6 +84,8 @@ export interface Designation {
   organisation: { id: string; name: string }
   /** The OWNER who must accept, named so a member knows who can act. */
   ownerName: string
+  /** Kind E: who NDI agreed to hand the organisation to. Null for Kind N. */
+  official: Official | null
   scope: ScopePair[]
   /** Free text, with a reference. NDI records it; it does not adjudicate it. */
   legalBasis: string

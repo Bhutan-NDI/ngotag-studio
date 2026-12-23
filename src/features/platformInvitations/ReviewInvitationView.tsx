@@ -16,6 +16,7 @@ import {
   inviteeStateOf,
 } from './invitationContract'
 import React, { useCallback, useEffect, useState } from 'react'
+import { emailFromLink, withEmail } from '@/features/signup/emailFromLink'
 import { readMyInvitation, respondToInvitation } from './invitationApi'
 import { useParams, useRouter } from 'next/navigation'
 
@@ -318,16 +319,16 @@ export function ReviewInvitationView(): React.JSX.Element {
 
   if (screen.kind === 'signedOut') {
     // ONB-02/A1 — promise the return trip; leaving to sign up is where
-    // invitees are lost.
+    // invitees are lost. An address in the emailed link goes with them.
+    const email = emailFromLink(new URLSearchParams(window.location.search))
+    const back = `redirectTo=${encodeURIComponent(here)}`
     return (
       <InvitationFrame>
         <InfoNote>{copy.needAccount}</InfoNote>
         <GradientButton
           type="button"
           block
-          onClick={() =>
-            router.push(`/sign-up?redirectTo=${encodeURIComponent(here)}`)
-          }
+          onClick={() => router.push(withEmail(`/sign-up?${back}`, email))}
         >
           {copy.createAccount}
           <Icon name="arrowRight" size={15} />
@@ -335,7 +336,7 @@ export function ReviewInvitationView(): React.JSX.Element {
         <FrameText>
           {copy.haveAccount}{' '}
           <a
-            href={`/sign-in?redirectTo=${encodeURIComponent(here)}`}
+            href={withEmail(`/sign-in?${back}`, email)}
             className="ndi-plainlink text-bhutanndi-accent font-medium"
           >
             {copy.signIn}

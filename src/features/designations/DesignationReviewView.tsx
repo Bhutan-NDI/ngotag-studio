@@ -176,6 +176,14 @@ function ReviewBody({
 
   const details = [
     { label: common.legalIdentity, value: organisation },
+    ...(designation.official
+      ? [
+          {
+            label: common.official,
+            value: `${designation.official.name}, ${designation.official.email}`,
+          },
+        ]
+      : []),
     { label: common.willConfirm, value: scopeText(designation.scope) },
     { label: common.legalBasis, value: designation.legalBasis },
     ...(designation.legalReference
