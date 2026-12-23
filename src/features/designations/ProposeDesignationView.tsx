@@ -14,6 +14,7 @@ import {
 } from './designationContract'
 import { Select, type SelectOption } from '@/components/bhutanndi/ui/Select'
 import {
+  getDesignation,
   listOrganisations,
   listScopeOptions,
   proposeDesignation,
@@ -96,6 +97,23 @@ export function ProposeDesignationView(): React.JSX.Element {
       }
     } catch {
       // A draft that can't be read is the same as none.
+    }
+    // "Propose again" after a declined handover (E14): start from the one
+    // that ended. The official declined, so a new one has to be named.
+    const from = new URLSearchParams(window.location.search).get('from')
+    if (from) {
+      void getDesignation(from).then((result) => {
+        if (!result.ok) {
+          return
+        }
+        const previous = result.value
+        setOrganisationId(previous.organisation.id)
+        setOfficialName('')
+        setOfficialEmail('')
+        setChosen(previous.scope.map(keyOf))
+        setLegalBasis(previous.legalBasis)
+        setLegalReference(previous.legalReference)
+      })
     }
   }, [])
 

@@ -16,6 +16,7 @@ export type DesignationStatus = 'PENDING' | 'ACTIVE' | 'WITHDRAWN'
  */
 export type DesignationStage =
   | 'AWAITING_APPROVAL'
+  | 'AWAITING_OWNERSHIP'
   | 'AWAITING_AUTHORITY'
   | 'AWAITING_ACTIVATION'
   | 'ACTIVE'
@@ -86,6 +87,18 @@ export interface Designation {
   ownerName: string
   /** Kind E: who NDI agreed to hand the organisation to. Null for Kind N. */
   official: Official | null
+  /**
+   * Kind E: when the official accepted the OWNER invitation sent on approval
+   * (FLOW-ORG-02 A1a). Until then the designation waits for them (E15).
+   */
+  ownershipTakenAt: string | null
+  /** Kind E: the official declined the OWNER invitation, which ended it (E14). */
+  ownershipDeclinedAt: string | null
+  /**
+   * When the organisation was taken off NDI's public list of trusted
+   * organisations because the designation was never switched on (E20).
+   */
+  delistedAt: string | null
   scope: ScopePair[]
   /** Free text, with a reference. NDI records it; it does not adjudicate it. */
   legalBasis: string
@@ -125,6 +138,10 @@ export function stageOf(designation: Designation): DesignationStage {
   }
   if (!designation.approvedBy) {
     return 'AWAITING_APPROVAL'
+  }
+  // Kind E: the official named on the proposal takes ownership first (E15).
+  if (designation.kind === 'E' && designation.ownershipTakenAt === null) {
+    return 'AWAITING_OWNERSHIP'
   }
   return designation.acceptedBy ? 'AWAITING_ACTIVATION' : 'AWAITING_AUTHORITY'
 }

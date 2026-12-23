@@ -304,6 +304,64 @@ export async function grantEntitlements(
   )
 }
 
+/**
+ * DUMMY, sample only: the official accepts the OWNER invitation sent on
+ * approval (FLOW-ORG-02 A1a) and becomes the organisation's owner. On the
+ * platform this happens on their side; the review screen offers it so a sample
+ * can move on. Delete at API integration, with OwnershipSampleControls.
+ */
+export async function takeOwnershipSample(
+  id: string,
+): Promise<DesignationResult<Designation>> {
+  await wait(300)
+  const found = mockStore.find(id)
+  if (!found) {
+    return fail('NOT_FOUND')
+  }
+  if (stageOf(found) !== 'AWAITING_OWNERSHIP') {
+    return fail('WRONG_STATE')
+  }
+  return ok(
+    mockStore.replace({
+      ...found,
+      ownershipTakenAt: stamp(),
+      ownerName: found.official?.name ?? found.ownerName,
+    }),
+  )
+}
+
+/**
+ * DUMMY, sample only: the official declines the OWNER invitation (E14). The
+ * designation ends and nothing changes in the organisation. Delete at API
+ * integration, with OwnershipSampleControls.
+ */
+export async function declineOwnershipSample(
+  id: string,
+): Promise<DesignationResult<Designation>> {
+  await wait(300)
+  const found = mockStore.find(id)
+  if (!found) {
+    return fail('NOT_FOUND')
+  }
+  if (stageOf(found) !== 'AWAITING_OWNERSHIP') {
+    return fail('WRONG_STATE')
+  }
+  const at = stamp()
+  return ok(
+    mockStore.replace({
+      ...found,
+      status: 'WITHDRAWN',
+      withdrawnBy: {
+        id: `official-${found.organisation.id}`,
+        name: found.official?.name ?? found.ownerName,
+      },
+      withdrawnAt: at,
+      withdrawReason: null,
+      ownershipDeclinedAt: at,
+    }),
+  )
+}
+
 /** SCR-DSG-03, declining: nothing is created, and NDI is told. */
 export async function declineDesignation(
   id: string,
