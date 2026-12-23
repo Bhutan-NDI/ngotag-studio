@@ -320,7 +320,7 @@ export function ReviewInvitationView(): React.JSX.Element {
   if (screen.kind === 'signedOut') {
     // ONB-02/A1 — promise the return trip; leaving to sign up is where
     // invitees are lost. An address in the emailed link goes with them.
-    const email = emailFromLink(new URLSearchParams(window.location.search))
+    const email = emailFromLink(window.location.hash)
     const back = `redirectTo=${encodeURIComponent(here)}`
     return (
       <InvitationFrame>
