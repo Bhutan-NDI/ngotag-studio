@@ -58,6 +58,21 @@ export const hasTooManyCredentialTypes = (
   MAX_SCOPE_CREDENTIAL_TYPES
 
 /**
+ * A designation's scope in words, one line per pair, using the labels above.
+ * A pair that isn't on the list (the list changes, or the platform holds an
+ * older value) shows its identifiers rather than being dropped.
+ */
+export const scopeLines = (scope: DesignationScopeItem[]): string[] =>
+  scope.map((pair) => {
+    const choice = SCOPE_CHOICES.find(
+      (item) => scopeKey(item) === scopeKey(pair),
+    )
+    return choice
+      ? choiceLine(choice)
+      : `${pair.entityType} — ${pair.credentialType}`
+  })
+
+/**
  * Keys from a link or an earlier invitation that are no longer on the list.
  * "Correct the address" can't tick them, so the form says which were left out
  * instead of quietly sending a narrower scope.
