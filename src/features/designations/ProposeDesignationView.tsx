@@ -27,6 +27,7 @@ import { MockPreview } from './MockPreview'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { designationCopy } from '@/config/copy/designations'
+import { proposeErrors } from './proposeValidation'
 import { useRouter } from 'next/navigation'
 
 const copy = designationCopy.propose
@@ -34,6 +35,8 @@ const DRAFT_KEY = 'designation-draft'
 
 interface Draft {
   organisationId: string
+  officialName: string
+  officialEmail: string
   chosen: string[]
   legalBasis: string
   legalReference: string
@@ -55,6 +58,8 @@ export function ProposeDesignationView(): React.JSX.Element {
   const [organisations, setOrganisations] = useState<SelectOption[]>([])
   const [options, setOptions] = useState<ScopeOption[]>([])
   const [organisationId, setOrganisationId] = useState('')
+  const [officialName, setOfficialName] = useState('')
+  const [officialEmail, setOfficialEmail] = useState('')
   const [chosen, setChosen] = useState<string[]>([])
   const [legalBasis, setLegalBasis] = useState('')
   const [legalReference, setLegalReference] = useState('')
@@ -83,6 +88,8 @@ export function ProposeDesignationView(): React.JSX.Element {
       if (raw) {
         const draft = JSON.parse(raw) as Draft
         setOrganisationId(draft.organisationId ?? '')
+        setOfficialName(draft.officialName ?? '')
+        setOfficialEmail(draft.officialEmail ?? '')
         setChosen(draft.chosen ?? [])
         setLegalBasis(draft.legalBasis ?? '')
         setLegalReference(draft.legalReference ?? '')
@@ -108,22 +115,26 @@ export function ProposeDesignationView(): React.JSX.Element {
   }
 
   const validate = (): boolean => {
-    const next: Record<string, string> = {}
-    if (!organisationId) {
-      next.organisation = copy.organisationRequired
-    }
-    if (scope.length === 0) {
-      next.scope = copy.scopeRequired
-    }
-    if (!legalBasis.trim()) {
-      next.legalBasis = copy.legalBasisRequired
-    }
+    const next = proposeErrors({
+      organisationId,
+      officialName,
+      officialEmail,
+      scopeCount: scope.length,
+      legalBasis,
+    })
     setErrors(next)
     return Object.keys(next).length === 0
   }
 
   const saveDraft = (): void => {
-    const draft: Draft = { organisationId, chosen, legalBasis, legalReference }
+    const draft: Draft = {
+      organisationId,
+      officialName,
+      officialEmail,
+      chosen,
+      legalBasis,
+      legalReference,
+    }
     try {
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
       setSaved(true)
@@ -142,6 +153,7 @@ export function ProposeDesignationView(): React.JSX.Element {
     setBusy(true)
     const result = await proposeDesignation({
       organisationId,
+      official: { name: officialName.trim(), email: officialEmail.trim() },
       scope: scope.map(({ entityType, credentialType }) => ({
         entityType,
         credentialType,
@@ -249,6 +261,12 @@ export function ProposeDesignationView(): React.JSX.Element {
               options={organisations}
               placeholder={copy.organisationPlaceholder}
               onChange={(value) => {
+                // The official was agreed with the organisation first chosen;
+                // switching to another one means naming its official instead.
+                if (organisationId && value !== organisationId) {
+                  setOfficialName('')
+                  setOfficialEmail('')
+                }
                 setOrganisationId(value)
                 setErrors((e) => ({ ...e, organisation: '' }))
               }}
@@ -259,6 +277,59 @@ export function ProposeDesignationView(): React.JSX.Element {
             </span>
             {fieldError('organisation')}
           </div>
+
+          <fieldset className={`${FIELD_BLOCK_CLASS} m-0 border-0 p-0`}>
+            <legend className={`${LABEL_CLASS} mb-2 p-0`}>
+              {copy.officialLabel}
+            </legend>
+            <span className="text-bhutanndi-faint mb-2 block text-[12.5px] leading-[1.55]">
+              {copy.officialHelp(organisationName || 'the organisation')}
+            </span>
+            <div className="grid gap-3 min-[561px]:grid-cols-2">
+              <div className={FIELD_BLOCK_CLASS}>
+                <label
+                  className={LABEL_CLASS}
+                  htmlFor="designation-official-name"
+                >
+                  {copy.officialNameLabel}
+                </label>
+                <input
+                  id="designation-official-name"
+                  type="text"
+                  autoComplete="off"
+                  value={officialName}
+                  onChange={(e) => {
+                    setOfficialName(e.target.value)
+                    setErrors((er) => ({ ...er, officialName: '' }))
+                  }}
+                  aria-invalid={Boolean(errors.officialName)}
+                  className={`${FIELD_CLASS} h-11`}
+                />
+                {fieldError('officialName')}
+              </div>
+              <div className={FIELD_BLOCK_CLASS}>
+                <label
+                  className={LABEL_CLASS}
+                  htmlFor="designation-official-email"
+                >
+                  {copy.officialEmailLabel}
+                </label>
+                <input
+                  id="designation-official-email"
+                  type="email"
+                  autoComplete="off"
+                  value={officialEmail}
+                  onChange={(e) => {
+                    setOfficialEmail(e.target.value)
+                    setErrors((er) => ({ ...er, officialEmail: '' }))
+                  }}
+                  aria-invalid={Boolean(errors.officialEmail)}
+                  className={`${FIELD_CLASS} h-11`}
+                />
+                {fieldError('officialEmail')}
+              </div>
+            </div>
+          </fieldset>
 
           <fieldset className={`${FIELD_BLOCK_CLASS} m-0 border-0 p-0`}>
             <legend className={`${LABEL_CLASS} mb-2 p-0`}>
