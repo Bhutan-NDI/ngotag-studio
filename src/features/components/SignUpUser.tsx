@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { SignUpFrame } from '@/features/signup/SignUpFrame'
 import { isBhutanndiTheme } from '@/lib/active-theme'
 import { signUpCopy } from '@/config/copy/onboarding'
+import { useLinkEmail } from '@/features/signup/useLinkEmail'
 import { useSearchParams } from 'next/navigation'
 import { withEmail } from '@/features/signup/emailFromLink'
 
@@ -32,6 +33,8 @@ export default function SignUpUser({
 }: SignUpUserProps): React.JSX.Element {
   const searchParam = useSearchParams()
   const userEmail = searchParam.get('email')
+  // From an invitation page the address comes after the # instead.
+  const linkEmail = useLinkEmail()
   const redirectTo = searchParam.get('redirectTo')
   const clientAlias = searchParam.get('clientAlias')
 
@@ -52,7 +55,7 @@ export default function SignUpUser({
   } else if (isInvitationReturn(redirectTo)) {
     signInUrl = withEmail(
       `/sign-in?redirectTo=${encodeURIComponent(redirectTo ?? '')}`,
-      userEmail ?? '',
+      userEmail ?? linkEmail,
     )
   }
 
@@ -75,7 +78,7 @@ export default function SignUpUser({
       showFreePlanNotice={!marketplaceRequired}
     >
       <EmailVerificationForm
-        email={userEmail ?? rememberedEmail}
+        email={userEmail ?? (linkEmail || rememberedEmail)}
         locked={emailLocked}
         onSignUpDisabled={onSignUpDisabled}
       />
