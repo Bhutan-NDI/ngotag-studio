@@ -86,11 +86,10 @@ export function InvitationRow({
   // resends. The platform enforces this (E1); the screen just doesn't offer
   // what would be refused.
   const awaitingApproval = invitation.status === 'PENDING_APPROVAL'
-  // What is running down: the invitation's expiry once sent, the approvers'
-  // deadline while it waits for approval.
-  const days = daysLeft(
-    awaitingApproval ? invitation.approvalDeadline : invitation.expiresAt,
-  )
+  // Nothing expires until it is sent: while it waits for a second
+  // administrator the row shows "—", as the prototype does. The approvers'
+  // deadline is on the approval card instead.
+  const days = awaitingApproval ? null : daysLeft(invitation.expiresAt)
   const canCancel = awaitingApproval ? isMine : true
   const canResend = isMine && invitation.status === 'PENDING'
   const showActions = live && !actionsOff && !confirming && !replying
