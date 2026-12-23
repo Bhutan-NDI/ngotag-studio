@@ -197,6 +197,14 @@ export const invitationCopy = {
     invitationTo: 'Invitation to',
     proposedByLabel: 'Proposed by',
     willIssue: 'What it will issue',
+    willConfirm: 'It will confirm',
+    legalBasis: 'Legal basis',
+    designationMissing: 'Not recorded',
+    /** In place of the hint, when the platform would refuse the approval. */
+    cannotApproveMissing: (mine: boolean): string =>
+      `This invitation was made before its scope was recorded, so it can’t be approved. ${mine ? 'Withdraw' : 'Refuse'} it and send a new one.`,
+    cannotApproveClosed: (mine: boolean): string =>
+      `The designation this invitation would bring on is no longer open, so it can’t be approved. ${mine ? 'Withdraw' : 'Refuse'} it and send a new one.`,
     hint: 'Approving sends the invitation. Refusing means it is never sent.',
     approveTitle: (subject: string): string => `Approve ${subject}?`,
     approveStopsHeading: 'What happens',
