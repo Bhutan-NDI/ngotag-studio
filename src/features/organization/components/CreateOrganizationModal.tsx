@@ -58,6 +58,9 @@ import { SubscribeRequired } from '@/components/Marketplace/SubscribeRequired'
 import { isMarketplaceLimitError } from '@/config/marketplaceErrors'
 import { apiStatusCodes } from '@/config/CommonConstant'
 import { hardNavigate } from '@/utils/navigation'
+import { afterRefusal } from '../invitedRegistration'
+import { useInvitedRegistration } from '../useInvitedRegistration'
+import { invitationCopy } from '@/config/copy/invitations'
 import { isBhutanndiTheme } from '@/lib/active-theme'
 import { pathRoutes } from '@/config/pathRoutes'
 import { toast } from 'sonner'
@@ -140,6 +143,10 @@ export default function OrganizationOnboarding(): React.JSX.Element {
   const orgId = searchParams.get('orgId')
   const redirectTo = searchParams.get('redirectTo')
   const clientAlias = searchParams.get('clientAlias')
+  // Present when an invited official arrives from the accepted invitation.
+  const invitationId = orgId ? null : searchParams.get('invitationId')
+  const invited = useInvitedRegistration(invitationId)
+  const invitedName = invited.status === 'ready' ? invited.name : ''
   const dispatch = useAppDispatch()
   // Used for the pre-flight org-limit check (existing org's subscription limits).
   const selectedOrgId = useAppSelector((state) => state.organization.orgId)
@@ -246,7 +253,10 @@ export default function OrganizationOnboarding(): React.JSX.Element {
           }
           // Surface the upgrade CTA immediately if the limit is already hit,
           // so the user never fills out the form only to get blocked on submit.
-          await checkOrgLimit()
+          // An invited registration doesn't count against the official's plan.
+          if (!invitationId) {
+            await checkOrgLimit()
+          }
           setDataLoaded(true)
         }
       } catch (e) {
@@ -274,6 +284,12 @@ export default function OrganizationOnboarding(): React.JSX.Element {
       .getElementById('danger-zone')
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [dataLoaded])
+
+  useEffect(() => {
+    if (invited.status === 'failed') {
+      setFailure(invitationCopy.registration.unread)
+    }
+  }, [invited.status])
 
   // These useEffects handle state/city loading when user changes selections
   useEffect(() => {
@@ -452,6 +468,11 @@ export default function OrganizationOnboarding(): React.JSX.Element {
   const handleCreateAndContinue = async (
     values: IOrgFormValues,
   ): Promise<void> => {
+    // Sent without its invitation, the organisation would not be linked to it.
+    if (invited.status === 'failed') {
+      setFailure(invitationCopy.registration.unread)
+      return
+    }
     setCreateLoading(true)
     try {
       setSuccess(null)
@@ -465,6 +486,9 @@ export default function OrganizationOnboarding(): React.JSX.Element {
         countryId: values.countryId,
         stateId: states.length > 0 ? values.stateId : null,
         cityId: cities.length > 0 ? values.cityId : null,
+        ...(invited.status === 'ready' && {
+          invitationId: invited.invitationId,
+        }),
       }
 
       const resCreateOrg = await createOrganization(orgData)
@@ -514,7 +538,22 @@ export default function OrganizationOnboarding(): React.JSX.Element {
         // Backend enforces the subscription requirement even if the build-time flag is
         // out of sync. Detect it via the error code / HTTP 403 (not message text, which
         // is brittle) and surface the subscribe screen rather than a raw error.
-        if (
+        if (invited.status === 'ready') {
+          // Never the subscribe or upgrade screens: an invited official buys nothing.
+          const next = afterRefusal(
+            errResult?.statusCode,
+            invited.registeredOrgId,
+          )
+          if (next === 'continue-setup') {
+            hardNavigate(`/wallet-setup?orgId=${invited.registeredOrgId}`, true)
+          } else {
+            setFailure(
+              next === 'not-set-up'
+                ? invitationCopy.registration.unfinished
+                : (errResult?.message ?? 'Failed to create organization.'),
+            )
+          }
+        } else if (
           errResult?.code === 'marketplace_subscription_required' ||
           errResult?.statusCode === 403
         ) {
@@ -608,7 +647,9 @@ export default function OrganizationOnboarding(): React.JSX.Element {
 
   return (
     <PageContainer>
-      {initializing || (isEditMode && !dataLoaded) ? (
+      {initializing ||
+      invited.status === 'loading' ||
+      (isEditMode && !dataLoaded) ? (
         <div className="flex min-h-screen items-center justify-center">
           <Loader />
         </div>
@@ -715,7 +756,7 @@ export default function OrganizationOnboarding(): React.JSX.Element {
         <Formik
           enableReinitialize
           initialValues={{
-            name: '',
+            name: invitedName,
             description: '',
             countryId: null,
             stateId: null,
@@ -732,10 +773,15 @@ export default function OrganizationOnboarding(): React.JSX.Element {
         >
           {({ errors, touched, setFieldValue, values, handleBlur }) => {
             const createDisabled =
-              !values.name || !values.description || loading || createLoading
+              !values.name ||
+              !values.description ||
+              loading ||
+              createLoading ||
+              invited.status === 'failed'
 
             return (
               <BhutanndiCreateOrganization
+                nameLocked={Boolean(invitedName)}
                 values={values}
                 errors={errors}
                 touched={touched}
@@ -845,7 +891,7 @@ export default function OrganizationOnboarding(): React.JSX.Element {
             <Formik
               enableReinitialize
               initialValues={{
-                name: orgData?.name || '',
+                name: orgData?.name || invitedName,
                 description: orgData?.description || '',
                 countryId: orgData?.countryId ?? null,
                 stateId: orgData?.stateId ?? null,
@@ -878,7 +924,13 @@ export default function OrganizationOnboarding(): React.JSX.Element {
                       as={Input}
                       name="name"
                       placeholder="Enter organization name"
+                      readOnly={Boolean(invitedName)}
                     />
+                    {invitedName ? (
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        {invitationCopy.registration.lockedName}
+                      </p>
+                    ) : null}
                     {errors.name && touched.name && (
                       <p className="text-destructive mt-1 text-xs">
                         {errors.name}

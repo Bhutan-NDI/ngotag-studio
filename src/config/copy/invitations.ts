@@ -381,11 +381,22 @@ export const invitationCopy = {
     bodyOrganisation:
       'Registering takes a few steps: what kind of organisation it is, its registration details, and a check with your NDI wallet.',
     registerOrganisation: 'Register the organisation',
+    continueRegistration: 'Continue setting up the organisation',
     headingAdmin: 'You’re now a platform administrator',
     bodyAdmin:
       'You can invite agencies and administrators, and approve what other administrators propose.',
     goToAdminConsole: 'Go to the admin console',
     signOut: 'Sign out',
+  },
+
+  /** Registering the organisation an accepted invitation names (FLOW-ORG-02 step 1). */
+  registration: {
+    lockedName: 'This is the name on your invitation.',
+    unread:
+      'We couldn’t read your invitation, so the organisation can’t be registered yet. Reload the page to try again.',
+    /** E11 */
+    unfinished:
+      'Your organisation isn’t set up yet. Finish setting it up to continue.',
   },
 
   /** E15 → SCR-ONB-06, Confirm your identity (Wangchuk's screen). */
