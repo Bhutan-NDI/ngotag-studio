@@ -16,6 +16,7 @@ export type DesignationStatus = 'PENDING' | 'ACTIVE' | 'WITHDRAWN'
  */
 export type DesignationStage =
   | 'AWAITING_APPROVAL'
+  | 'AWAITING_OWNERSHIP'
   | 'AWAITING_AUTHORITY'
   | 'AWAITING_ACTIVATION'
   | 'ACTIVE'
@@ -27,6 +28,15 @@ export type DesignationKind = 'E' | 'N'
 export interface Person {
   id: string
   name: string
+}
+
+/**
+ * The person at the authority NDI has agreed with (FLOW-ORG-02 A1a). When the
+ * designation is approved they are invited to become the organisation's owner.
+ */
+export interface Official {
+  name: string
+  email: string
 }
 
 /** One thing the authority may confirm: an entity type and the credential for it. */
@@ -75,6 +85,20 @@ export interface Designation {
   organisation: { id: string; name: string }
   /** The OWNER who must accept, named so a member knows who can act. */
   ownerName: string
+  /** Kind E: who NDI agreed to hand the organisation to. Null for Kind N. */
+  official: Official | null
+  /**
+   * Kind E: when the official accepted the OWNER invitation sent on approval
+   * (FLOW-ORG-02 A1a). Until then the designation waits for them (E15).
+   */
+  ownershipTakenAt: string | null
+  /** Kind E: the official declined the OWNER invitation, which ended it (E14). */
+  ownershipDeclinedAt: string | null
+  /**
+   * When the organisation was taken off NDI's public list of trusted
+   * organisations because the designation was never switched on (E20).
+   */
+  delistedAt: string | null
   scope: ScopePair[]
   /** Free text, with a reference. NDI records it; it does not adjudicate it. */
   legalBasis: string
@@ -105,6 +129,16 @@ export interface Designation {
   infoRequest: { by: Person; question: string; at: string } | null
 }
 
+/**
+ * SCR-DSG-03, "Identity not confirmed" (FLOW-ORG-02 A2): a Kind E official
+ * whose account isn't anchored can read the proposal but not decide on it.
+ * Kind N has confirmed already, by accepting its invitation.
+ */
+export const mustConfirmIdentity = (
+  designation: Designation,
+  identityConfirmed: boolean,
+): boolean => designation.kind === 'E' && !identityConfirmed
+
 export function stageOf(designation: Designation): DesignationStage {
   if (designation.status === 'WITHDRAWN') {
     return 'WITHDRAWN'
@@ -114,6 +148,10 @@ export function stageOf(designation: Designation): DesignationStage {
   }
   if (!designation.approvedBy) {
     return 'AWAITING_APPROVAL'
+  }
+  // Kind E: the official named on the proposal takes ownership first (E15).
+  if (designation.kind === 'E' && designation.ownershipTakenAt === null) {
+    return 'AWAITING_OWNERSHIP'
   }
   return designation.acceptedBy ? 'AWAITING_ACTIVATION' : 'AWAITING_AUTHORITY'
 }

@@ -9,6 +9,7 @@
  */
 
 import { SET_PASSWORD_LINK_TOKEN_PARAM } from './signupContract'
+import { withEmail } from './emailFromLink'
 
 const PENDING_KEY = 'studio.signup.pending'
 const SET_PASSWORD_KEY = 'studio.signup.setPassword'
@@ -168,9 +169,6 @@ export function signInAfterSignUp(
   origin: SignUpOrigin,
 ): string {
   const params = new URLSearchParams()
-  if (email) {
-    params.set('email', email)
-  }
   params.set('fidoFlag', 'false')
   params.set('method', 'password')
   if (origin.invitationId) {
@@ -184,5 +182,24 @@ export function signInAfterSignUp(
     // session manager follows only same-origin paths (safeInternalRedirect).
     params.set('redirectTo', origin.redirectTo)
   }
-  return `/sign-in?${params.toString()}`
+  return withEmail(`/sign-in?${params.toString()}`, email ?? '')
+}
+
+/** For an address that already has an account: sign in, and go on from there. */
+export function signInForExistingAccount(
+  email: string,
+  origin: SignUpOrigin,
+): string {
+  const params = new URLSearchParams()
+  if (origin.redirectTo && origin.clientAlias) {
+    params.set('redirectTo', origin.redirectTo)
+    params.set('clientAlias', origin.clientAlias)
+  } else if (origin.invitationId) {
+    params.set('redirectTo', '/invitations')
+  } else if (origin.redirectTo) {
+    // e.g. back to an agency or admin invitation (FLOW-ONB-02 A1).
+    params.set('redirectTo', origin.redirectTo)
+  }
+  const query = params.toString()
+  return withEmail(query ? `/sign-in?${query}` : '/sign-in', email)
 }

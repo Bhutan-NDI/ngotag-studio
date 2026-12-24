@@ -4,17 +4,25 @@ import {
   originQuery,
   pickOrigin,
   signInAfterSignUp,
+  signInForExistingAccount,
   signUpHref,
 } from './signupSession'
 
 const params = (url: string): URLSearchParams =>
   new URL(url, 'https://studio.test').searchParams
 
+/** The address travels after the #, which a browser never sends to a server. */
+const emailAfterHash = (url: string): string | null =>
+  new URLSearchParams(new URL(url, 'https://studio.test').hash.slice(1)).get(
+    'email',
+  )
+
 describe('signInAfterSignUp', () => {
   it('sends a colleague invitee to their invitations', () => {
-    const p = params(signInAfterSignUp('a@b.bt', { invitationId: 'inv-1' }))
-    expect(p.get('redirectTo')).toBe('/invitations')
-    expect(p.get('email')).toBe('a@b.bt')
+    const url = signInAfterSignUp('a+b@b.bt', { invitationId: 'inv-1' })
+    expect(params(url).get('redirectTo')).toBe('/invitations')
+    expect(params(url).get('email')).toBeNull()
+    expect(emailAfterHash(url)).toBe('a+b@b.bt')
   })
 
   it('keeps the marketplace round-trip', () => {
@@ -36,6 +44,23 @@ describe('signInAfterSignUp', () => {
     expect(p.get('redirectTo')).toBe('/organisation-invitations/abc')
     expect(p.get('email')).toBeNull()
     expect(p.get('signup')).toBeNull()
+  })
+})
+
+describe('signInForExistingAccount', () => {
+  it('keeps the address out of the query and the way back in it', () => {
+    const url = signInForExistingAccount('a@b.bt', {
+      redirectTo: '/organisation-invitations/abc',
+    })
+    expect(params(url).get('redirectTo')).toBe('/organisation-invitations/abc')
+    expect(params(url).get('email')).toBeNull()
+    expect(emailAfterHash(url)).toBe('a@b.bt')
+  })
+
+  it('needs no query when there is nowhere to go back to', () => {
+    expect(signInForExistingAccount('a@b.bt', {})).toBe(
+      '/sign-in#email=a%40b.bt',
+    )
   })
 })
 

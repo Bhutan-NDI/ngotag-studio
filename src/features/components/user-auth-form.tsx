@@ -13,7 +13,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { forgotPassword, getUserProfile } from '@/app/api/Auth'
 import { useRouter, useSearchParams } from 'next/navigation'
 
@@ -28,6 +28,7 @@ import Loader from '@/components/Loader'
 import { apiStatusCodes } from '@/config/CommonConstant'
 import { generateAuthenticationOption } from '@/app/api/Fido'
 import { isBhutanndiTheme } from '@/lib/active-theme'
+import { isInvitationReturn } from '@/features/signup/signupSession'
 import { safeInternalRedirect } from '@/utils/safeRedirect'
 import { setProfile } from '@/lib/profileSlice'
 import { signIn } from 'next-auth/react'
@@ -36,6 +37,8 @@ import { startAuthentication } from '@simplewebauthn/browser'
 import { useAppSelector } from '@/lib/hooks'
 import { useDispatch } from 'react-redux'
 import { useForm } from 'react-hook-form'
+import { useLinkEmail } from '@/features/signup/useLinkEmail'
+import { withEmail } from '@/features/signup/emailFromLink'
 import { zodResolver } from '@hookform/resolvers/zod'
 
 const signInSchema = z.object({
@@ -62,6 +65,9 @@ export default function SignInViewPage(): React.JSX.Element {
   const token = useAppSelector((state) => state.auth.token)
   const dispatch = useDispatch()
   const route = useRouter()
+  const searchParams = useSearchParams()
+  // A link from an email says whose it is (#email=).
+  const linkEmail = useLinkEmail()
   const signInForm = useForm<SignInFormValues>({
     resolver: zodResolver(signInSchema),
     defaultValues: {
@@ -69,14 +75,22 @@ export default function SignInViewPage(): React.JSX.Element {
       password: '',
     },
   })
-
-  const searchParams = useSearchParams()
+  useEffect(() => {
+    if (linkEmail) {
+      signInForm.setValue('email', linkEmail)
+    }
+  }, [linkEmail, signInForm])
 
   const redirectTo = searchParams?.get('redirectTo')
   const clientAlias = searchParams?.get('clientAlias')
 
   // Null while public sign-up is off, except on the way back to an invitation.
-  const signUpUrl = signUpLinkFor({ redirectTo, clientAlias })
+  const signUpLink = signUpLinkFor({ redirectTo, clientAlias })
+  // On the way back to an invitation the address carries on to sign-up too.
+  const signUpUrl =
+    signUpLink && isInvitationReturn(redirectTo ?? null)
+      ? withEmail(signUpLink, linkEmail)
+      : signUpLink
 
   const handleSignIn = async (values: {
     email: string

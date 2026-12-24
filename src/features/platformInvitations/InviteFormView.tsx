@@ -52,7 +52,9 @@ const adminCopy = invitationCopy.admins
 
 /**
  * FLOW-ONB-02 P3: approval follows the purpose; every Kind A needs it,
- * except one the root account issues under S9.
+ * except one the root account issues under S9. Until a purpose is chosen
+ * nothing is claimed either way, so the empty form doesn't already say it
+ * needs a second administrator.
  */
 export const needsApproval = (
   kind: InvitationKind,
@@ -62,7 +64,10 @@ export const needsApproval = (
   if (issuedByRoot) {
     return false
   }
-  return kind === 'PLATFORM_ADMIN' || purpose !== 'BUSINESS_REGISTRATION'
+  if (kind === 'PLATFORM_ADMIN') {
+    return true
+  }
+  return purpose !== '' && purpose !== 'BUSINESS_REGISTRATION'
 }
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -278,7 +283,11 @@ export function InviteFormView({
       crumbs={
         isAdminPage
           ? [{ label: adminCopy.group }, { label: adminCopy.title }]
-          : [{ label: copy.crumb, href: PENDING_ROUTE }, { label: copy.title }]
+          : [
+              { label: adminCopy.group },
+              { label: copy.crumb, href: PENDING_ROUTE },
+              { label: copy.title },
+            ]
       }
       title={isAdminPage ? adminCopy.title : copy.title}
     />

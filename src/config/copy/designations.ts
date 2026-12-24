@@ -23,12 +23,16 @@ export const designationCopy = {
     role: 'Role',
     owner: 'Owner',
     member: 'Member',
+    identity: 'Identity',
+    identityConfirmed: 'Confirmed',
+    identityNotConfirmed: 'Not confirmed',
     reset: 'Reset the samples',
   },
 
   /** Words for where a designation stands, for the status pill. */
   stage: {
     AWAITING_APPROVAL: 'waiting for a second administrator',
+    AWAITING_OWNERSHIP: 'waiting for ownership',
     AWAITING_AUTHORITY: 'waiting for the organisation',
     AWAITING_ACTIVATION: 'checks not passing',
     ACTIVE: 'designated',
@@ -47,6 +51,7 @@ export const designationCopy = {
   common: {
     organisation: 'Organisation',
     legalIdentity: 'Legal identity',
+    official: 'Official',
     willConfirm: 'Will confirm',
     youWouldConfirm: 'You would confirm',
     legalBasis: 'Legal basis',
@@ -100,6 +105,7 @@ export const designationCopy = {
       `Accepted by ${who}, ${date}`,
     sinceLine: (date: string): string => `Since ${date}`,
     endedLine: (date: string): string => `Ended ${date}`,
+    delisted: 'taken off the trusted list',
   },
 
   /** SCR-DSG-01 */
@@ -108,8 +114,16 @@ export const designationCopy = {
     title: 'Propose a designation',
     organisationLabel: 'Organisation',
     organisationHelp:
-      'An organisation already on the platform. Its own officer will be asked to accept.',
+      'An organisation already on the platform. The official you name below will be asked to accept.',
     organisationPlaceholder: 'Choose an organisation',
+    officialLabel: 'The authority’s official',
+    officialHelp: (organisation: string): string =>
+      `Who at ${organisation} will take it over? Use the name and email agreed with them. When this is approved, they’re invited to become the owner, and every other account in the organisation, your team’s included, becomes a member.`,
+    officialNameLabel: 'Name',
+    officialEmailLabel: 'Email',
+    officialNameRequired: 'Enter the official’s name.',
+    officialEmailRequired: 'Enter the official’s email address.',
+    officialEmailInvalid: 'Enter an email address, like name@agency.gov.bt.',
     scopeLabel: 'It will confirm',
     heldBy: (authority: string, entityType: string): string =>
       `${authority} is already the foundational issuer for ${entityType}. Replacing it isn’t supported yet.`,
@@ -187,6 +201,27 @@ export const designationCopy = {
     withdrawn: 'Withdrawn.',
     waiting: (organisation: string): string =>
       `${organisation} hasn’t accepted yet.`,
+    waitingForOwnership: (
+      official: string,
+      organisation: string,
+      date: string,
+    ): string =>
+      `Waiting for ${official} to take ownership of ${organisation} since ${date}.`,
+    approvedOwnership: (official: string, organisation: string): string =>
+      `Approved. ${official} has been invited to take ownership of ${organisation}.`,
+    withdrawCancelsInvitation: (official: string): string =>
+      `Your reason is shown to the organisation. Withdrawing also cancels ${official}’s invitation to take ownership.`,
+    handoverDeclined: (official: string, organisation: string): string =>
+      `${official} declined to take ownership of ${organisation}.`,
+    handoverDeclinedNote: 'The designation is withdrawn and nothing changed.',
+    proposeAgain: 'Propose again',
+    delisted: (organisation: string): string =>
+      `${organisation} has been taken off NDI’s public list of trusted organisations, because its designation was not switched on.`,
+    sampleKicker: 'Sample only',
+    sampleOwnershipHelp:
+      'On the platform, the official answers their invitation. Here you can play their part. Taking ownership opens what they see next.',
+    sampleTakeOwnership: 'They take ownership',
+    sampleDeclineOwnership: 'They decline',
     notOn: (organisation: string): string =>
       `It hasn’t been switched on. If it shouldn’t go ahead, withdraw it with a reason. ${organisation} is told.`,
     checksFailing: 'Accepted, but not every activation check passes yet.',
@@ -217,6 +252,14 @@ export const designationCopy = {
       'To ask a person for their identity on your behalf, NDI’s service account needs to be a member of your organisation. When you accept, you add it. You can see it in your members list and remove it at any time, without asking us. That account can only send the request you approve. NDI hosts your organisation’s keys, as it does for every organisation on the platform — so this is a permission you control, not a technical barrier.',
     notLive:
       'Accepting this doesn’t switch anything on. Nothing happens in your name until you agree what people will be asked.',
+    /** Kind E only, for an organisation NDI handed over (FLOW-ORG-02 S9). */
+    apiSecretKicker: 'Your API secret',
+    apiSecret:
+      'NDI’s systems still hold your organisation’s API secret and use it to issue and verify in your name. They can’t change who has access to your organisation. Changing the secret stops that, and stops those systems working, so agree it with NDI first.',
+    /** "Identity not confirmed" (FLOW-ORG-02 A2), in place of the decision. */
+    identityNeeded: 'To accept or decline this, first confirm your identity.',
+    identitySafety: 'Nothing has been accepted or declined.',
+    confirmIdentity: 'Confirm your identity',
     decline: 'You can decline. Nothing is created and NDI is told.',
     accept: 'Accept',
     accepting: 'Recording…',
@@ -248,6 +291,8 @@ export const designationCopy = {
     notReadyTitle: 'This isn’t ready for you yet',
     notReadyMessage:
       'NDI is still approving this proposal. You will be told when it is ready for you to read and decide on.',
+    notReadyOwnership: (official: string, organisation: string): string =>
+      `This is waiting for ${official} to take ownership of ${organisation}. Once they have, they decide on it.`,
   },
 
   /** SCR-DSG-04 — the one screen where the platform’s own words are used. */

@@ -3,6 +3,7 @@
 import {
   type Designation,
   entityTypesText,
+  mustConfirmIdentity,
   scopeText,
   stageOf,
 } from './designationContract'
@@ -24,7 +25,9 @@ import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import Link from 'next/link'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
+import { confirmIdentityHref } from '@/features/identity/identityConfirmation'
 import { designationCopy } from '@/config/copy/designations'
+import { hardNavigate } from '@/utils/navigation'
 import { useDesignation } from './useDesignations'
 
 const copy = designationCopy.proposal
@@ -52,6 +55,20 @@ function Heading({
 }
 
 /**
+ * Where "Confirm your identity" brings the official back to: this screen.
+ * Sample: the address loses identity=unconfirmed, standing in for the
+ * platform reporting the account confirmed.
+ */
+function returnAfterConfirming(): string {
+  const params = new URLSearchParams(window.location.search)
+  params.delete('identity')
+  const query = params.toString()
+  return query
+    ? `${window.location.pathname}?${query}`
+    : window.location.pathname
+}
+
+/**
  * SCR-DSG-03 — What is being proposed. The authority's consent, and the most
  * consequential screen in the specification: a government body reads what it
  * is taking on, and what NDI's access does and does not mean.
@@ -63,7 +80,7 @@ function ProposalBody({
   designation: Designation
   onChange: (next: Designation) => void
 }): React.JSX.Element {
-  const { role, organisationId } = useMockPreview()
+  const { role, organisationId, identityConfirmed } = useMockPreview()
   const suffix = usePreviewSuffix()
   const [mode, setMode] = useState<Mode>('idle')
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null)
@@ -140,12 +157,19 @@ function ProposalBody({
     )
   }
 
-  if (stage === 'AWAITING_APPROVAL') {
+  if (stage === 'AWAITING_APPROVAL' || stage === 'AWAITING_OWNERSHIP') {
     return frame(
       <Panel>
         <div className="relative z-[4] flex flex-col gap-2">
           <Heading>{copy.notReadyTitle}</Heading>
-          <p className={bodyText}>{copy.notReadyMessage}</p>
+          <p className={bodyText}>
+            {stage === 'AWAITING_OWNERSHIP'
+              ? copy.notReadyOwnership(
+                  designation.official?.name ?? designation.ownerName,
+                  organisation,
+                )
+              : copy.notReadyMessage}
+          </p>
         </div>
       </Panel>,
     )
@@ -199,6 +223,13 @@ function ProposalBody({
           <p className={bodyText}>{copy.ndiAccess}</p>
         </div>
 
+        {designation.kind === 'E' ? (
+          <div className="border-bhutanndi-grid flex flex-col gap-2 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-4 py-4">
+            <p className={kicker}>{copy.apiSecretKicker}</p>
+            <p className={bodyText}>{copy.apiSecret}</p>
+          </div>
+        ) : null}
+
         <p className={bodyText}>{copy.notLive}</p>
 
         {problem ? (
@@ -226,6 +257,23 @@ function ProposalBody({
         ) : role !== 'OWNER' ? (
           // Disabled with the reason, in place of the controls.
           <p className={note}>{copy.notOwner(designation.ownerName)}</p>
+        ) : mustConfirmIdentity(designation, identityConfirmed) ? (
+          // A2: readable, with the decision replaced by the reason.
+          <div role="status" className={`${note} flex flex-col gap-3`}>
+            <p className="text-bhutanndi-strong m-0 font-medium">
+              {copy.identityNeeded}
+            </p>
+            <p className="text-bhutanndi-muted m-0">{copy.identitySafety}</p>
+            <GradientButton
+              type="button"
+              className="self-start"
+              onClick={() =>
+                hardNavigate(confirmIdentityHref(returnAfterConfirming()))
+              }
+            >
+              {copy.confirmIdentity}
+            </GradientButton>
+          </div>
         ) : mode === 'declining' ? (
           <ReasonPanel
             title={copy.declineTitle}

@@ -5,7 +5,9 @@
  *
  * Says the screens are showing sample data, and (on the authority's screens)
  * lets you look at them as any of the sample organisations, as its owner or as
- * a member, so each state can be seen. Both choices live in the address bar.
+ * a member, with the account's identity confirmed or not, so each state can be
+ * seen. The choices live in the address bar. Once there is a real account, its
+ * own organisation, role and identity replace all three.
  */
 
 import React, { Suspense } from 'react'
@@ -24,24 +26,27 @@ export type MockRole = 'OWNER' | 'MEMBER'
 export function useMockPreview(): {
   organisationId: string
   role: MockRole
+  identityConfirmed: boolean
 } {
   const params = useSearchParams()
   return {
     organisationId: params.get('org') ?? 'org-cra',
     role: params.get('role') === 'member' ? 'MEMBER' : 'OWNER',
+    identityConfirmed: params.get('identity') !== 'unconfirmed',
   }
 }
 
 /** The two choices as a query string, so a link keeps looking as the same person. */
 export function usePreviewSuffix(): string {
-  const { organisationId, role } = useMockPreview()
-  return `?org=${organisationId}&role=${role === 'OWNER' ? 'owner' : 'member'}`
+  const { organisationId, role, identityConfirmed } = useMockPreview()
+  const identity = identityConfirmed ? '' : '&identity=unconfirmed'
+  return `?org=${organisationId}&role=${role === 'OWNER' ? 'owner' : 'member'}${identity}`
 }
 
 function Selectors(): React.JSX.Element {
   const router = useRouter()
   const params = useSearchParams()
-  const { organisationId, role } = useMockPreview()
+  const { organisationId, role, identityConfirmed } = useMockPreview()
 
   const names = new Map<string, string>()
   mockStore.all().forEach((item) => {
@@ -84,6 +89,21 @@ function Selectors(): React.JSX.Element {
             { value: 'member', label: copy.member },
           ]}
           onChange={(value) => go('role', value)}
+          className="w-full"
+        />
+      </div>
+      <div className="flex min-w-[10rem] flex-col gap-1.5">
+        <span className="text-bhutanndi-muted font-bhutanndi-mono text-[10px] tracking-[0.16em] uppercase">
+          {copy.identity}
+        </span>
+        <Select
+          label={copy.identity}
+          value={identityConfirmed ? 'confirmed' : 'unconfirmed'}
+          options={[
+            { value: 'confirmed', label: copy.identityConfirmed },
+            { value: 'unconfirmed', label: copy.identityNotConfirmed },
+          ]}
+          onChange={(value) => go('identity', value)}
           className="w-full"
         />
       </div>

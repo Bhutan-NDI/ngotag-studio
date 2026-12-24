@@ -26,6 +26,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  HandoverDeclined,
+  OwnershipSampleControls,
+} from './DesignationHandover'
 import React, { useState } from 'react'
 import {
   approveDesignation,
@@ -176,6 +180,14 @@ function ReviewBody({
 
   const details = [
     { label: common.legalIdentity, value: organisation },
+    ...(designation.official
+      ? [
+          {
+            label: common.official,
+            value: `${designation.official.name}, ${designation.official.email}`,
+          },
+        ]
+      : []),
     { label: common.willConfirm, value: scopeText(designation.scope) },
     { label: common.legalBasis, value: designation.legalBasis },
     ...(designation.legalReference
@@ -250,6 +262,22 @@ function ReviewBody({
             )
           ) : null}
 
+          {stage === 'AWAITING_OWNERSHIP' ? (
+            <>
+              <p className={note}>
+                {copy.waitingForOwnership(
+                  designation.official?.name ?? designation.ownerName,
+                  organisation,
+                  shortDate(designation.approvedAt),
+                )}
+              </p>
+              <OwnershipSampleControls
+                designation={designation}
+                onChange={onChange}
+              />
+            </>
+          ) : null}
+
           {stage === 'AWAITING_AUTHORITY' ? (
             <p className={note}>{copy.waiting(organisation)}</p>
           ) : null}
@@ -271,7 +299,11 @@ function ReviewBody({
             />
           ) : null}
 
-          {stage === 'WITHDRAWN' ? (
+          {stage === 'WITHDRAWN' && designation.ownershipDeclinedAt ? (
+            <HandoverDeclined designation={designation} />
+          ) : null}
+
+          {stage === 'WITHDRAWN' && !designation.ownershipDeclinedAt ? (
             <div className="flex flex-col gap-1.5">
               <p className={note}>{endedNotice(designation)}</p>
               <p className="text-bhutanndi-muted m-0 text-[13px]">
@@ -280,7 +312,12 @@ function ReviewBody({
             </div>
           ) : null}
 
-          {(stage === 'AWAITING_AUTHORITY' ||
+          {designation.delistedAt ? (
+            <p className={note}>{copy.delisted(organisation)}</p>
+          ) : null}
+
+          {(stage === 'AWAITING_OWNERSHIP' ||
+            stage === 'AWAITING_AUTHORITY' ||
             stage === 'AWAITING_ACTIVATION') &&
           mode === 'idle' ? (
             <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.55]">
@@ -325,7 +362,13 @@ function ReviewBody({
           {mode === 'withdrawing' ? (
             <ReasonPanel
               title={common.reasonLabel}
-              help={copy.withdrawHelp}
+              help={
+                stage === 'AWAITING_OWNERSHIP'
+                  ? copy.withdrawCancelsInvitation(
+                      designation.official?.name ?? designation.ownerName,
+                    )
+                  : copy.withdrawHelp
+              }
               submitLabel={copy.withdraw}
               cancelLabel={copy.cancel}
               busy={busy === 'withdraw'}
@@ -411,7 +454,9 @@ function ReviewBody({
           void run(
             'approve',
             () => approveDesignation(designation.id),
-            copy.approved(organisation),
+            designation.kind === 'E' && designation.official
+              ? copy.approvedOwnership(designation.official.name, organisation)
+              : copy.approved(organisation),
           )
         }
       />

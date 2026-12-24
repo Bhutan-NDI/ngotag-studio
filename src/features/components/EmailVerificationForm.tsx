@@ -5,12 +5,17 @@ import * as Yup from 'yup'
 import { Formik, Form as FormikForm } from 'formik'
 import React, { useEffect, useRef, useState } from 'react'
 import {
+  arrivedFromInvitation,
+  showsInvitationOnlyFor,
+} from '@/features/signup/signUpAvailability'
+import {
   checkAddress,
   sendVerificationEmail,
 } from '@/features/signup/signupApi'
 import {
   originQuery,
   pickOrigin,
+  signInForExistingAccount,
   signUpSession,
 } from '@/features/signup/signupSession'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -23,7 +28,6 @@ import { Input } from '@/components/ui/input'
 import { PASSWORD_SYMBOLS } from '@/config/passwordRules'
 import { emailRegex } from '@/config/CommonConstant'
 import { isBhutanndiTheme } from '@/lib/active-theme'
-import { showsInvitationOnlyFor } from '@/features/signup/signUpAvailability'
 import { signUpCopy } from '@/config/copy/onboarding'
 
 interface StepEmailProps {
@@ -57,6 +61,8 @@ export default function EmailVerificationForm({
   const [busy, setBusy] = useState(false)
   const [addFailure, setAddFailure] = useState<string | null>(null)
   const autoSentRef = useRef(false)
+  // ONB-01/A1: the invitee's address that turned out to have an account.
+  const [existingAccount, setExistingAccount] = useState<string | null>(null)
 
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -79,21 +85,10 @@ export default function EmailVerificationForm({
     setAddFailure(failureMessage(failure))
   }
 
-  // Send an existing/fully-registered account to sign-in (preserving the marketplace
-  // redirectTo + clientAlias, or the invitation redirectTo) instead of dead-ending on
-  // an error or a redundant signup.
+  // On to sign-in, keeping the way back (the marketplace redirectTo + clientAlias,
+  // or the invitation), instead of dead-ending on an error or a redundant signup.
   const redirectToSignIn = (emailValue: string): void => {
-    const params = new URLSearchParams({ email: emailValue })
-    if (origin.redirectTo && origin.clientAlias) {
-      params.set('redirectTo', origin.redirectTo)
-      params.set('clientAlias', origin.clientAlias)
-    } else if (origin.invitationId) {
-      params.set('redirectTo', '/invitations')
-    } else if (origin.redirectTo) {
-      // e.g. back to an agency or admin invitation (FLOW-ONB-02 A1).
-      params.set('redirectTo', origin.redirectTo)
-    }
-    router.push(`/sign-in?${params.toString()}`)
+    router.push(signInForExistingAccount(emailValue, origin))
   }
 
   const goToCheckEmail = (emailValue: string): void => {
@@ -158,7 +153,10 @@ export default function EmailVerificationForm({
 
       if (isEmailVerified && isRegistrationCompleted) {
         // ONB-01/E1 (first release keeps the platform's message) and A1.
-        if (origin.redirectTo || origin.invitationId) {
+        if (arrivedFromInvitation(origin)) {
+          // An invitee is told why before being sent to sign in.
+          setExistingAccount(emailValue)
+        } else if (origin.redirectTo) {
           redirectToSignIn(emailValue)
         } else {
           setAddFailure(message || copy.genericFailure)
@@ -222,6 +220,9 @@ export default function EmailVerificationForm({
       validateOnBlur
     >
       {({ errors, touched, handleChange, handleBlur, values }) => {
+        // Editing the address brings the form back.
+        const hasAccount = existingAccount === values.email.trim()
+
         if (isBhutanndiTheme()) {
           return (
             <FormikForm
@@ -237,6 +238,8 @@ export default function EmailVerificationForm({
                 busy={busy}
                 addFailure={addFailure}
                 onDismissFailure={() => setAddFailure(null)}
+                hasAccount={hasAccount}
+                onSignIn={() => redirectToSignIn(values.email.trim())}
               />
             </FormikForm>
           )
@@ -244,7 +247,12 @@ export default function EmailVerificationForm({
 
         return (
           <FormikForm noValidate className="space-y-4">
-            <p className="text-muted-foreground text-sm">{copy.body}</p>
+            <p
+              className="text-muted-foreground text-sm"
+              role={hasAccount ? 'status' : undefined}
+            >
+              {hasAccount ? copy.alreadyHaveAccountForInvitation : copy.body}
+            </p>
 
             {addFailure ? (
               <div className="w-full" role="alert">
@@ -285,17 +293,29 @@ export default function EmailVerificationForm({
               ) : null}
             </div>
 
-            <p className="text-muted-foreground rounded-md border p-3 text-xs leading-relaxed">
-              {copy.proxyNotice}
-            </p>
+            {hasAccount ? (
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => redirectToSignIn(values.email.trim())}
+              >
+                {copy.signIn}
+              </Button>
+            ) : (
+              <>
+                <p className="text-muted-foreground rounded-md border p-3 text-xs leading-relaxed">
+                  {copy.proxyNotice}
+                </p>
 
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              {copy.passwordPolicySummary(PASSWORD_SYMBOLS)}
-            </p>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  {copy.passwordPolicySummary(PASSWORD_SYMBOLS)}
+                </p>
 
-            <Button type="submit" className="w-full" disabled={busy}>
-              {busy ? copy.continuing : copy.continue}
-            </Button>
+                <Button type="submit" className="w-full" disabled={busy}>
+                  {busy ? copy.continuing : copy.continue}
+                </Button>
+              </>
+            )}
           </FormikForm>
         )
       }}
