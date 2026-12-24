@@ -13,8 +13,8 @@ export const metadata: Metadata = {
 export default function Page(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-6">
-      <AuthorityConsoleView />
-      {/* The designation region (SCR-DSG-05): sample data, behind its flag. */}
+      <AuthorityConsoleView designationShown={DESIGNATIONS_ENABLED} />
+      {/* The designation region (SCR-DSG-05), behind its flag. */}
       {DESIGNATIONS_ENABLED ? (
         <Suspense fallback={null}>
           <DesignationAuthoritySection />

@@ -31,6 +31,9 @@ import { useRouter } from 'next/navigation'
 
 const { common } = designationCopy
 
+/** The platform refuses a longer reason. */
+const MAX_REASON = 2000
+
 /** Where a designation stands, as a word. A stopped one says so. */
 export function StageBadge({
   designation,
@@ -75,12 +78,12 @@ export function ScopeList({
   )
 }
 
-/** An authority never sees "You" for an NDI administrator. */
+/** An authority never sees "You", or a blank, for an NDI administrator. */
 export function personName(
   person: Person,
   viewer: 'admin' | 'authority' = 'admin',
 ): string {
-  if (viewer === 'authority' && person.id === MOCK_SELF_ID) {
+  if (viewer === 'authority' && (person.id === MOCK_SELF_ID || !person.name)) {
     return common.anNdiAdministrator
   }
   return person.name
@@ -124,7 +127,49 @@ export function provenanceItems(
 
 /** What a failed change says. */
 export function messageFor(problem: DesignationProblem): string {
-  return problem === 'WRONG_STATE' ? common.wrongState : common.unreachable
+  switch (problem) {
+    case 'WRONG_STATE':
+      return common.wrongState
+    case 'NOT_ALLOWED':
+      return common.notAllowed
+    case 'NDI_NOT_READY':
+      return common.ndiNotReady
+    default:
+      return common.unreachable
+  }
+}
+
+/** Nothing to show: refused to this account, or the platform can't be reached. */
+export function CouldNotRead({
+  state,
+}: {
+  state: Pick<Loaded<unknown>, 'problem' | 'reload'>
+}): React.JSX.Element {
+  if (state.problem === 'NOT_ALLOWED') {
+    return (
+      <Panel>
+        <EmptyState
+          icon="shieldAlert"
+          title={common.notVisibleTitle}
+          message={common.notVisibleMessage}
+        />
+      </Panel>
+    )
+  }
+  return (
+    <Panel>
+      <EmptyState
+        icon="shieldAlert"
+        title={common.couldntLoad}
+        message={common.unreachable}
+        action={
+          <HairlineButton type="button" onClick={state.reload}>
+            {common.retry}
+          </HairlineButton>
+        }
+      />
+    </Panel>
+  )
 }
 
 /**
@@ -147,28 +192,24 @@ export function DesignationGate({
       </div>
     )
   }
-  if (!state.data) {
-    const missing = state.problem === 'NOT_FOUND'
+  if (!state.data && state.problem === 'NOT_FOUND') {
     return (
       <Panel>
         <EmptyState
-          icon={missing ? 'fileText' : 'shieldAlert'}
-          title={missing ? common.notFoundTitle : common.couldntLoad}
-          message={missing ? common.notFoundMessage : common.unreachable}
+          icon="fileText"
+          title={common.notFoundTitle}
+          message={common.notFoundMessage}
           action={
-            missing ? (
-              <Link href={backHref} className="ndi-plainlink underline">
-                {common.backToList}
-              </Link>
-            ) : (
-              <HairlineButton type="button" onClick={state.reload}>
-                {common.retry}
-              </HairlineButton>
-            )
+            <Link href={backHref} className="ndi-plainlink underline">
+              {common.backToList}
+            </Link>
           }
         />
       </Panel>
     )
+  }
+  if (!state.data) {
+    return <CouldNotRead state={state} />
   }
   return <>{children(state.data)}</>
 }
@@ -215,6 +256,7 @@ export function ReasonPanel({
         <textarea
           id="designation-reason"
           rows={3}
+          maxLength={MAX_REASON}
           value={text}
           disabled={busy}
           onChange={(e) => {

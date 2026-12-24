@@ -69,12 +69,21 @@ export const designationCopy = {
       'It may have been removed, or the link may be wrong. Go back to the list to find it.',
     backToList: 'Back to designations',
     couldntLoad: 'We couldn’t load this. Nothing has changed.',
+    /** The platform refused the read, as it does for a platform admin. */
+    notVisibleTitle: 'You can’t see this organisation’s designation',
+    notVisibleMessage:
+      'Your role in it doesn’t include this. If you belong to another organisation, switch to it at the top of the page.',
     retry: 'Try again',
     unreachable: 'We couldn’t reach the platform. Nothing has changed.',
     wrongState:
       'This designation has moved on since you opened it. Reload to see where it stands.',
     reasonLabel: 'Your reason',
     reasonRequired: 'Give a reason.',
+    notAllowed:
+      'Only the owner of your organisation can decide on this. Nothing has changed.',
+    /** The platform has no NDI service account to give the access to yet. */
+    ndiNotReady:
+      'NDI hasn’t finished setting up its side, so this can’t be recorded yet. Nothing has changed. Contact NDI.',
   },
 
   /** The administrator's list: every pending item reachable, never only by email. */
@@ -262,6 +271,8 @@ export const designationCopy = {
     confirmIdentity: 'Confirm your identity',
     decline: 'You can decline. Nothing is created and NDI is told.',
     accept: 'Accept',
+    /** Kind N, which accepted by its invitation (FLOW-ORG-02 step 2). */
+    grant: 'Grant NDI’s access',
     accepting: 'Recording…',
     declineButton: 'Decline',
     declineTitle: 'Why are you declining?',
@@ -270,7 +281,7 @@ export const designationCopy = {
     cancel: 'Cancel',
     print: 'Print what is being proposed',
     notOwner: (owner: string): string =>
-      `Only the owner of your organisation can decide on this. That is ${owner}. You can read it and print it.`,
+      `Only the owner of your organisation can decide on this.${owner ? ` That is ${owner}.` : ''} You can read it and print it.`,
     acceptedMessage: (organisation: string): string =>
       `${organisation} has accepted, and granted NDI's access.`,
     acceptedNext:
@@ -280,7 +291,7 @@ export const designationCopy = {
     declinedMessage: 'Nothing was created, and NDI has been told.',
     withdrawnTitle: 'NDI has withdrawn this designation',
     withdrawnMessage: (reason: string): string =>
-      `NDI has withdrawn this designation: ${reason}. Nothing was switched on.`,
+      `NDI has withdrawn this designation${reason ? `: ${reason}` : ''}. Nothing was switched on.`,
     contactNdi: 'Contact NDI',
     alreadyDecided:
       'This has already been decided. Reload to see where it stands.',
@@ -392,7 +403,10 @@ export const designationCopy = {
       'When NDI proposes one, it appears here for you to read and decide on.',
     withdrawnHeading: 'Withdrawn',
     withdrawnMessage: (reason: string): string =>
-      `This designation was withdrawn: ${reason}`,
+      `This designation was withdrawn${reason ? `: ${reason}` : '.'}`,
+    /** The organisation's own decline, not a withdrawal by NDI. */
+    declinedMessage: (reason: string): string =>
+      `Your organisation declined this: ${reason}`,
     withdrawnNothing:
       'Nothing is live in your name. Businesses already verified are not affected.',
   },

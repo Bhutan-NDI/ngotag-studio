@@ -135,6 +135,9 @@ export const blockedActionLine: Record<BlockedAction, string> = {
     'To invite or approve agency and administrator invitations, first confirm your identity.',
   'accept-invitation':
     'To accept this invitation, first confirm your identity.',
+  // SPEC: SCR-DSG-03, Identity not confirmed (UX-EW-02 v0.9).
+  'decide-designation':
+    'To accept or decline this, first confirm your identity.',
 }
 
 /**
@@ -147,6 +150,7 @@ export const safetyLine: Record<BlockedAction, string> = {
   'approve-invitation': 'Nothing has been approved.',
   'accept-invitation':
     'Nothing has been accepted. Your invitation is still waiting.',
+  'decide-designation': 'Nothing has been accepted or declined.',
 }
 
 /** Where the No wallet state sends people to get the app. */

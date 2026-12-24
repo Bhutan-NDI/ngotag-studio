@@ -1,9 +1,10 @@
 'use client'
 
 import {
+  type AuthorityViewer,
   type Designation,
+  type DesignationProblem,
   entityTypesText,
-  mustConfirmIdentity,
   scopeText,
   stageOf,
 } from './designationContract'
@@ -15,7 +16,10 @@ import {
 } from './DesignationParts'
 import { MockPreview, useMockPreview, usePreviewSuffix } from './MockPreview'
 import React, { useState } from 'react'
-import { acceptDesignation, declineDesignation } from './designationApi'
+import {
+  useAuthorityDecisions,
+  useAuthorityDesignation,
+} from './useAuthorityDesignations'
 
 import { AUTHORITY_ROUTE } from './DesignationAuthoritySection'
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
@@ -28,7 +32,6 @@ import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { confirmIdentityHref } from '@/features/identity/identityConfirmation'
 import { designationCopy } from '@/config/copy/designations'
 import { hardNavigate } from '@/utils/navigation'
-import { useDesignation } from './useDesignations'
 
 const copy = designationCopy.proposal
 const { common } = designationCopy
@@ -56,8 +59,8 @@ function Heading({
 
 /**
  * Where "Confirm your identity" brings the official back to: this screen.
- * Sample: the address loses identity=unconfirmed, standing in for the
- * platform reporting the account confirmed.
+ * A sample's address loses identity=unconfirmed, standing in for the platform
+ * reporting the account confirmed.
  */
 function returnAfterConfirming(): string {
   const params = new URLSearchParams(window.location.search)
@@ -80,8 +83,9 @@ function ProposalBody({
   designation: Designation
   onChange: (next: Designation) => void
 }): React.JSX.Element {
-  const { role, organisationId, identityConfirmed } = useMockPreview()
+  const preview = useMockPreview()
   const suffix = usePreviewSuffix()
+  const decisions = useAuthorityDecisions()
   const [mode, setMode] = useState<Mode>('idle')
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null)
   const [done, setDone] = useState<Done>(null)
@@ -89,14 +93,33 @@ function ProposalBody({
 
   const stage = stageOf(designation)
   const organisation = designation.organisation.name
+  const viewer: AuthorityViewer = preview.sample
+    ? {
+        isOwner: preview.role === 'OWNER',
+        identityConfirmed: preview.identityConfirmed,
+      }
+    : (designation.viewer ?? { isOwner: false, identityConfirmed: false })
+
+  const refused = (reason: DesignationProblem): void => {
+    // Said in place of the decision, with the way to put it right (A2).
+    if (reason === 'IDENTITY_NOT_CONFIRMED') {
+      setMode('idle')
+      onChange({
+        ...designation,
+        viewer: { ...viewer, identityConfirmed: false },
+      })
+      return
+    }
+    setProblem(messageFor(reason))
+  }
 
   const accept = async (): Promise<void> => {
     setBusy('accept')
     setProblem(null)
-    const result = await acceptDesignation(designation.id)
+    const result = await decisions.accept(designation.id)
     setBusy(null)
     if (!result.ok) {
-      setProblem(messageFor(result.problem))
+      refused(result.problem)
       return
     }
     setDone('accepted')
@@ -106,10 +129,10 @@ function ProposalBody({
   const decline = async (reason: string): Promise<void> => {
     setBusy('decline')
     setProblem(null)
-    const result = await declineDesignation(designation.id, reason)
+    const result = await decisions.decline(designation.id, reason)
     setBusy(null)
     if (!result.ok) {
-      setProblem(messageFor(result.problem))
+      refused(result.problem)
       return
     }
     setDone('declined')
@@ -125,7 +148,7 @@ function ProposalBody({
         ]}
         title={copy.title}
       />
-      <MockPreview showSelectors />
+      {preview.sample ? <MockPreview showSelectors /> : null}
       {children}
     </div>
   )
@@ -146,7 +169,8 @@ function ProposalBody({
     )
   }
 
-  if (done === 'declined') {
+  // The organisation's own decline, now or when it is opened again.
+  if (done === 'declined' || designation.declinedByAuthority) {
     return frame(
       <Panel>
         <div className="relative z-[4] flex flex-col gap-2">
@@ -192,6 +216,8 @@ function ProposalBody({
   }
 
   const decided = stage !== 'AWAITING_AUTHORITY'
+  // Kind N accepted by its invitation, so what is left is the grant.
+  const acceptLabel = designation.acceptedBy ? copy.grant : copy.accept
   const provenance = provenanceItems(designation, 'authority').filter(
     (item) => item.label !== common.accepted,
   )
@@ -250,14 +276,15 @@ function ProposalBody({
               {copy.continue}
             </Link>
           </p>
-        ) : designation.organisation.id !== organisationId ? (
-          // Sample data: the real check is against the signed-in account's
-          // organisations, once there is one.
+        ) : preview.sample &&
+          designation.organisation.id !== preview.organisationId ? (
+          // Sample data only: the platform doesn't find another
+          // organisation's designation at all.
           <p className={note}>{copy.notYours}</p>
-        ) : role !== 'OWNER' ? (
+        ) : !viewer.isOwner ? (
           // Disabled with the reason, in place of the controls.
           <p className={note}>{copy.notOwner(designation.ownerName)}</p>
-        ) : mustConfirmIdentity(designation, identityConfirmed) ? (
+        ) : !viewer.identityConfirmed ? (
           // A2: readable, with the decision replaced by the reason.
           <div role="status" className={`${note} flex flex-col gap-3`}>
             <p className="text-bhutanndi-strong m-0 font-medium">
@@ -268,7 +295,12 @@ function ProposalBody({
               type="button"
               className="self-start"
               onClick={() =>
-                hardNavigate(confirmIdentityHref(returnAfterConfirming()))
+                hardNavigate(
+                  confirmIdentityHref(
+                    returnAfterConfirming(),
+                    'decide-designation',
+                  ),
+                )
               }
             >
               {copy.confirmIdentity}
@@ -296,7 +328,7 @@ function ProposalBody({
                 disabled={busy !== null}
                 onClick={() => void accept()}
               >
-                {busy === 'accept' ? copy.accepting : copy.accept}
+                {busy === 'accept' ? copy.accepting : acceptLabel}
               </GradientButton>
               <HairlineButton
                 type="button"
@@ -324,7 +356,7 @@ function ProposalBody({
 }
 
 export function ProposalView({ id }: { id: string }): React.JSX.Element {
-  const state = useDesignation(id)
+  const state = useAuthorityDesignation(id)
   const suffix = usePreviewSuffix()
   return (
     <DesignationGate state={state} backHref={`${AUTHORITY_ROUTE}${suffix}`}>

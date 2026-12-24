@@ -1,6 +1,8 @@
 /**
- * The one place the designation screens get their data and make their
- * changes. Today it answers from `designationMock.ts`.
+ * The one place the administrator's designation screens get their data and
+ * make their changes. Today it answers from `designationMock.ts`. The
+ * authority's screens use the platform (`authorityDesignationApi.ts`), and
+ * come here only for a sample organisation.
  *
  * To wire in the real endpoints: replace the body of each function with the
  * call, map the response onto `Designation`, and delete the mock. The
@@ -8,13 +10,12 @@
  *
  * Before this goes live, the mock's stand-ins for who is who also need real
  * checks, not only the data calls:
- * - the owner's role and organisation come from `?role=` and `?org=` in
- *   `MockPreview.tsx`; they must come from the signed-in account;
  * - `isProposer` in `designationContract.ts` matches `MOCK_SELF_ID`;
- * - `/authority` has no owner gate yet.
+ * - the sample half of `useAuthorityDesignations.ts` goes, with `?org=`,
+ *   `?role=` and `?identity=` in `MockPreview.tsx`.
  *
- * Owners at the platform: Sanjeep (create and propose/approve), Badal (accept
- * and grant, remove and restore NDI's access), Tashi (register and activation).
+ * Owners at the platform: Sanjeep (create and propose/approve), Badal (remove
+ * and restore NDI's access), Tashi (register and activation).
  */
 
 import {

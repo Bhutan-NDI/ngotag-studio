@@ -56,8 +56,8 @@ export const CHECKING_POLL_LIMIT = 15
 /**
  * The action that sent the person here, which decides the "To …, first confirm
  * your identity." line and the safety line (SCR-ONB-06 Content). Today these
- * are FLOW-ONB-02 E15's; the accreditation and designation entries arrive with
- * the FLOW-ACC-01, FLOW-ORG-02 and UX-EW-02 updates and are added here then.
+ * are FLOW-ONB-02 E15's and FLOW-ORG-02 A2's; the accreditation entries arrive
+ * with the FLOW-ACC-01 and UX-EW-02 updates and are added here then.
  */
 export type BlockedAction =
   /** A Platform Admin issuing an agency or admin invitation. */
@@ -66,11 +66,14 @@ export type BlockedAction =
   | 'approve-invitation'
   /** An invitee accepting one. */
   | 'accept-invitation'
+  /** An authority's owner accepting or declining a designation. */
+  | 'decide-designation'
 
 const BLOCKED_ACTIONS: ReadonlySet<string> = new Set<BlockedAction>([
   'invite',
   'approve-invitation',
   'accept-invitation',
+  'decide-designation',
 ])
 
 /** The `action` query value, if it is one this screen knows. */
