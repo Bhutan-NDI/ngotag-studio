@@ -62,9 +62,17 @@ function iconFor(name?: string): IconName {
 const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
   { label: 'Invitations', href: '/invitations', icon: 'mail' },
   { label: 'Developer settings', href: '/developers-setting', icon: 'key' },
-  // The authority console. Its adoption region is always there; the
-  // designation region joins it only while the designations flag is on.
-  { label: 'Authority', href: '/authority', icon: 'certificate' },
+  // The adoption and designation screens need platform endpoints that don't
+  // exist yet, so the link is off unless the build turns it on.
+  ...(DESIGNATIONS_ENABLED
+    ? [
+        {
+          label: 'Authority',
+          href: '/authority',
+          icon: 'certificate' as IconName,
+        },
+      ]
+    : []),
 ]
 
 // Platform admins only: agency and administrator invitations (FLOW-ONB-02).
