@@ -57,11 +57,14 @@ export function InviteSidePanel({
           <Line tick="check">
             {copy.doesRegister(organisation || copy.doesRegisterFallback)}
           </Line>
-          <Line tick="close">
-            {purpose === 'FOUNDATIONAL_ISSUER'
-              ? copy.doesNotIssue
-              : copy.doesNotActFor}
-          </Line>
+          {/* What it doesn't give depends on the purpose: none until one is chosen. */}
+          {purpose ? (
+            <Line tick="close">
+              {purpose === 'FOUNDATIONAL_ISSUER'
+                ? copy.doesNotIssue
+                : copy.doesNotActFor}
+            </Line>
+          ) : null}
         </ul>
         {needsApproval ? (
           <p className="border-bhutanndi-grid text-bhutanndi-body m-0 rounded-xl border px-3.5 py-3 text-[13.5px] leading-[1.5]">

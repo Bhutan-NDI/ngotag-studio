@@ -11,6 +11,7 @@ import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import Loader from '@/components/Loader'
 import { hardNavigate } from '@/utils/navigation'
 import { invitationCopy } from '@/config/copy/invitations'
+import { invitedRegistrationOf } from '@/features/organization/invitedRegistration'
 import { logoutUser } from '@/utils/session'
 import { readMyInvitation } from './invitationApi'
 import { useAppSelector } from '@/lib/hooks'
@@ -121,6 +122,13 @@ export function InvitationAcceptedView(): React.JSX.Element {
     )
   }
 
+  // The id is what lets the official register and links the organisation to the
+  // designation; without it the platform treats them as anyone else.
+  const invited = invitedRegistrationOf(view)
+  const registerRoute = invited
+    ? `${ADD_ORGANISATION_ROUTE}?invitationId=${encodeURIComponent(invited.invitationId)}`
+    : ADD_ORGANISATION_ROUTE
+
   return (
     <InvitationFrame>
       <FrameHeading>
@@ -130,9 +138,11 @@ export function InvitationAcceptedView(): React.JSX.Element {
       <GradientButton
         type="button"
         block
-        onClick={() => hardNavigate(ADD_ORGANISATION_ROUTE)}
+        onClick={() => hardNavigate(registerRoute)}
       >
-        {copy.registerOrganisation}
+        {invited?.registeredOrgId
+          ? copy.continueRegistration
+          : copy.registerOrganisation}
       </GradientButton>
       <HairlineButton type="button" block onClick={() => void logoutUser()}>
         {copy.signOut}

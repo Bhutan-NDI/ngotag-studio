@@ -17,6 +17,7 @@ import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { adminProblemMessage } from './invitationMessages'
+import { correctionQuery } from './invitationCorrection'
 import { invitationCopy } from '@/config/copy/invitations'
 import { useInvitationList } from './useInvitationList'
 import { usePlatformAccount } from './usePlatformAccount'
@@ -28,28 +29,6 @@ const copy = invitationCopy.pending
 
 const isOpen = (invitation: OrganisationInvitation): boolean =>
   invitation.status === 'PENDING' || invitation.status === 'PENDING_APPROVAL'
-
-/**
- * The form fields a corrected invitation keeps; the address is re-entered.
- * `replaces` names the invitation to withdraw once the new one exists, so
- * abandoning the form leaves the original in place.
- */
-const correctionQuery = (invitation: OrganisationInvitation): string => {
-  const params = new URLSearchParams({ replaces: invitation.id })
-  if (invitation.orgName) {
-    params.set('orgName', invitation.orgName)
-  }
-  if (invitation.registrationNumber) {
-    params.set('registrationNumber', invitation.registrationNumber)
-  }
-  if (invitation.purpose) {
-    params.set('purpose', invitation.purpose)
-  }
-  if (invitation.purposeNote) {
-    params.set('purposeNote', invitation.purposeNote)
-  }
-  return params.toString()
-}
 
 /**
  * SCR-INV-03 — Organisation invitations (FLOW-ONB-02 step 4): what is
