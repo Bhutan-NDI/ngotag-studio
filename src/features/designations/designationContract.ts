@@ -129,6 +129,16 @@ export interface Designation {
   infoRequest: { by: Person; question: string; at: string } | null
 }
 
+/**
+ * SCR-DSG-03, "Identity not confirmed" (FLOW-ORG-02 A2): a Kind E official
+ * whose account isn't anchored can read the proposal but not decide on it.
+ * Kind N has confirmed already, by accepting its invitation.
+ */
+export const mustConfirmIdentity = (
+  designation: Designation,
+  identityConfirmed: boolean,
+): boolean => designation.kind === 'E' && !identityConfirmed
+
 export function stageOf(designation: Designation): DesignationStage {
   if (designation.status === 'WITHDRAWN') {
     return 'WITHDRAWN'

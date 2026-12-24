@@ -23,6 +23,9 @@ export const designationCopy = {
     role: 'Role',
     owner: 'Owner',
     member: 'Member',
+    identity: 'Identity',
+    identityConfirmed: 'Confirmed',
+    identityNotConfirmed: 'Not confirmed',
     reset: 'Reset the samples',
   },
 
@@ -216,7 +219,7 @@ export const designationCopy = {
       `${organisation} has been taken off NDI’s public list of trusted organisations, because its designation was not switched on.`,
     sampleKicker: 'Sample only',
     sampleOwnershipHelp:
-      'On the platform, the official answers their invitation. Here you can play their part.',
+      'On the platform, the official answers their invitation. Here you can play their part. Taking ownership opens what they see next.',
     sampleTakeOwnership: 'They take ownership',
     sampleDeclineOwnership: 'They decline',
     notOn: (organisation: string): string =>
@@ -249,6 +252,14 @@ export const designationCopy = {
       'To ask a person for their identity on your behalf, NDI’s service account needs to be a member of your organisation. When you accept, you add it. You can see it in your members list and remove it at any time, without asking us. That account can only send the request you approve. NDI hosts your organisation’s keys, as it does for every organisation on the platform — so this is a permission you control, not a technical barrier.',
     notLive:
       'Accepting this doesn’t switch anything on. Nothing happens in your name until you agree what people will be asked.',
+    /** Kind E only, for an organisation NDI handed over (FLOW-ORG-02 S9). */
+    apiSecretKicker: 'Your API secret',
+    apiSecret:
+      'NDI’s systems still hold your organisation’s API secret and use it to issue and verify in your name. They can’t change who has access to your organisation. Changing the secret stops that, and stops those systems working, so agree it with NDI first.',
+    /** "Identity not confirmed" (FLOW-ORG-02 A2), in place of the decision. */
+    identityNeeded: 'To accept or decline this, first confirm your identity.',
+    identitySafety: 'Nothing has been accepted or declined.',
+    confirmIdentity: 'Confirm your identity',
     decline: 'You can decline. Nothing is created and NDI is told.',
     accept: 'Accept',
     accepting: 'Recording…',

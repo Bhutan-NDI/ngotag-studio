@@ -5,6 +5,7 @@ import {
   entityTypesOf,
   entityTypesText,
   isProposer,
+  mustConfirmIdentity,
   scopeText,
   shortDate,
   singularChoice,
@@ -148,5 +149,20 @@ describe('wording helpers', () => {
 
   it('reads one entity type without a joiner', () => {
     expect(entityTypesText(scope.slice(0, 1))).toBe('sole proprietorships')
+  })
+})
+
+describe('mustConfirmIdentity (FLOW-ORG-02 A2)', () => {
+  const designation = makeDesignation({ ...base, status: 'PENDING' })
+
+  it('holds back a Kind E official who has not confirmed their identity', () => {
+    expect(mustConfirmIdentity(designation, false)).toBe(true)
+    expect(mustConfirmIdentity(designation, true)).toBe(false)
+  })
+
+  it('never holds back Kind N, which confirmed by accepting its invitation', () => {
+    expect(mustConfirmIdentity({ ...designation, kind: 'N' }, false)).toBe(
+      false,
+    )
   })
 })

@@ -6,6 +6,7 @@ import { declineOwnershipSample, takeOwnershipSample } from './designationApi'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
+import { PROPOSAL_ROUTE } from './DesignationAuthoritySection'
 import { PROPOSE_ROUTE } from './DesignationsListView'
 import { designationCopy } from '@/config/copy/designations'
 import { messageFor } from './DesignationParts'
@@ -70,6 +71,7 @@ export function OwnershipSampleControls({
   designation: Designation
   onChange: (next: Designation) => void
 }): React.JSX.Element {
+  const router = useRouter()
   const [busy, setBusy] = useState<'take' | 'decline' | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -86,6 +88,14 @@ export function OwnershipSampleControls({
       return
     }
     onChange(result.value)
+    if (kind === 'take') {
+      // Straight after taking ownership the official arrives at SCR-DSG-03,
+      // through Confirm your identity if their account isn't anchored yet.
+      const org = encodeURIComponent(designation.organisation.id)
+      router.push(
+        `${PROPOSAL_ROUTE}/${designation.id}?org=${org}&role=owner&identity=unconfirmed`,
+      )
+    }
   }
 
   return (

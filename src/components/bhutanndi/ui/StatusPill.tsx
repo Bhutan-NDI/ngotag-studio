@@ -43,6 +43,7 @@ const STATUS_TONE: Record<string, Tone> = {
   // Designations (src/config/copy/designations.ts).
   'waiting for a second administrator': 'pending',
   'waiting for the organisation': 'pending',
+  'waiting for ownership': 'pending',
   'checks not passing': 'warning',
   'finishing set-up': 'pending',
   'waiting for you': 'pending',
