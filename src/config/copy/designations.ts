@@ -33,7 +33,6 @@ export const designationCopy = {
   people: {
     you: 'You',
     anotherAdministrator: 'Another administrator',
-    theOrganisation: 'The organisation',
     newOrganisation: 'A new organisation',
     unnamedOrganisation: (shortId: string): string => `Organisation ${shortId}`,
     reference: (reference: string): string => `Reference: ${reference}`,
@@ -98,6 +97,9 @@ export const designationCopy = {
     reasonRequired: 'Give a reason.',
     notAllowed:
       'Only the owner of your organisation can decide on this. Nothing has changed.',
+    /** Kind E: an owner isn't enough, it has to be the official NDI named. */
+    notAllowedOfficial:
+      'Only the official NDI named can decide on this, once they own your organisation here. Nothing has changed.',
     /** The same refusal, on the administrator's screens. */
     notAllowedAdmin:
       'Your account can’t decide on this designation. Nothing has changed.',
@@ -258,6 +260,9 @@ export const designationCopy = {
     /** Kind N: decided with the invitation that brings the organisation in. */
     onInvitation:
       'This came with the invitation to a new organisation, so it’s decided there, not here.',
+    /** The same, once approved: its acceptance is the invitation's too. */
+    invitationUnanswered: (organisation: string): string =>
+      `${organisation} hasn’t accepted its invitation yet.`,
     openApprovals: 'Open approvals',
     openInvitations: 'Open invitations',
     withdrawHelp: 'Your reason is shown to the organisation.',
@@ -352,6 +357,9 @@ export const designationCopy = {
     print: 'Print what is being proposed',
     notOwner: (owner: string): string =>
       `Only the owner of your organisation can decide on this.${owner ? ` That is ${owner}.` : ''} You can read it and print it.`,
+    /** Kind E: said to every other member, an owner included. */
+    notOfficial:
+      'Only the official NDI named can decide on this, once they own your organisation here. You can read it and print it.',
     acceptedMessage: (organisation: string): string =>
       `${organisation} has accepted, and granted NDI's access.`,
     acceptedNext:

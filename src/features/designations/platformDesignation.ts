@@ -90,8 +90,14 @@ export function toAdminDesignation(
     row.organisationName ||
     (row.orgId && names.organisations.get(row.orgId)) ||
     names.invited.get(row.id)
+  const organisation =
+    organisationName ||
+    (row.orgId
+      ? people.unnamedOrganisation(shortId(row.orgId))
+      : people.newOrganisation)
   // For an existing organisation only the official named here decides (A2).
-  const authority = row.officialName || people.theOrganisation
+  // The platform gives no name for a new one's, so the organisation is named.
+  const authority = row.officialName || organisation
   const declined = row.withdrawReason === 'DECLINED'
   const handoverDeclined = row.withdrawReason === 'HANDOVER_DECLINED'
 
@@ -100,11 +106,7 @@ export function toAdminDesignation(
     kind: existing ? 'E' : 'N',
     organisation: {
       id: row.orgId ?? '',
-      name:
-        organisationName ||
-        (row.orgId
-          ? people.unnamedOrganisation(shortId(row.orgId))
-          : people.newOrganisation),
+      name: organisation,
     },
     organisationUnnamed: !organisationName,
     ownerName: row.officialName ?? '',

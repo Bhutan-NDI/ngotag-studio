@@ -68,6 +68,21 @@ describe('toAdminDesignation', () => {
     expect(designation.official?.email).toBe('official@agency.example')
   })
 
+  it('names a new organisation as the one that accepted', () => {
+    const designation = toAdminDesignation(
+      {
+        ...approved,
+        kind: 'NEW_ORGANISATION',
+        officialEmail: null,
+        officialName: null,
+        acceptedBy: 'someone',
+        acceptedAt: at,
+      },
+      names,
+    )
+    expect(designation.acceptedBy?.name).toBe('Sample Authority')
+  })
+
   it('says so when nobody could name the organisation or the person', () => {
     const designation = toAdminDesignation(row, {
       ...names,

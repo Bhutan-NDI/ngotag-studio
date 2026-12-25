@@ -110,7 +110,9 @@ function ProposalBody({
       })
       return
     }
-    setProblem(messageFor(reason))
+    setProblem(
+      messageFor(reason, designation.kind === 'E' ? 'official' : 'authority'),
+    )
   }
 
   const accept = async (): Promise<void> => {
@@ -283,7 +285,11 @@ function ProposalBody({
           <p className={note}>{copy.notYours}</p>
         ) : !viewer.isOwner ? (
           // Disabled with the reason, in place of the controls.
-          <p className={note}>{copy.notOwner(designation.ownerName)}</p>
+          <p className={note}>
+            {designation.kind === 'E'
+              ? copy.notOfficial
+              : copy.notOwner(designation.ownerName)}
+          </p>
         ) : !viewer.identityConfirmed ? (
           // A2: readable, with the decision replaced by the reason.
           <div role="status" className={`${note} flex flex-col gap-3`}>

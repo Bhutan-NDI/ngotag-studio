@@ -386,6 +386,14 @@ const seed = (): Designation[] => [
 ]
 
 // v2: the samples gained the ownership handover (E14, E15) and E20.
+const SAMPLE_ORGANISATION_IDS = new Set(
+  seed().map((item) => item.organisation.id),
+)
+
+/** Whether an address's `?org=` names one of the samples, and not anything else. */
+export const isSampleOrganisation = (id: string | null): boolean =>
+  id !== null && SAMPLE_ORGANISATION_IDS.has(id)
+
 const STORAGE_KEY = 'designation-mock-store-v2'
 
 /**

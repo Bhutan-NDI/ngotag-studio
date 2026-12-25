@@ -135,16 +135,22 @@ function InfoRequestNote({
   )
 }
 
-/** Kind N is decided on its invitation: the platform refuses it here. */
+/** Kind N is approved and accepted on its invitation: the platform refuses it here. */
 function OnInvitationNote({
   approving,
+  organisation,
 }: {
   approving: boolean
+  organisation: string
 }): React.JSX.Element {
   const router = useRouter()
   return (
     <div className="flex flex-col items-start gap-2.5">
-      <p className={note}>{copy.onInvitation}</p>
+      <p className={note}>
+        {approving
+          ? copy.onInvitation
+          : copy.invitationUnanswered(organisation)}
+      </p>
       <HairlineButton
         type="button"
         onClick={() =>
@@ -225,8 +231,16 @@ function StageNote({
   const stage = stageOf(designation)
   const organisation = designation.organisation.name
   const sample = isSampleId(designation.id)
-  if (!sample && designation.kind === 'N' && designation.status === 'PENDING') {
-    return <OnInvitationNote approving={stage === 'AWAITING_APPROVAL'} />
+  // Once accepted, what is left is the checks, as for any other.
+  const approving = stage === 'AWAITING_APPROVAL'
+  if (
+    !sample &&
+    designation.kind === 'N' &&
+    (approving || stage === 'AWAITING_AUTHORITY')
+  ) {
+    return (
+      <OnInvitationNote approving={approving} organisation={organisation} />
+    )
   }
   switch (stage) {
     case 'AWAITING_APPROVAL':

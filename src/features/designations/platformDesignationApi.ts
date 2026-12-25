@@ -53,7 +53,7 @@ const post = <T>(
   ask(
     axiosPost({
       url,
-      payload: payload as Record<never, unknown>,
+      payload,
       config: getHeaderConfigs(),
     }),
   )

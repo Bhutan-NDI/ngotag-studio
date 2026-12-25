@@ -128,16 +128,22 @@ export function provenanceItems(
   return items
 }
 
-/** What a failed change says. */
+const NOT_ALLOWED = {
+  admin: common.notAllowedAdmin,
+  authority: common.notAllowed,
+  official: common.notAllowedOfficial,
+}
+
+/** What a failed change says. `official` is for a decision only they can make. */
 export function messageFor(
   problem: DesignationProblem,
-  viewer: 'admin' | 'authority' = 'authority',
+  viewer: 'admin' | 'authority' | 'official' = 'authority',
 ): string {
   switch (problem) {
     case 'WRONG_STATE':
       return common.wrongState
     case 'NOT_ALLOWED':
-      return viewer === 'admin' ? common.notAllowedAdmin : common.notAllowed
+      return NOT_ALLOWED[viewer]
     case 'SELF_APPROVAL':
       return designationCopy.review.selfApproval
     case 'IDENTITY_NOT_CONFIRMED':

@@ -76,7 +76,7 @@ export const declineAuthorityDesignation = (
   answer(
     axiosPost({
       url: path(orgId, id, 'decline'),
-      payload: { reason } as Record<never, unknown>,
+      payload: { reason },
       config: getHeaderConfigs(),
     }),
     toDesignation,
