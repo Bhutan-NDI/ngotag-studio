@@ -38,6 +38,32 @@ interface Row {
 
 const SIMULATED: { area: string; icon: IconName; rows: Row[] }[] = [
   {
+    area: "BICMA and its licences",
+    icon: "shieldCheck",
+    rows: [
+      {
+        shown: "BICMA joining, being designated and appearing on the NDI Trust Registry",
+        reality: "Fixtures in your browser. BICMA's official, their address and the public identity are made up, and nothing is written to a registry or a network.",
+        needs: "First release: BICMA's named official, its legal instrument, and the Trust Registry entry written by the platform.",
+      },
+      {
+        shown: "The fields on the ISP and cable television licences",
+        reality: "Samples, taken from the first conversations. BICMA hasn't confirmed them.",
+        needs: "BICMA's licence content for both types, due 15 January 2027.",
+      },
+      {
+        shown: "Requests logged and marked, but none refused",
+        reality: "The log is kept in your browser, and the requests in it are made up.",
+        needs: "First release: the platform's check on each request, running in observe mode.",
+      },
+      {
+        shown: "A licence issued, shared, checked, suspended, renewed and revoked (marked Later stage)",
+        reality: "Drawn, not built. The Licences page stands in for BICMA's own licensing system, and the licensees are fictional.",
+        needs: "Later in the first release: issuing, a connection to BICMA's licence records, and a status list every verifier can read.",
+      },
+    ],
+  },
+  {
     area: "Identity and the register",
     icon: "fingerprint",
     rows: [

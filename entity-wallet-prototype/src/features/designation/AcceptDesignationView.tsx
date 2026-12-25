@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -22,7 +23,7 @@ import { useDemo } from "@/lib/demoStore";
 import { useIdentityGate } from "@/features/account/ConfirmItsYou";
 import { LOCAL_MS } from "@/lib/demoTiming";
 
-import { SAMPLE_DESIGNATION, daysLeft, dsgPill, kindsInWords, scopePairs } from "./shared";
+import { BICMA_SAMPLE_DESIGNATION, SAMPLE_DESIGNATION, daysLeft, dsgPill, kindsInWords, scopePairs } from "./shared";
 
 /**
  * SCR-DSG-03 — What is being proposed. FLOW-ORG-02 A2: the authority's
@@ -94,6 +95,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
      already on the platform and accepts with no invitation, so they confirm
      it's them first (developers' phase only). */
   const gate = useIdentityGate("accept this designation", "Nothing has been accepted.");
+  const bicma = useBicma();
   const router = useRouter();
   const { designations, organizations, currentPerson, personById, acceptDesignation, grantNdiAccess, declineDesignation, hydrated } = useDemo();
   const forced = useScreenState("SCR-DSG-03", ["live", "default", "grant", "loading", "empty", "error", "success", "offline", "no_permission"]) as Face;
@@ -130,8 +132,8 @@ export function AcceptDesignationView({ id }: { id: string }) {
 
   const header = (
     <PageHeader
-      crumbs={[{ label: org?.name ?? "Your organisation" }, { label: "What is being proposed" }]}
-      title="What is being proposed"
+      crumbs={[{ label: org?.name ?? "Your organisation" }, { label: bicma ? "NDI’s access" : "What is being proposed" }]}
+      title={bicma ? "NDI’s access" : "What is being proposed"}
     />
   );
 
@@ -193,7 +195,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
 
   const shown: Designation =
     d ??
-{ ...SAMPLE_DESIGNATION, id };
+    { ...(bicma ? BICMA_SAMPLE_DESIGNATION : SAMPLE_DESIGNATION), id };
   const name = shown.orgName;
   const types = kindsInWords(shown.entityTypes);
 
@@ -246,12 +248,20 @@ export function AcceptDesignationView({ id }: { id: string }) {
               </p>
               {declined ? null : (
                 <p className="m-0 max-w-[64ch] text-[13.5px] leading-[1.6] text-muted">
-                  Nothing is live yet. NDI finishes switching this on — its service account then appears in
-                  your members list — and then you agree what people will be asked, for each kind of business.
+                  Nothing is live yet. {bicma ? "NDI has checked that your organisation can do this" : "NDI finishes switching this on"} — its service account {bicma ? "is now" : "then appears"} in
+                  your members list — and {bicma ? "next" : "then"} you agree what people will be asked, for each {bicma ? "type of licence" : "kind of business"}.
                   Until you do, nobody can verify with you.
                 </p>
               )}
-              {declined ? null : (
+              {bicma && !declined && d ? (
+                <div>
+                  <GradientButton onClick={() => router.push(`/admin/designations/${d.id}/activation`)}>
+                    See the activation result
+                    <Icon name="arrowRight" size={16} strokeWidth={2} />
+                  </GradientButton>
+                </div>
+              ) : null}
+              {declined || bicma ? null : (
                 <div>
                   <GradientButton onClick={() => router.push("/authority")}>
                     Continue to your authority console
@@ -293,7 +303,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
               <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">What this means</p>
               <p className="m-0 max-w-[66ch] text-[15px] leading-[1.65] text-body">
                 NDI is asking {name} to be the authority that confirms {types} on the platform. When a
-                business says it is registered with you, you are the one who answers.
+                business says it is {bicma ? "licensed by" : "registered with"} you, you are the one who answers.
               </p>
             </div>
 

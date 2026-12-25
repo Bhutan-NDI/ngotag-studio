@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -53,6 +54,7 @@ import { kindOf } from "./orgKinds";
 type Face = "checking" | "setting_up" | "unreachable" | "setup_failed" | "issuing_failed" | "approval_lapsed";
 
 export function VerifyingView() {
+  const bicma = useBicma();
   const router = useRouter();
   const {
     orgOnboarding,
@@ -283,10 +285,14 @@ export function VerifyingView() {
               face === "approval_lapsed"
                 ? "It approved, but setting up took longer than its approval lasts. Starting again asks once more."
                 : approved
-                ? "Its records show you as a representative. That was its decision."
+                ? bicma
+                  ? "Its records show you hold this licence, and that it is current. That was its decision."
+                  : "Its records show you as a representative. That was its decision."
                 : face === "unreachable"
                   ? "No answer yet — no decision has been made."
-                  : `Whether its records show you as a representative of this registration. Usually under a minute.`
+                  : bicma
+                    ? "Whether its records show you hold this licence, and that it is current. Usually under a minute."
+                    : `Whether its records show you as a representative of this registration. Usually under a minute.`
             }
             state={approved ? "done" : face === "unreachable" || face === "approval_lapsed" ? "paused" : "active"}
           />

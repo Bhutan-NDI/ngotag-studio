@@ -1,5 +1,6 @@
 "use client";
 
+import { isLicenceKind } from "@/lib/demoData";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -68,7 +69,9 @@ export function ResponsibilityView() {
 
   const kind = kindOf(orgOnboarding?.kind);
   const invitation = orgInvitations.find((i) => i.id === orgOnboarding?.invitationId);
-  const orgId = orgOnboarding?.existingOrgId ?? (invitation?.kind === "W" ? invitation.orgId : null) ?? PELDEN;
+  const orgId = orgOnboarding?.existingOrgId ?? (invitation?.kind === "W" ? invitation.orgId : null) ??
+    organizations.find((o) => isLicenceKind(o.kind) && o.legalName === orgOnboarding?.authoritativeName)?.id ??
+    PELDEN;
   const org = organizations.find((o) => o.id === orgId);
   const legalName = orgOnboarding?.authoritativeName ?? org?.legalName ?? org?.name ?? "Pelden Trading Pvt. Ltd.";
   const shortName = legalName.replace(/ (Pvt\. )?Ltd\.$/, "");

@@ -1,5 +1,7 @@
 "use client";
 
+import { SampleNote } from "@/features/bicma/shared";
+import { isLicenceKind } from "@/lib/demoData";
 import { useRouter } from "next/navigation";
 
 import { useScreenState } from "@/components/demo/screenState";
@@ -89,7 +91,11 @@ export function FoundationalCredentialView() {
   const invitation = orgInvitations.find((i) => i.id === orgOnboarding?.invitationId);
   const existingId = orgOnboarding?.existingOrgId ?? (invitation?.kind === "W" ? invitation.orgId : null);
   const existing = existingId ? organizations.find((o) => o.id === existingId) : undefined;
-  const orgId = existing?.id ?? PELDEN;
+  const licence = isLicenceKind(kind.value);
+  /* A licensee's organisation is made when BICMA confirms it, and is found
+     by the name BICMA returned. */
+  const licensee = licence ? organizations.find((o) => isLicenceKind(o.kind) && o.legalName === orgOnboarding?.authoritativeName) : undefined;
+  const orgId = existing?.id ?? licensee?.id ?? PELDEN;
 
   const legalName = orgOnboarding?.authoritativeName ?? "Pelden Trading Pvt. Ltd.";
   const shortName = legalName.replace(/ (Pvt\. )?Ltd\.$/, "");
@@ -112,7 +118,7 @@ export function FoundationalCredentialView() {
 
   const open = (path: string) => {
     setActiveOrg(orgId);
-    if (!existing) setPersona("dorji");
+    if (!existing && !licensee) setPersona("dorji");
     router.push(path);
   };
 
@@ -139,7 +145,8 @@ export function FoundationalCredentialView() {
   const accredited =
     forced === "declined_accredited" ||
     (forced === "live" && Boolean(existing?.capabilities.some((c) => c === "issuer" || c === "verifier")));
-  const delegation = forced === "sole_proprietorship" ? false : kind.value !== "sole_proprietorship";
+  /* Appointing isn't in the first release's story. */
+  const delegation = licence ? false : forced === "sole_proprietorship" ? false : kind.value !== "sole_proprietorship";
 
   if (forced === "live" && orgOnboarding?.stage !== "verified") {
     return (
@@ -197,8 +204,9 @@ export function FoundationalCredentialView() {
           {shortName} is <span className="ndi-wave-text">verified</span>
         </h1>
         <p className="max-w-[64ch] text-[13.5px] leading-[1.65] text-muted">
-          The {kind.authority} confirmed you represent it, and its registration is now in the
-          organisation&rsquo;s own wallet — added automatically, with nothing for you to accept.
+          The {kind.authority} confirmed you {licence ? "hold its licence" : "represent it"}, and its{" "}
+          {licence ? "licence" : "registration"} is now in the organisation&rsquo;s own wallet — added
+          automatically, with nothing for you to accept.
         </p>
       </div>
 
@@ -230,8 +238,9 @@ export function FoundationalCredentialView() {
           ) : (
             <>
               <p className="m-0 max-w-[62ch] text-[13.5px] leading-[1.6] text-body">
-                {shortName} can now hold the credentials issued to it and present them when it&rsquo;s
-                asked to prove something about itself.
+                {licence
+                  ? `${shortName} can now prove it holds a current licence, sharing only the fields someone asks for. No certified copy, and no call to BICMA.`
+                  : `${shortName} can now hold the credentials issued to it and present them when it's asked to prove something about itself.`}
               </p>
               <div>
                 <HairlineButton onClick={() => open("/wallet/credentials")}>View the credential</HairlineButton>
@@ -247,13 +256,16 @@ export function FoundationalCredentialView() {
       <Panel padded={false}>
         <div className="relative z-[4] grid min-[761px]:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
           <div className="flex flex-col gap-4 border-b border-subtle p-5 min-[641px]:p-6 min-[761px]:border-b-0 min-[761px]:border-r">
-            <CredentialCard type="Business Registration" issuer={kind.authority} status="active" />
+            <CredentialCard type={licence ? (foundational?.type ?? "ISP Licence") : "Business Registration"} issuer={kind.authority} status="active" />
             <dl className="m-0 flex flex-col">
               {[
                 { label: "Issued by", value: kind.authority },
                 { label: "Held by", value: `${shortName}’s wallet` },
                 { label: "Added", value: "Automatically, when it was verified" },
-                { label: "Valid until", value: "Doesn’t expire" },
+                {
+                  label: licence ? "Valid till" : "Valid until",
+                  value: licence && foundational?.expiresAt ? formatDate(foundational.expiresAt) : "Doesn’t expire",
+                },
               ].map((row, i) => (
                 <div key={row.label} className={`flex items-baseline justify-between gap-4 py-2 ${i > 0 ? "border-t border-subtle" : ""}`}>
                   <dt className="flex-none text-[12.5px] text-faint">{row.label}</dt>
@@ -264,6 +276,7 @@ export function FoundationalCredentialView() {
           </div>
 
           <div className="flex min-w-0 flex-col gap-5 p-5 min-[641px]:p-6">
+            {licence ? <SampleNote /> : null}
             <div>
               <h2 className="m-0 font-display text-[15px] font-semibold text-strong">What it certifies</h2>
               <dl className="m-0 mt-2 flex flex-col">
@@ -311,10 +324,10 @@ export function FoundationalCredentialView() {
           <Icon name="arrowRight" size={14} strokeWidth={2} />
         </HairlineButton>
         {delegation ? <HairlineButton onClick={() => open("/people-who-can-act/appoint")}>Appoint someone</HairlineButton> : null}
-        <button type="button" onClick={() => open("/people-who-can-act")} className="ndi-plainlink text-[12.5px] font-medium text-muted">
+        {licence ? null : <button type="button" onClick={() => open("/people-who-can-act")} className="ndi-plainlink text-[12.5px] font-medium text-muted">
           See who can act
-        </button>
-        {existing ? null : (
+        </button>}
+        {existing || licence ? null : (
           <button type="button" onClick={() => router.push("/onboarding")} className="ndi-plainlink text-[12.5px] font-medium text-muted">
             Add another organisation
           </button>
@@ -343,6 +356,6 @@ function AttributeValue({ name, value }: { name: string; value: string }) {
     return <StatusPill status={value.toLowerCase() === "active" ? "active" : "pending"} label={value} />;
   }
   if (/^\d{4}-\d{2}-\d{2}/.test(value)) return <>{formatDate(value)}</>;
-  if (name === "registration_number") return <span className="font-mono text-[13.5px] tabular-nums">{value}</span>;
+  if (name === "registration_number" || name === "Licence number") return <span className="font-mono text-[13.5px] tabular-nums">{value}</span>;
   return <>{value}</>;
 }

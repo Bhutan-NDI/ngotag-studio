@@ -56,13 +56,13 @@ export function findMail(
       orgName: s.organizations.find((o) => o.id === grant.orgId)?.name ?? "An organisation",
     };
   }
-  const invitation = s.orgInvitations.find((i) => i.id === messageId && i.kind === "M");
+  const invitation = s.orgInvitations.find((i) => i.id === messageId && (i.kind === "M" || (i.kind === "O" && i.designation && i.sentAt)));
   if (!invitation) return null;
   return {
     kind: "invite",
     mailbox: mailboxOf(invitation.email, s.people),
     invitation,
     inviter: s.people.find((p) => p.id === invitation.invitedBy),
-    orgName: s.organizations.find((o) => o.id === invitation.orgId)?.name ?? "the organisation",
+    orgName: s.organizations.find((o) => o.id === invitation.orgId)?.name ?? invitation.legalName ?? "the organisation",
   };
 }

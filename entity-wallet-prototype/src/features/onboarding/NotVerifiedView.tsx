@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -37,6 +38,7 @@ import { kindOf } from "./orgKinds";
  */
 export function NotVerifiedView() {
   const router = useRouter();
+  const bicma = useBicma();
   const { orgOnboarding, organizations, startOrgOnboarding, hydrated } = useDemo();
   /* Both faces stay in the switcher, to show they read the same (S6). */
   useScreenState("SCR-ORG-05", ["not_a_representative", "not_recognised"]);
@@ -74,7 +76,7 @@ export function NotVerifiedView() {
                 differently from one it knows but you don't represent, or the
                 screen becomes a way to test which identifiers exist. The
                 switcher keeps both faces so the sameness can be shown. */}
-            The {kind.authority}&rsquo;s records don&rsquo;t show you as a representative of{" "}
+            The {kind.authority}&rsquo;s records don&rsquo;t show you as {bicma ? "the holder of a current licence numbered" : "a representative of"}{" "}
             <span className={existing ? "" : "font-mono"}>{subject}</span>. We asked them; the decision is
             theirs. If their records are wrong, it has to be corrected with the {kind.authority}.
           </p>
@@ -86,9 +88,15 @@ export function NotVerifiedView() {
             <div role="status" className="flex flex-col gap-1.5 rounded-[12px] border border-grid px-4 py-3" style={{ background: "rgb(var(--tint) / 0.04)" }}>
               <p className="m-0 text-[13px] font-medium text-body">Correcting it with the {kind.authority}</p>
               <p className="m-0 max-w-[62ch] text-[13px] leading-[1.6] text-muted">
+                {bicma ? (
+                  <>Ask BICMA to check that the licence is in force, and that its records show you as its holder. Once its records are updated, start again here. Nothing needs to be cancelled first.</>
+                ) : (
+                  <>
                 Ask the {kind.authority} to check who its records show as representatives for this
                 registration — usually directors or the proprietor. Once its records are updated, start
                 again here; nothing needs to be cancelled first.
+                  </>
+                )}
               </p>
             </div>
           ) : null}

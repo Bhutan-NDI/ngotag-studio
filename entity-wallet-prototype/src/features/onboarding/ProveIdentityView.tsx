@@ -1,5 +1,7 @@
 "use client";
 
+import { licenseePersona } from "@/lib/bicma";
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -87,6 +89,7 @@ export function ProveIdentityView() {
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
+  const bicma = useBicma();
   const kind = kindOf(orgOnboarding?.kind);
   const accountName = signup?.stage === "done" ? signup.name : null;
 
@@ -101,7 +104,16 @@ export function ProveIdentityView() {
     ? { id: currentPerson.id, name: currentPerson.name }
     : invitee
       ? { id: invitee.id, name: invitee.name }
-      : { id: "dorji", name: accountName || "Dorji Wangchuk" };
+      : bicma
+        ? /* The licensee who signed up: whoever the account's address belongs
+             to, otherwise the owner of a licence of this type. */
+          (() => {
+            const p =
+              people.find((x) => x.email.toLowerCase() === signup?.email.toLowerCase()) ??
+              people.find((x) => x.id === licenseePersona(kind.value))!;
+            return { id: p.id, name: p.name };
+          })()
+        : { id: "dorji", name: accountName || "Dorji Wangchuk" };
 
   /* FLOW-ORG-01 E13: a different identity is refused when the account is
      anchored to someone else. Since ADR-001 a self-service account is

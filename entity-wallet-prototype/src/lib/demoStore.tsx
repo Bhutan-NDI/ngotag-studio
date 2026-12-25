@@ -14,6 +14,7 @@ import {
 import { INVITATION_DAYS } from "./deployment";
 import { SYSTEM_ANSWER_MS } from "./demoTiming";
 import { scopeFor, shareTargets } from "@/features/appointment/presets";
+import * as bicma from "./bicma";
 import * as sharing from "./sharing";
 import { NOTICE, namesOf, typesOf } from "./sharing";
 import * as auth from "./authority";
@@ -67,7 +68,7 @@ import {
   type PresentationSession,
   appointmentHeld,
   REGISTER_RECORDS,
-  OBSERVED_OPERATORS,
+  isLicenceKind,
   accEnding,
   accInProgress,
   designationInProgress,
@@ -304,7 +305,7 @@ const FRESH: DemoState = dayZeroState(SEED);
  *       registration (`prerequisites[]`). A version-35 save holds offerings
  *       and requests with a single prerequisite.
  */
-const SEED_VERSION = 36;
+const SEED_VERSION = 37;
 
 /**
  * Appends one audit row, carrying the hash chain forward.
@@ -971,7 +972,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * to run it. Requiring an active platform admin keeps that story true
  * without inventing a second CRA designation for the presenter to walk.
  */
-const ROUTED_KINDS: OrgKind[] = ["company", "sole_proprietorship", "partnership"];
+const ROUTED_KINDS: OrgKind[] = ["isp", "cable_operator", "company", "sole_proprietorship", "partnership"];
 function connectedKinds(s: DemoState): OrgKind[] {
   if (!s.people.some((p) => p.platformRole === "admin" && p.hasAccount !== false)) return [];
   return ROUTED_KINDS.filter((kind) =>
@@ -1038,7 +1039,7 @@ function activationChecks(s: DemoState, d: Designation): ActivationCheck[] {
     },
     {
       id: "P5",
-      label: "Entitlements: schema creation, issuance, verification",
+      label: `Entitlements: ${s.harness.release === "bicma" ? "credential" : "schema"} creation, issuance, verification`,
       pass: missing.length === 0,
       observed: missing.length ? missing.join(", ") : null,
       resolver: missing.length ? "NDI" : null,
@@ -1046,7 +1047,7 @@ function activationChecks(s: DemoState, d: Designation): ActivationCheck[] {
     },
     {
       id: "P6",
-      label: "No other foundational issuer for these entity types",
+      label: `No other foundational issuer for these ${s.harness.release === "bicma" ? "licence" : "entity"} types`,
       pass: !incumbent,
       observed: incumbent ? incumbent.orgName : null,
       resolver: incumbent ? "NDI" : null,
@@ -1343,9 +1344,19 @@ function runActivation(
               ndiAccess: "ACTIVE" as const,
               ndiAccessChangedBy: x.ndiGrant?.by ?? null,
               ndiAccessChangedAt: today(),
+              /* Step 4a — listed on the NDI Trust Registry before ACTIVE. */
+              ...(s.harness.release === "bicma" && did
+                ? { registryListing: { name: x.orgName, did, listedAt: today() } }
+                : {}),
             }
           : { ...x, checks, checkedAt: today() },
     ),
+    organizations:
+      allPass && s.harness.release === "bicma"
+        ? s.organizations.map((o) =>
+            o.id === d.orgId ? { ...o, publicDid: did ?? undefined, capabilities: ["issuer" as const, "verifier" as const] } : o,
+          )
+        : s.organizations,
   }));
   if (allPass) {
     log(`${d.orgName} is designated — nothing is live until it adopts`, NDI_ORG);
@@ -1944,6 +1955,8 @@ interface DemoActions {
     legalIdentity: string;
     purpose: string;
     needsSecondApproval: boolean;
+    /** A foundational issuer's scope and legal basis (FLOW-ORG-02 Kind N). */
+    designation?: { entityTypes: OrgKind[]; legalBasis: string; legalRef: string };
   }) => { ok: true; id: string } | { ok: false; error: "E1" | "E12" };
   /**
    * Step 2 — a second administrator approves. Refuses self-approval (E11),
@@ -2020,6 +2033,19 @@ interface DemoActions {
      screens render the answer, they do not make it. */
 
   /** The Entity Wallet's day zero: before any admin, before any business. */
+  /** BICMA world (lib/bicma.ts) — start at one of its ready states. */
+  startBicma: (stage: bicma.BicmaStage) => void;
+  /** Kind O accepted with one wallet scan: the official's account is made and confirmed. */
+  acceptAuthorityInvitation: (id: string) => { ok: true } | { ok: false };
+  /** FLOW-ORG-02 step 1 — the official registers the authority; returns its designation. */
+  registerAuthority: (invitationId: string) => { ok: true; designationId: string } | { ok: false };
+  /** A verifier sends a request; the gate records it and lets it through (observe mode). */
+  sendObservedRequest: (orgId: string, what: string, items: string[]) => void;
+  /** Later stage — Partner Bank asks to see a licence. Returns the request's id. */
+  requestLicence: () => string;
+  answerLicenceRequest: (id: string, share: boolean) => { ok: true } | { ok: false };
+  /** Later stage — BICMA's decision about a licence, in its own records. */
+  changeLicence: (recordId: string, action: bicma.LicenceAction, reason: string) => { ok: true } | { ok: false };
   startDayZero: () => void;
   /** Day zero with one platform admin set up — see platformReadyState. */
   startPlatformReady: () => void;
@@ -4150,7 +4176,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         return { ok: true, id, email: sentTo };
       },
 
-      proposeOrganisation: ({ email, legalName, legalIdentity, purpose, needsSecondApproval }) => {
+      proposeOrganisation: ({ email, legalName, legalIdentity, purpose, needsSecondApproval, designation }) => {
         /* P2, S9: a named platform admin. The root account issues no member
            or agency invitation — refused here as well as hidden on the
            screen, because the screen isn't the boundary (as E13, E14). */
@@ -4165,7 +4191,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           log("Invitation refused — fewer than two administrators to approve it");
           return { ok: false, error: "E12" };
         }
-        const id = rid("inv");
+        /* One authority in the first release, so its proposal keeps one address: the
+           deck and the guide can point at it. */
+        const id =
+          stateRef.current.harness.release === "bicma" && !stateRef.current.orgInvitations.some((i) => i.id === "inv-bicma") ? "inv-bicma" : rid("inv");
         setState((s) => ({
           ...s,
           orgInvitations: [
@@ -4178,6 +4207,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
               legalName,
               legalIdentity,
               purpose,
+              designation: designation ?? null,
               needsSecondApproval,
               invitedBy: s.harness.persona,
               approvedBy: null,
@@ -4492,6 +4522,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
            form is sent, and the server is what decides. */
         if (!connectedKinds(s0).includes(ob.kind)) return { ok: false, error: "E1" };
         const id = identifier.trim().toUpperCase();
+        if (isLicenceKind(ob.kind) && s0.licenceRecords.some((r) => r.number === id && r.orgId)) return { ok: false, error: "E3" };
         /* E3 — already verified here. Recorded for support, refused with a
            message that does not say whether the registration exists. */
         if (REGISTER_RECORDS.some((r) => r.identifier === id && r.verifiedOnPlatform)) {
@@ -4518,9 +4549,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
            a representative all come back as one answer — the authority may
            tell them apart, the platform keeps nothing that could (S6). */
         const record = REGISTER_RECORDS.find((r) => r.identifier === ob?.identifier && r.kind === ob?.kind);
-        const approved = Boolean(
-          ob?.provedPersonId && record && record.active && record.representatives.includes(ob.provedPersonId),
-        );
+        const licence = isLicenceKind(ob?.kind)
+          ? stateRef.current.licenceRecords.find((r) => r.number === ob?.identifier && r.kind === ob?.kind)
+          : undefined;
+        const approved = licence
+          ? licence.status === "ACTIVE" && licence.validTill >= today() && Boolean(licence.holderId) && licence.holderId === ob?.provedPersonId
+          : Boolean(ob?.provedPersonId && record && record.active && record.representatives.includes(ob.provedPersonId));
         setState((s) =>
           s.orgOnboarding
             ? {
@@ -4528,7 +4562,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
                 orgOnboarding: {
                   ...s.orgOnboarding,
                   stage: approved ? "setting_up" : "not_confirmed",
-                  authoritativeName: approved ? (record?.legalName ?? null) : null,
+                  authoritativeName: approved ? (licence?.establishment ?? record?.legalName ?? null) : null,
                 },
               }
             : s,
@@ -4555,6 +4589,24 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         const s0 = stateRef.current;
         const ob = s0.orgOnboarding;
         if (!ob || ob.stage !== "setting_up") return;
+        if (isLicenceKind(ob.kind)) {
+          const licence = s0.licenceRecords.find((r) => r.number === ob.identifier);
+          if (!licence) return;
+          const orgId = bicma.licenseeOrgId(licence.id);
+          setState((s) => {
+            const next = bicma.withLicensee(s, licence.id, false);
+            return {
+              ...next,
+              orgOnboarding: s.orgOnboarding ? { ...s.orgOnboarding, stage: "verified" } : s.orgOnboarding,
+              signup:
+                s.signup?.stage === "done"
+                  ? { ...s.signup, memberships: [...s.signup.memberships.filter((m) => m.orgId !== orgId), { orgId, role: "Owner" }] }
+                  : s.signup,
+            };
+          });
+          log(`${licence.establishment} confirmed — its licence credential was issued as BICMA`, bicma.BICMA_ORG);
+          return;
+        }
         const inv = s0.orgInvitations.find((i) => i.id === ob.invitationId);
         const existingId = ob.existingOrgId ?? (inv?.kind === "W" ? inv.orgId : null);
         if (existingId) {
@@ -4686,6 +4738,109 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           return { ok: true, personId: null };
         }
         return { ok: false };
+      },
+
+      startBicma: (stage) =>
+        setState((s) => {
+          const next = bicma.bicmaState(stage);
+          return {
+            ...next,
+            harness: { ...SEED.harness, persona: next.harness.persona, release: "bicma", guideStep: s.harness.guideStep, guide: s.harness.guide },
+          };
+        }),
+
+      acceptAuthorityInvitation: (id) => {
+        const s0 = stateRef.current;
+        const inv = s0.orgInvitations.find((i) => i.id === id);
+        /* The same re-checks as any acceptance: approved, not run out. */
+        if (!inv || inv.kind !== "O" || inv.state !== "PENDING" || (inv.expiresAt !== null && inv.expiresAt < today())) return { ok: false };
+        setState((s) => bicma.withInvitationAccepted(s, id));
+        log(`${inv.legalName ?? "The authority"}'s official accepted the invitation with their Bhutan NDI Wallet`, NDI_ORG);
+        return { ok: true };
+      },
+
+      registerAuthority: (invitationId) => {
+        const s0 = stateRef.current;
+        const inv = s0.orgInvitations.find((i) => i.id === invitationId);
+        const me = s0.people.find((p) => p.id === s0.harness.persona);
+        /* Only the person who accepted, in their own session: the identity
+           is made by the authority, never by NDI. */
+        if (!inv || inv.state !== "ACCEPTED" || me?.email.toLowerCase() !== inv.email.toLowerCase()) return { ok: false };
+        const standing = s0.designations.find((d) => d.orgId === bicma.BICMA_ORG);
+        if (standing) return { ok: true, designationId: standing.id };
+        const did = newDidId("did:ethr");
+        setState((s) => bicma.withAuthorityRegistered(s, invitationId, did));
+        log("Organisation registered, with its own agent, wallet and public identity", bicma.BICMA_ORG);
+        log(`${inv.legalName} registered itself — waiting for it to grant NDI's access`, NDI_ORG);
+        return { ok: true, designationId: "dsg-bicma" };
+      },
+
+      sendObservedRequest: (orgId, what, items) =>
+        setState((s) => ({ ...s, gateLog: [bicma.gateEntry(s, orgId, what, items), ...s.gateLog].slice(0, 40) })),
+
+      requestLicence: () => {
+        const id = rid("lreq");
+        setState((s) => ({
+          ...s,
+          licenceRequests: [
+            {
+              id,
+              verifierOrgId: bicma.BANK_ORG,
+              verifierName: "Partner Bank",
+              purpose: bicma.BANK_PURPOSE,
+              asked: bicma.BANK_LICENCE_ITEMS,
+              state: "OPEN" as const,
+              orgId: null,
+              credentialId: null,
+              shared: [],
+              at: new Date().toISOString(),
+            },
+            ...s.licenceRequests,
+          ],
+          gateLog: [bicma.gateEntry(s, bicma.BANK_ORG, "Licence check for a business customer", bicma.BANK_LICENCE_ITEMS), ...s.gateLog].slice(0, 40),
+        }));
+        return id;
+      },
+
+      answerLicenceRequest: (id, share) => {
+        const s0 = stateRef.current;
+        const r = s0.licenceRequests.find((x) => x.id === id);
+        const org = s0.organizations.find((o) => o.id === s0.activeOrgId);
+        const held = s0.heldCredentials.find((c) => c.orgId === org?.id && c.licenceId && !c.supersededBy);
+        /* Only someone acting for the licensee, and only once. */
+        const acts = s0.relations.some((x) => x.orgId === org?.id && x.personId === s0.harness.persona && x.state === "ACTIVE");
+        if (!r || r.state !== "OPEN" || !org || !acts || (share && !held)) return { ok: false };
+        setState((s) => ({
+          ...s,
+          licenceRequests: s.licenceRequests.map((x) =>
+            x.id === id
+              ? {
+                  ...x,
+                  state: share ? ("SHARED" as const) : ("DECLINED" as const),
+                  orgId: org.id,
+                  credentialId: share ? held!.id : null,
+                  shared: share ? held!.attributes.filter((a) => x.asked.includes(a.name)) : [],
+                }
+              : x,
+          ),
+        }));
+        log(share ? `Shared ${r.asked.length} items of the licence with ${r.verifierName}` : `Declined ${r.verifierName}'s request`, org.id);
+        return { ok: true };
+      },
+
+      changeLicence: (recordId, action, reason) => {
+        const s0 = stateRef.current;
+        const org = s0.organizations.find((o) => o.id === bicma.BICMA_ORG);
+        const rec = s0.licenceRecords.find((x) => x.id === recordId);
+        if (!rec || roleIn(org, s0.people.find((p) => p.id === s0.harness.persona)) !== "Owner") return { ok: false };
+        if (rec.status === "REVOKED") return { ok: false };
+        if (action === "reinstate" ? rec.status !== "SUSPENDED" : action !== "revoke" && rec.status !== "ACTIVE") return { ok: false };
+        if ((action === "suspend" || action === "revoke") && !reason.trim()) return { ok: false };
+        setState((s) => bicma.withLicenceAction(s, recordId, action, reason.trim()));
+        const words = { suspend: "suspended", reinstate: "reinstated", renew: "renewed", revoke: "revoked" }[action];
+        log(`${rec.establishment}'s licence ${words}`, bicma.BICMA_ORG);
+        if (rec.orgId) log(`BICMA ${words} your licence ${rec.number}`, rec.orgId);
+        return { ok: true };
       },
 
       startDayZero: () => setState((s) => ({ ...dayZeroState(SEED), harness: { ...SEED.harness, persona: "yeshey", guideStep: s.harness.guideStep, guide: s.harness.guide } })),
@@ -5051,7 +5206,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         const replacesId = standing.length ? input.replaces : null;
         const observed =
           input.door === "RECOGNITION"
-            ? OBSERVED_OPERATORS.find((o) => o.orgId === input.orgId && o.capability === input.capability) ?? null
+            ? bicma.observedOperators(s0.harness.release === "bicma").find((o) => o.orgId === input.orgId && o.capability === input.capability) ?? null
             : null;
         const id = rid("acc");
         setState((s) => ({

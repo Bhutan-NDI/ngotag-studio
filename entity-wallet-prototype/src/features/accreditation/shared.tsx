@@ -1,5 +1,7 @@
 "use client";
 
+import { BICMA_PUBLISHED } from "@/lib/bicma";
+import { useBicma } from "@/lib/useBicma";
 import { useState } from "react";
 
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -43,6 +45,13 @@ export const capVerb = (c: AccCapability) => (c === "verifier" ? "verify" : "iss
 /** Organisation-facing name of a capability — never "accreditation" (§2.4). */
 export const capApproved = (c: AccCapability) => (c === "verifier" ? "Approved to verify" : "Approved to issue");
 
+/** Recognition follows the ownership handover (D26): an organisation NDI set up is accepted by its own owner, never by NDI. */
+export const OWNER_ACCEPTS = (name: string) =>
+  `Only the owner of ${name} can accept this. NDI staff can't accept on its behalf, so if NDI set the organisation up, it is handed over to its owner first.`;
+
+/** Release 1 keeps the list with the approval but compares nothing with it (D28). */
+export const SCOPE_RECORDED = "In the first release this list is recorded, not checked. Nothing is refused.";
+
 export const CHECK_ONLY = "Check only — you'll learn whether it's true, not the value.";
 
 /**
@@ -81,10 +90,10 @@ export const legalBasisText = (a: Pick<Accreditation, "legalBasis" | "legalBasis
  * The scope summary of SCR-ACC-01's content table, used wherever a scope is
  * summarised: the outcome, and the negative clause (UX-EW-01/UXD-04).
  */
-export function scopeSentence(orgName: string, capability: AccCapability, ask: AskItem[], issue: IssueType[]) {
+export function scopeSentence(orgName: string, capability: AccCapability, ask: AskItem[], issue: IssueType[], observe = false) {
   if (capability === "verifier") {
     return ask.length
-      ? `${orgName} will be able to ask people for: ${ask.map((a) => inline(a.item)).join(", ")}. Anything else will be refused.`
+      ? `${orgName} will be able to ask people for: ${ask.map((a) => inline(a.item)).join(", ")}. ${observe ? SCOPE_RECORDED : "Anything else will be refused."}`
       : `${orgName} will not be able to ask people for anything yet.`;
   }
   return issue.length
@@ -221,6 +230,7 @@ export function ItemChooser({
      arrives with its observed items already in — and stays as the person
      leaves it once they have opened or closed it themselves. */
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const published = useBicma() ? BICMA_PUBLISHED : PUBLISHED_CREDENTIALS;
   const toggle = (a: AskItem, on: boolean) => {
     /* Pin it open, so unticking the last item doesn't fold it away. */
     setToggled((t) => ({ ...t, [a.credential]: true }));
@@ -229,7 +239,7 @@ export function ItemChooser({
 
   return (
     <div className="flex flex-col gap-3">
-      {PUBLISHED_CREDENTIALS.map((c) => {
+      {published.map((c) => {
         const chosen = value.filter((v) => v.credential === c.credential).length;
         const expanded = toggled[c.credential] ?? chosen > 0;
         const items = [...c.items].sort((x, y) => Number(y.checkOnly) - Number(x.checkOnly));

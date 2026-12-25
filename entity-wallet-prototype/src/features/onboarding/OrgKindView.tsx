@@ -14,7 +14,9 @@ import type { OrgKind } from "@/lib/demoData";
 import { useDemo } from "@/lib/demoStore";
 
 import { OnboardingShell } from "./OnboardingShell";
-import { ORG_KINDS, kindOf } from "./orgKinds";
+import { useBicma } from "@/lib/useBicma";
+
+import { kindOf, kindsFor } from "./orgKinds";
 
 /**
  * SCR-ORG-01 — What kind of organisation. FLOW-ORG-01 step 1.
@@ -55,9 +57,14 @@ export function OrgKindView() {
   const carried = orgOnboarding?.stage === "started" ? orgOnboarding : null;
   const existing = carried?.existingOrgId ? organizations.find((o) => o.id === carried.existingOrgId) : undefined;
   const connected = forced === "none_supported" ? [] : connectedKinds;
-  const [kind, setKind] = useState<OrgKind>(
+  const bicma = useBicma();
+  const options = kindsFor(bicma);
+  const [picked, setKind] = useState<OrgKind>(
     carried && connectedKinds.includes(carried.kind) ? carried.kind : "company",
   );
+  /* The state is read before the saved world is, so a choice this world
+     doesn't offer falls back to its first. */
+  const kind = options.some((o) => o.value === picked) ? picked : options[0].value;
   const chosen = kindOf(kind);
 
   const start = (k: OrgKind) => startOrgOnboarding(k, carried?.invitationId, carried?.existingOrgId);
@@ -107,7 +114,7 @@ export function OrgKindView() {
             <div className="flex flex-wrap gap-2.5">
               <GradientButton
                 onClick={() => {
-                  start("company");
+                  start(options[options.length - 1].value);
                   router.push("/onboarding/not-supported");
                 }}
               >
@@ -125,18 +132,23 @@ export function OrgKindView() {
     <OnboardingShell current={0}>
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-[26px] font-semibold leading-[1.15] tracking-[-0.025em] text-strong">
-          {existing ? `What kind of organisation is ${existing.name}?` : "What kind of organisation is it?"}
+          {existing
+            ? `What kind of organisation is ${existing.name}?`
+            : bicma
+              ? "What is your organisation licensed as?"
+              : "What kind of organisation is it?"}
         </h1>
         <p className="max-w-[64ch] text-[13.5px] leading-[1.65] text-muted">
-          We check it with the authority that registered it. Whether you represent it is that
-          authority&rsquo;s decision, not ours.
+          {bicma
+            ? "BICMA checks it against its own licence records. Whether you hold the licence is BICMA's decision, not ours."
+            : "We check it with the authority that registered it. Whether you represent it is that authority's decision, not ours."}
         </p>
       </div>
 
       <Panel>
         <fieldset className="relative z-[4] m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className={`${LABEL_CLASS} mb-2 p-0`}>Type of organisation</legend>
-          {ORG_KINDS.map((option) => {
+          <legend className={`${LABEL_CLASS} mb-2 p-0`}>{bicma ? "Type of licence" : "Type of organisation"}</legend>
+          {options.map((option) => {
             const supported = connected.includes(option.value);
             const on = supported && kind === option.value;
             return (
@@ -204,7 +216,7 @@ export function OrgKindView() {
           <HairlineButton onClick={cancel}>Cancel</HairlineButton>
         </div>
         <p className="max-w-[64ch] text-[12.5px] leading-[1.5] text-faint">
-          Next you&rsquo;ll enter its {chosen.identifierLabel?.toLowerCase() ?? "registration number"}. Then the{" "}
+          Next you&rsquo;ll enter its {chosen.identifierLabel?.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) ?? "registration number"}. Then the{" "}
           {chosen.authority} asks your NDI wallet who you are, and checks its own records.
         </p>
       </div>

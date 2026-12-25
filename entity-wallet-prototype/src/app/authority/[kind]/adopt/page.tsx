@@ -7,7 +7,7 @@ import type { OrgKind } from "@/lib/demoData";
 
 export const metadata: Metadata = { title: "Adopt — NDI Studio" };
 
-const KINDS: OrgKind[] = ["company", "sole_proprietorship", "partnership"];
+const KINDS: OrgKind[] = ["company", "sole_proprietorship", "partnership", "isp", "cable_operator"];
 
 export default async function Page({ params }: { params: Promise<{ kind: string }> }) {
   const { kind } = await params;

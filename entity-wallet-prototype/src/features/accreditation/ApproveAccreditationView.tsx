@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -29,7 +30,7 @@ import { useIdentityGate } from "@/features/account/ConfirmItsYou";
 import { LOCAL_MS } from "@/lib/demoTiming";
 
 import { Criteria, issueOverlaps } from "./Criteria";
-import { ScopeList, accPill, asSentence, capVerb, daysUntil, inline, legalBasisText, sampleAccreditation, useAsksHidden } from "./shared";
+import { OWNER_ACCEPTS, SCOPE_RECORDED, ScopeList, accPill, asSentence, capVerb, daysUntil, inline, legalBasisText, sampleAccreditation, useAsksHidden } from "./shared";
 
 /**
  * SCR-ACC-02 — Approve an accreditation. FLOW-ACC-01 step 2; FLOW-ACC-02
@@ -94,6 +95,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
      their identity first, whatever the door (developers' phase only). */
   const gate = useIdentityGate("approve this accreditation", "Nothing has been approved.");
   const router = useRouter();
+  const bicma = useBicma();
   const { accreditations, organizations, people, harness, currentPerson, personById, decideAccreditation, withdrawApproval, hydrated } =
     useDemo();
   const forced = useScreenState("SCR-ACC-02", [
@@ -408,7 +410,11 @@ export function ApproveAccreditationView({ id }: { id: string }) {
               </h2>
               <ScopeList capability={acc.capability} ask={acc.ask} issue={acc.issue} observed={acc.observed?.ask} />
               {acc.capability === "verifier" ? (
-                <p className="m-0 text-[13px] text-muted">Anything else will be refused before it reaches anyone.</p>
+                <p className="m-0 text-[13px] text-muted">
+                  {bicma
+                    ? `${SCOPE_RECORDED} The exact request it sends people is reviewed with NDI outside the system.`
+                    : "Anything else will be refused before it reaches anyone."}
+                </p>
               ) : null}
               {overlaps.map((o) => (
                 <p key={o.type} className="m-0 flex items-start gap-2 text-[13px] text-muted">
@@ -424,7 +430,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
                 {acc.capability === "verifier"
                   ? acc.observed.ask.map((a) => inline(a.item)).join(", ")
                   : acc.observed.issue.map((t) => t.name).join(", ")}
-                . After {formatDate(ENFORCEMENT_DATE)}, anything not approved is refused.
+                .{bicma ? "" : ` After ${formatDate(ENFORCEMENT_DATE)}, anything not approved is refused.`}
               </p>
             ) : null}
             <DetailList
@@ -475,6 +481,9 @@ export function ApproveAccreditationView({ id }: { id: string }) {
                 ? `Approving adds ${acc.orgName} to NDI's public list of trusted organisations.`
                 : `Once accepted, ${acc.orgName} is added to NDI's public list of trusted organisations.`}
             </p>
+            {bicma && acc.door === "RECOGNITION" && (proposedHere || acc.state === "PENDING_ACCEPTANCE") ? (
+              <p className="m-0 max-w-[66ch] text-[13px] leading-[1.6] text-muted">{OWNER_ACCEPTS(acc.orgName)}</p>
+            ) : null}
           </div>
         </Panel>
 

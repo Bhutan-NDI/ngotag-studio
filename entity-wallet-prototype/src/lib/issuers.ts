@@ -14,6 +14,10 @@ export type CardTint = "mint" | "sand" | "rose" | "sky" | "lilac" | "slate";
 export interface IssuerLook {
   short: string;
   tint: CardTint;
+  /** Colours for the seal, where the issuer's own differ from the card's ink. */
+  seal?: { ring: string; ink: string };
+  /** The format its credentials are in, when it isn't the card's default. */
+  format?: string;
 }
 
 const LOOKS: Record<string, IssuerLook> = {
@@ -23,6 +27,14 @@ const LOOKS: Record<string, IssuerLook> = {
   "Road Safety & Transport Authority": { short: "RSTA", tint: "sky" },
   "Royal Insurance Corporation of Bhutan": { short: "RICB", tint: "lilac" },
   "Department of Labour": { short: "DoL", tint: "slate" },
+  /* The first release's only authority. Its colours, not its emblem: a
+     yellow ring with its initials in red. SD-JWT VC per ADR-003. */
+  "Bhutan InfoComm and Media Authority": {
+    short: "BICMA",
+    tint: "sand",
+    seal: { ring: "#d98a00", ink: "#b3261e" },
+    format: "SD-JWT VC",
+  },
   "Bhutan NDI": { short: "NDI", tint: "mint" },
   "Partner Bank": { short: "PB", tint: "sky" },
 };

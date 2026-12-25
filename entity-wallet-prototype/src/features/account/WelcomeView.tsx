@@ -1,5 +1,7 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
+import type { PersonaId } from "@/lib/demoData";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -58,6 +60,8 @@ export function WelcomeView() {
     "offline",
   ]);
 
+  const bicma = useBicma();
+  const { relations } = useDemo();
   const account = signup?.stage === "done" ? signup : null;
   const memberships = account?.memberships ?? [];
   const rows = memberships
@@ -102,7 +106,8 @@ export function WelcomeView() {
        for an organisation: the owner of Pelden Trading is Dorji. The real
        product would carry the account itself into the console. */
     setActiveOrg(orgId);
-    setPersona("dorji");
+    const owner = bicma ? relations.find((r) => r.orgId === orgId && r.isRootAuthority)?.personId : null;
+    setPersona((owner as PersonaId | null | undefined) ?? "dorji");
     router.push("/dashboard");
   };
 

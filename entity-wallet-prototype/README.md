@@ -81,6 +81,10 @@ clearing agent invited and appointed delegate. The company's first day
 is genuinely empty: nobody but its owner is a member until someone is
 invited.
 
+**Presenting to BICMA or GovTech? Read [`docs/presenting-to-bicma.md`](docs/presenting-to-bicma.md)** —
+the first release with BICMA as the one authority, then an optional look at licences, which go live later.
+Press **BICMA presentation** at the bottom of any screen.
+
 **Presenting it? Read [`docs/running-the-demo.md`](docs/running-the-demo.md)** —
 what is built, the act-by-act script, the Gate 2 flow walks, and what to say
 when someone asks whether any of it is real.

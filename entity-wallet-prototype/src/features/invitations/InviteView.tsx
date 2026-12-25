@@ -15,10 +15,14 @@ import { SimulatedAction, SimulatedStep } from "@/components/ui/SimulatedStep";
 import { useReveal } from "@/components/ui/useReveal";
 import { FIELD_BLOCK_CLASS, FIELD_CLASS, LABEL_CLASS } from "@/components/ui/formStyles";
 import { Icon } from "@/components/ui/icons";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { kindTitle } from "@/features/designation/shared";
 import { INVITATION_DAYS } from "@/lib/deployment";
-import { roleIn, shortOrgName } from "@/lib/demoData";
+import { BICMA_PROPOSAL, licenceName } from "@/lib/bicma";
+import { LICENCE_KINDS, roleIn, shortOrgName, type OrgKind } from "@/lib/demoData";
 import { mailboxOf } from "@/lib/demoMail";
 import { useDemo } from "@/lib/demoStore";
+import { useBicma } from "@/lib/useBicma";
 
 import { useIdentityGate } from "@/features/account/ConfirmItsYou";
 import { LOCAL_MS } from "@/lib/demoTiming";
@@ -74,6 +78,13 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
   const [legalIdentity, setLegalIdentity] = useState("");
   const [purpose, setPurpose] = useState<"foundational" | "business">("foundational");
   const [purposeDetail, setPurposeDetail] = useState("");
+  /* The BICMA world: a foundational issuer is proposed with what it will
+     confirm and the law behind it, because that is what the second
+     administrator approves (FLOW-ORG-02 Kind N). */
+  const bicma = useBicma();
+  const [entityTypes, setEntityTypes] = useState<OrgKind[]>([]);
+  const [legalBasis, setLegalBasis] = useState("");
+  const [legalRef, setLegalRef] = useState("");
   /* ADR-001 Amendment 1: an administrator confirms it's them before sending
      an agency invitation (developers' phase only). */
   const gate = useIdentityGate("send this invitation", "Your invitation hasn't been sent.");
@@ -134,7 +145,10 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
 
   const valid =
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
-    (kind === "M" || (legalName.trim() !== "" && legalIdentity.trim() !== ""));
+    (kind === "M" ||
+      (legalName.trim() !== "" &&
+        legalIdentity.trim() !== "" &&
+        (!bicma || (entityTypes.length > 0 && legalBasis.trim() !== "" && legalRef.trim() !== ""))));
 
   const send = () => {
     if (!valid) {
@@ -147,7 +161,11 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
         setError(null);
       } else {
         setEmailError(null);
-        setError("Enter the organisation's name and legal identity.");
+        setError(
+          bicma
+            ? "Enter the authority's name and legal identity, choose what it will confirm, and give the legal basis and your reference."
+            : "Enter the organisation's name and legal identity.",
+        );
       }
       return;
     }
@@ -183,6 +201,7 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
               ? "Foundational issuer — issues the credential that constitutes the organisations it registers."
               : "Register as an ordinary business."),
           needsSecondApproval,
+          ...(bicma ? { designation: { entityTypes, legalBasis: legalBasis.trim(), legalRef: legalRef.trim() } } : {}),
         });
         /* E12: nobody to give the second approval (P7). */
         if (!proposed.ok) {
@@ -199,7 +218,7 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
       <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5">
         <PageHeader
           crumbs={[{ label: kind === "M" ? "Members" : "Invitations", href: back }, { label: "Invite" }]}
-          title={kind === "M" ? `Invite someone to ${orgName}` : "Bring an organisation onto the platform"}
+          title={kind === "M" ? `Invite someone to ${orgName}` : bicma ? "Propose a foundational issuer" : "Bring an organisation onto the platform"}
         />
 
         {shownSent ? (
@@ -271,9 +290,34 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
                   </p>
                 ) : null}
 
+                {bicma && kind === "O" ? (
+                  <SimulatedStep
+                    standsFor="having BICMA's details in front of you"
+                    action={
+                      <SimulatedAction
+                        onClick={() => {
+                          setEmail(BICMA_PROPOSAL.email);
+                          setLegalName(BICMA_PROPOSAL.legalName);
+                          setLegalIdentity(BICMA_PROPOSAL.legalIdentity);
+                          setPurposeDetail(BICMA_PROPOSAL.purpose);
+                          setEntityTypes(BICMA_PROPOSAL.entityTypes);
+                          setLegalBasis(BICMA_PROPOSAL.legalBasis);
+                          setLegalRef(BICMA_PROPOSAL.legalRef);
+                          setError(null);
+                          setEmailError(null);
+                        }}
+                      >
+                        Fill in BICMA&rsquo;s details
+                      </SimulatedAction>
+                    }
+                  >
+                    The official and their address are fictional.
+                  </SimulatedStep>
+                ) : null}
+
                 <div className={FIELD_BLOCK_CLASS}>
                   <label htmlFor="invite-email" className={LABEL_CLASS}>
-                    Their email address
+                    {bicma ? "The official who will accept — their email address" : "Their email address"}
                   </label>
                   <input
                     id="invite-email"
@@ -286,7 +330,7 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
                       setEmailError(null);
                       setOfferMembers(false);
                     }}
-                    placeholder={kind === "M" ? "sangay.choden@peldentrading.bt" : "registrar@csoa.gov.bt"}
+                    placeholder={kind === "M" ? "sangay.choden@peldentrading.bt" : bicma ? "name@authority.example" : "registrar@csoa.gov.bt"}
                     disabled={loading}
                     aria-invalid={shownEmailError ? true : undefined}
                     aria-describedby={shownEmailError ? "invite-email-error" : undefined}
@@ -341,7 +385,7 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
                         className={`${FIELD_CLASS} h-12`}
                         value={legalName}
                         onChange={(e) => setLegalName(e.target.value)}
-                        placeholder="Civil Society Organisations Authority"
+                        placeholder={bicma ? "Its name in law" : "Civil Society Organisations Authority"}
                         disabled={loading}
                       />
                     </label>
@@ -351,10 +395,47 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
                         className={`${FIELD_CLASS} h-12`}
                         value={legalIdentity}
                         onChange={(e) => setLegalIdentity(e.target.value)}
-                        placeholder="Statutory authority that registers civil society organisations"
+                        placeholder={bicma ? "Statutory authority under…" : "Statutory authority that registers civil society organisations"}
                         disabled={loading}
                       />
                     </label>
+                    {bicma ? (
+                      <>
+                        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+                          <legend className={`${LABEL_CLASS} mb-2 p-0`}>What it will confirm</legend>
+                          {LICENCE_KINDS.map((k) => (
+                            <Checkbox
+                              key={k}
+                              checked={entityTypes.includes(k)}
+                              onChange={(on) => setEntityTypes((t) => (on ? LICENCE_KINDS.filter((x) => t.includes(x) || x === k) : t.filter((x) => x !== k)))}
+                              label={kindTitle(k)}
+                              description={`Issues the ${licenceName(k)}`}
+                            />
+                          ))}
+                        </fieldset>
+                        <label className={FIELD_BLOCK_CLASS}>
+                          <span className={LABEL_CLASS}>Legal basis</span>
+                          <textarea
+                            className={`${FIELD_CLASS} resize-y py-3`}
+                            rows={2}
+                            value={legalBasis}
+                            onChange={(e) => setLegalBasis(e.target.value)}
+                            placeholder="The law that makes it the authority for these licences"
+                            disabled={loading}
+                          />
+                        </label>
+                        <label className={FIELD_BLOCK_CLASS}>
+                          <span className={LABEL_CLASS}>Your reference</span>
+                          <input
+                            className={`${FIELD_CLASS} h-12 font-mono`}
+                            value={legalRef}
+                            onChange={(e) => setLegalRef(e.target.value)}
+                            placeholder="NDI/DSG/2027/001"
+                            disabled={loading}
+                          />
+                        </label>
+                      </>
+                    ) : (
                     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
                       <legend className={`${LABEL_CLASS} p-0`}>What it is being brought on for</legend>
                       <label className="flex cursor-pointer items-start gap-3 rounded-[12px] border border-grid px-3.5 py-3">
@@ -401,14 +482,19 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
                         </span>
                       </label>
                     </fieldset>
+                    )}
                     <label className={FIELD_BLOCK_CLASS}>
-                      <span className={LABEL_CLASS}>What it will issue — for the approver</span>
+                      <span className={LABEL_CLASS}>{bicma ? "A note for the second administrator" : "What it will issue — for the approver"}</span>
                       <textarea
                         className={`${FIELD_CLASS} resize-y py-3`}
                         rows={3}
                         value={purposeDetail}
                         onChange={(e) => setPurposeDetail(e.target.value)}
-                        placeholder="Foundational issuer for civil society organisations — lets CSOs register on the platform, which today they cannot."
+                        placeholder={
+                          bicma
+                            ? "Why this authority, and why now"
+                            : "Foundational issuer for civil society organisations — lets CSOs register on the platform, which today they cannot."
+                        }
                         disabled={loading}
                       />
                     </label>

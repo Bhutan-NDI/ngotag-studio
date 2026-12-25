@@ -1,4 +1,4 @@
-import type { OrgKind } from "@/lib/demoData";
+import { LICENCE_KINDS, type OrgKind } from "@/lib/demoData";
 
 /**
  * The entity types, the authority that registers each, and what that
@@ -69,7 +69,38 @@ export const ORG_KINDS: OrgKindInfo[] = [
   },
 ];
 
+/**
+ * The two licence types of the first release, where BICMA is the only
+ * authority (docs#38). A list of their own: the BICMA world offers these
+ * and nothing else, and no other world offers them. The number's shape is a
+ * sample until BICMA confirms it.
+ */
+export const LICENCE_KIND_INFO: OrgKindInfo[] = [
+  {
+    value: "isp",
+    label: "Internet service provider (ISP)",
+    authority: "Bhutan InfoComm and Media Authority",
+    identifierLabel: "ISP licence number",
+    format: "BICMA/ISP, the year of issue and two digits",
+    example: "BICMA/ISP/2024/07",
+    pattern: /^BICMA\/ISP\/\d{4}\/\d{2}$/,
+  },
+  {
+    value: "cable_operator",
+    label: "Cable television operator",
+    authority: "Bhutan InfoComm and Media Authority",
+    identifierLabel: "Cable television licence number",
+    format: "BICMA/CTV, the year of issue and three digits",
+    example: "BICMA/CTV/2026/112",
+    pattern: /^BICMA\/CTV\/\d{4}\/\d{3}$/,
+  },
+];
+
+/** The types a person chooses from, by world. */
+export const kindsFor = (bicma: boolean) => (bicma ? LICENCE_KIND_INFO : ORG_KINDS);
+export { LICENCE_KINDS };
+
 /* Falls back to the company — the demo's story — by name, not by position,
    now that the list no longer starts with it. */
 export const kindOf = (value: OrgKind | undefined) =>
-  ORG_KINDS.find((k) => k.value === value) ?? ORG_KINDS.find((k) => k.value === "company")!;
+  [...ORG_KINDS, ...LICENCE_KIND_INFO].find((k) => k.value === value) ?? ORG_KINDS.find((k) => k.value === "company")!;

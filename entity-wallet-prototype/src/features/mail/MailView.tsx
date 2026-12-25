@@ -1,5 +1,6 @@
 "use client";
 
+import { kindsInWords } from "@/features/designation/shared";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -173,11 +174,15 @@ function Inbox({ mail }: { mail: MailMessage | null }) {
 
 function Message({ mail }: { mail: MailMessage }) {
   const router = useRouter();
+  /* An authority's official, invited to register it (FLOW-ONB-02 Kind O). */
+  const authority = mail.kind === "invite" ? (mail.invitation.designation ?? null) : null;
   const subject =
     mail.kind === "verify"
       ? "Confirm your email address for Bhutan NDI Entity Wallet"
       : mail.kind === "authority"
         ? `${shortOrgName(mail.orgName)} wants to give you authority to act for it`
+        : authority
+          ? `${mail.orgName}: register as the authority for your licences on Bhutan NDI`
         : `${mail.inviter?.name ?? "Someone"} invited you to ${mail.orgName} on Bhutan NDI Entity Wallet`;
   const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
@@ -249,6 +254,10 @@ function Message({ mail }: { mail: MailMessage }) {
                 <>
                   <span style={GRADIENT_TEXT}>{shortOrgName(mail.orgName)}</span> wants to give you authority to act for it
                 </>
+              ) : authority ? (
+                <>
+                  You&rsquo;re invited to register <span style={GRADIENT_TEXT}>{mail.orgName}</span>
+                </>
               ) : (
                 <>
                   You&rsquo;re invited to <span style={GRADIENT_TEXT}>{mail.orgName}</span>
@@ -264,6 +273,8 @@ function Message({ mail }: { mail: MailMessage }) {
                 </>
               ) : mail.kind === "authority" ? (
                 <>You collect it in your own Bhutan NDI app. You don&rsquo;t need an account, and you don&rsquo;t join {shortOrgName(mail.orgName)}.</>
+              ) : authority ? (
+                <>Bhutan NDI is asking {mail.orgName} to be the authority that confirms {kindsInWords(authority.entityTypes)}.</>
               ) : (
                 <>Join your colleagues on the Bhutan NDI Entity Wallet, where {shortOrgName(mail.orgName)} keeps and shares its credentials.</>
               )}
@@ -385,6 +396,34 @@ function Message({ mail }: { mail: MailMessage }) {
                   Only the person this was meant for can collect it: their citizen ID has to match the one {shortOrgName(mail.orgName)} entered.
                   {mail.grant.claimExpiresAt ? ` The link works until ${formatDate(mail.grant.claimExpiresAt)}.` : ""} Not expecting it? Ignore it —
                   nothing happens unless you collect it.
+                </p>
+              </>
+            ) : authority ? (
+              <>
+                <dl className="m-0 overflow-hidden rounded-2xl" style={{ border: "1px solid #dcebe4", background: "linear-gradient(135deg, #f3fbf7 0%, #eef5f4 100%)" }}>
+                  {[
+                    ["You would confirm", kindsInWords(authority.entityTypes)],
+                    ["Legal basis", authority.legalBasis],
+                    ["Reference", authority.legalRef],
+                  ].map(([term, value], i) => (
+                    <div key={term} className="px-4 py-3" style={i > 0 ? { borderTop: "1px solid #dcebe4" } : undefined}>
+                      <dt className="text-[12.5px]" style={{ color: MUTED }}>
+                        {term}
+                      </dt>
+                      <dd className="m-0 mt-0.5 text-[14.5px] font-medium leading-[1.5]" style={{ color: INK }}>
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="m-0">
+                  Accepting lets you register {mail.orgName} yourself. Nothing is issued, and nobody is asked anything in its name, until
+                  you have read and adopted what they will be asked.
+                </p>
+                <MailButton onClick={() => router.push(`/invitation/${mail.invitation.id}`)}>View the invitation</MailButton>
+                <p className="text-[13px] leading-[1.6]" style={{ color: MUTED }}>
+                  You accept with one scan of your Bhutan NDI Wallet. This invitation expires in {INVITATION_DAYS.O} days. Not
+                  expecting it? Ignore it — nothing happens unless you accept.
                 </p>
               </>
             ) : (

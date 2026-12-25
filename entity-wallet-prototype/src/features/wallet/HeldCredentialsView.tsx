@@ -1,5 +1,7 @@
 "use client";
 
+import { fieldValue } from "@/features/bicma/LicenceRequestsView";
+import { useBicma } from "@/lib/useBicma";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -64,6 +66,7 @@ type Face = "live" | "loading" | "error" | "offline" | "empty";
 
 export function HeldCredentialsView() {
   const router = useRouter();
+  const bicma = useBicma();
   const { heldCredentials, activeOrgId, organizations, credentialRequests, offers, refusedOffers, offerings, personById, mayOperate } = useDemo();
   const orgName = organizations.find((o) => o.id === activeOrgId)?.name.replace(/ Pvt\. Ltd\.$/, "") ?? "The organisation";
   const [tab, setTab] = useState<"credentials" | "activity">("credentials");
@@ -90,7 +93,7 @@ export function HeldCredentialsView() {
            it opens handles someone without credential:receive itself (E2):
            the list shows, and Ask is replaced by the reason and who can
            change it. Hiding the way in would hide that answer too. */
-        mayOperate(activeOrgId, "credential:list") || face !== "live" ? (
+        bicma ? undefined : mayOperate(activeOrgId, "credential:list") || face !== "live" ? (
           <GradientButton onClick={() => router.push("/wallet/get")} disabled={face === "offline"}>
             <Icon name="credentials" size={16} strokeWidth={2} />
             Get another credential
@@ -211,13 +214,13 @@ export function HeldCredentialsView() {
                 type={foundational.type}
                 issuer={foundational.issuer}
                 status={foundational.status}
-                foundational
+                foundational={!bicma}
                 size="lg"
               />
               <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex flex-col gap-0.5">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">Root of trust</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">{bicma ? "What it was verified with" : "Root of trust"}</p>
                     <p className="text-[12.5px] leading-[1.5] text-faint">
                       Issued by {foundational.issuer} · received {formatDate(foundational.receivedAt)}
                     </p>
@@ -225,11 +228,21 @@ export function HeldCredentialsView() {
                   <StatusPill status={foundational.status} />
                 </div>
                 <p className="max-w-[62ch] text-[13px] leading-[1.6] text-muted">
-                  Everything else the entity holds, and every authority it has delegated, traces back
-                  to this. If it lapses, nothing below it verifies anywhere.
+                  {bicma
+                    ? "Share it from here when someone needs to check it. Each field can be shared on its own."
+                    : "Everything else the entity holds, and every authority it has delegated, traces back to this. If it lapses, nothing below it verifies anywhere."}
                 </p>
+                {foundational.status === "suspended" ? (
+                  <p role="status" className="m-0 rounded-[12px] border px-4 py-3 text-[13px] leading-[1.6] text-body" style={{ borderColor: "var(--ndi-warning)" }}>
+                    {foundational.issuer} has suspended this licence. Anyone you share it with sees that. Contact them to have it
+                    reinstated; the credential then works again as it is.
+                  </p>
+                ) : null}
                 <dl className="m-0 grid gap-x-6 gap-y-2 min-[641px]:grid-cols-2">
-                  {[...attributeRows(foundational, offerings), { term: "Valid", value: validity(foundational) }].map((row) => (
+                  {(bicma
+                    ? attributeRows(foundational, offerings).map((r) => ({ ...r, value: fieldValue(r.value) }))
+                    : [...attributeRows(foundational, offerings), { term: "Valid", value: validity(foundational) }]
+                  ).map((row) => (
                     <div key={row.term} className="flex flex-col gap-0.5">
                       <dt className="text-[12px] text-faint">{row.term}</dt>
                       <dd className="m-0 text-[13px] text-body">{row.value}</dd>
@@ -299,7 +312,7 @@ export function HeldCredentialsView() {
             <EmptyState
               icon="credentials"
               title={variant === "empty" ? "The wallet is empty" : "Nothing else held yet"}
-              message="Ask an office for one, or accept one you're sent, and it shows here."
+              message={bicma ? "More licences and permits show here as their authorities join." : "Ask an office for one, or accept one you're sent, and it shows here."}
             />
           </Panel>
         )}

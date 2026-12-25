@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 
 import { useScreenState } from "@/components/demo/screenState";
@@ -33,7 +34,8 @@ import { useDemo } from "@/lib/demoStore";
  * accreditations beside it.
  */
 export function OrganisationsAdminView() {
-  const { organizations, accreditations } = useDemo();
+  const bicma = useBicma();
+  const { organizations, accreditations, designations } = useDemo();
   const forced = useScreenState("SCR-ADM-02", ["default", "loading", "offline"]);
   const waiting = accreditations.filter((a) => ["PROPOSED", "SUBMITTED", "IN_REVIEW"].includes(a.state)).length;
 
@@ -74,10 +76,16 @@ export function OrganisationsAdminView() {
                       <span className="flex flex-wrap items-center gap-1.5">
                         <StatusPill status={o.capabilities.includes("issuer") ? "active" : "inactive"} label={o.capabilities.includes("issuer") ? "Issues" : "Doesn't issue"} />
                         <StatusPill status={o.capabilities.includes("verifier") ? "active" : "inactive"} label={o.capabilities.includes("verifier") ? "Verifies" : "Doesn't verify"} />
-                        <StatusPill
+                        {bicma && !o.capabilities.includes("holder") ? (
+                          /* An authority and a bank aren't verified by a licence, so "Not
+                             verified" would read as a fault. An authority shows where it stands. */
+                          designations.some((d) => d.orgId === o.id && d.state === "ACTIVE") ? <StatusPill status="verified" label="Designated" /> : null
+                        ) : (
+                          <StatusPill
                           status={o.capabilities.includes("holder") ? "verified" : "unverified"}
                           label={o.capabilities.includes("holder") ? "Verified" : "Not verified"}
                         />
+                        )}
                       </span>
                     </li>
                   );

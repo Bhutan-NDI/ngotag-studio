@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/ui/icons";
+import { BICMA_NAME, BICMA_ORG, BICMA_PROPOSAL } from "@/lib/bicma";
 import { draftFor, roleIn, type ActivationCheck, type AskedItem, type Designation, type OrgKind } from "@/lib/demoData";
 import { useDemo } from "@/lib/demoStore";
 
@@ -19,12 +20,18 @@ import { useDemo } from "@/lib/demoStore";
  */
 
 /** An entity type in running text — "sole proprietorships", "a company". */
-export const kindPlural = (k: OrgKind) =>
-  k === "company" ? "companies" : k === "sole_proprietorship" ? "sole proprietorships" : "partnerships";
-export const kindSingular = (k: OrgKind) =>
-  k === "company" ? "company" : k === "sole_proprietorship" ? "sole proprietorship" : "partnership";
-export const kindTitle = (k: OrgKind) =>
-  k === "company" ? "Companies" : k === "sole_proprietorship" ? "Sole proprietorships" : "Partnerships";
+const KIND_WORDS: Record<OrgKind, { plural: string; singular: string; title: string }> = {
+  company: { plural: "companies", singular: "company", title: "Companies" },
+  sole_proprietorship: { plural: "sole proprietorships", singular: "sole proprietorship", title: "Sole proprietorships" },
+  partnership: { plural: "partnerships", singular: "partnership", title: "Partnerships" },
+  isp: { plural: "Internet service providers", singular: "Internet service provider", title: "Internet service providers" },
+  cable_operator: { plural: "cable television operators", singular: "cable television operator", title: "Cable television operators" },
+};
+export const kindPlural = (k: OrgKind) => KIND_WORDS[k].plural;
+export const kindSingular = (k: OrgKind) => KIND_WORDS[k].singular;
+export const kindTitle = (k: OrgKind) => KIND_WORDS[k].title;
+/** "an Internet service provider", "a company". */
+export const aKind = (k: OrgKind) => `${/^[aeiou]/i.test(kindSingular(k)) ? "an" : "a"} ${kindSingular(k)}`;
 
 /** "sole proprietorships and partnerships" */
 export const kindsInWords = (kinds: OrgKind[]) => {
@@ -232,4 +239,15 @@ export const SAMPLE_DESIGNATION: Designation = {
   ndiAccess: null,
   ndiAccessChangedBy: null,
   ndiAccessChangedAt: null,
+};
+
+/** The same stand-in in the BICMA world, where no other authority exists. */
+export const BICMA_SAMPLE_DESIGNATION: Designation = {
+  ...SAMPLE_DESIGNATION,
+  orgId: BICMA_ORG,
+  orgName: BICMA_NAME,
+  kind: "N",
+  entityTypes: BICMA_PROPOSAL.entityTypes,
+  legalBasis: BICMA_PROPOSAL.legalBasis,
+  legalRef: BICMA_PROPOSAL.legalRef,
 };

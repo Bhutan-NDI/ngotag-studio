@@ -1,5 +1,6 @@
 "use client";
 
+import { BicmaDashboard } from "@/features/bicma/BicmaDashboard";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -61,6 +62,15 @@ export function DashboardView({ firstName }: { firstName?: string } = {}) {
      accepted an invitation. Their dashboard says what membership is. */
   const memberOnly =
     !isOwner && Boolean(roleIn(org, currentPerson)) && !relations.some((r) => r.personId === harness.persona && r.state === "ACTIVE");
+
+  /* The first release's own dashboards: what is next, for whoever this is. */
+  if (harness.release === "bicma") {
+    return (
+      <AppShell>
+        <BicmaDashboard name={name} />
+      </AppShell>
+    );
+  }
 
   /* NDI's own organisation — root's and the admins' console. */
   if (activeOrgId === NDI_ORG) {

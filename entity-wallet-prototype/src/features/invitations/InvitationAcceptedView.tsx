@@ -78,6 +78,8 @@ export function InvitationAcceptedView({ id }: { id: string }) {
       lead={
         kind === "A"
           ? "You administer the platform with the other administrators. Anything one of you proposes, another approves."
+          : inv?.designation
+            ? "Your account is confirmed with your Bhutan NDI Wallet. Registering the authority comes next, and you do it, not NDI."
           : "Membership lets you see the organisation. Authority to act for it, if you need it, is set up separately and you'll be asked to accept it."
       }
     >
@@ -200,6 +202,13 @@ export function InvitationAcceptedView({ id }: { id: string }) {
                 </li>
               ))}
             </ol>
+            {inv?.designation ? (
+              <GradientButton block disabled={forced === "offline"} onClick={() => router.push(`/invitation/${id}/register`)}>
+                Register the organisation
+                <Icon name="arrowRight" size={16} strokeWidth={2} />
+              </GradientButton>
+            ) : (
+            <>
             <GradientButton block disabled aria-describedby="flow5-note">
               Register the organisation
             </GradientButton>
@@ -207,6 +216,8 @@ export function InvitationAcceptedView({ id }: { id: string }) {
               Prototype: registering a new authority isn&rsquo;t walked here. Flow 5 shows a
               ministry already on the platform being designated — as Kinzang, open Designations.
             </p>
+            </>
+            )}
           </div>
         </>
       )}

@@ -1,5 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { SimulatedAction, SimulatedStep } from "@/components/ui/SimulatedStep";
+import { kindsInWords, scopePairs } from "@/features/designation/shared";
+import { mailboxOf } from "@/lib/demoMail";
+import { useBicma } from "@/lib/useBicma";
 import { useState } from "react";
 
 import { useScreenState } from "@/components/demo/screenState";
@@ -49,7 +54,7 @@ import { useIdentityGate } from "@/features/account/ConfirmItsYou";
  * says so instead of showing controls the store would refuse (E13).
  */
 export function AdminApprovalsView() {
-  const { orgInvitations, harness, personById, currentPerson, approveInvitation, refuseInvitation, withdrawInvitation } = useDemo();
+  const { orgInvitations, harness, personById, currentPerson, approveInvitation, refuseInvitation, withdrawInvitation, people } = useDemo();
 
   const forced = useScreenState("SCR-INV-02", [
     "default",
@@ -62,6 +67,9 @@ export function AdminApprovalsView() {
 
   const [confirming, setConfirming] = useState<{ id: string; action: "approve" | "refuse" } | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [approvedId, setApprovedId] = useState<string | null>(null);
+  const router = useRouter();
+  const bicma = useBicma();
   /* ADR-001 Amendment 1: the second administrator confirms it's them before
      approving (developers' phase only), beside the invitation they pressed. */
   const gate = useIdentityGate("approve this invitation", "Nothing has been approved.");
@@ -97,7 +105,7 @@ export function AdminApprovalsView() {
         <PageHeader crumbs={[{ label: "NDI administration" }, { label: "Approvals" }]} title="Approvals" />
         <p className="max-w-[68ch] text-[13.5px] leading-[1.65] text-muted">
           Designations and new administrators another administrator has proposed. Each one needs a
-          second person, so that no single account can bring a root of trust onto the platform or make
+          second person, so that no single account can bring {bicma ? "an authority" : "a root of trust"} onto the platform or make
           someone an administrator.
         </p>
 
@@ -106,6 +114,18 @@ export function AdminApprovalsView() {
             <Icon name="check" size={14} strokeWidth={2.4} />
             {done}
           </p>
+        ) : null}
+        {bicma && done && approvedId ? (
+          <SimulatedStep
+            standsFor="the invitation email"
+            action={
+              <SimulatedAction onClick={() => router.push(`/simulated/mail/${approvedId}`)}>
+                Open {mailboxOf(orgInvitations.find((i) => i.id === approvedId)?.email ?? "", people).name}&rsquo;s inbox
+              </SimulatedAction>
+            }
+          >
+            No email is sent in this prototype. The authority&rsquo;s official opens it from their own inbox.
+          </SimulatedStep>
         ) : null}
         {forced === "error" ? (
           <p role="alert" className="rounded-[12px] border px-4 py-3 text-[13px]" style={{ borderColor: "var(--text-danger)", color: "var(--text-danger)" }}>
@@ -156,6 +176,13 @@ export function AdminApprovalsView() {
                         : [
                             { label: "Legal identity", value: inv.legalIdentity ?? "—" },
                             { label: "Brought on for", value: inv.purpose ?? "—" },
+                            ...(inv.designation
+                              ? [
+                                  { label: "Would confirm", value: scopePairs(inv.designation.entityTypes) },
+                                  { label: "Legal basis", value: inv.designation.legalBasis },
+                                  { label: "Reference", value: inv.designation.legalRef, mono: true },
+                                ]
+                              : []),
                             { label: "Invitation to", value: inv.email },
                             { label: "Proposed by", value: `${personById(inv.invitedBy).name}, ${formatDate(inv.createdAt)}` },
                           ]
@@ -221,7 +248,9 @@ export function AdminApprovalsView() {
           lead={
             target?.kind === "A"
               ? `${target.email} will be able to administer the platform, including approving what other administrators propose.`
-              : "This organisation will be able to issue credentials that everyone on the platform trusts."
+              : target?.designation
+                ? `${target.legalName} will be the one authority that confirms ${kindsInWords(target.designation.entityTypes)}. Everyone on the platform trusts what it issues.`
+                : "This organisation will be able to issue credentials that everyone on the platform trusts."
           }
           consequences={[
             `The invitation goes to ${target?.email ?? "the named person"} now`,
@@ -234,6 +263,7 @@ export function AdminApprovalsView() {
           onConfirm={() => {
             if (!confirming) return;
             const result = approveInvitation(confirming.id);
+            setApprovedId(result.ok ? confirming.id : null);
             setDone(result.ok ? `Approved — the invitation to ${target?.email} has been sent.` : null);
             setConfirming(null);
           }}

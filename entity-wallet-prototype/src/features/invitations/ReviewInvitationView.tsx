@@ -1,5 +1,7 @@
 "use client";
 
+import { Facts } from "@/features/bicma/shared";
+import { scopePairs } from "@/features/designation/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -74,6 +76,7 @@ export function ReviewInvitationView({ id }: { id: string }) {
     personById,
     signup,
     acceptInvitation,
+    acceptAuthorityInvitation,
     declineInvitation,
     setUpMember,
     setSignupReturn,
@@ -133,6 +136,9 @@ export function ReviewInvitationView({ id }: { id: string }) {
         account?.email.toLowerCase() === inv.email.toLowerCase()),
   );
 
+  /* An authority's official (Kind O with a designation): accepting is one
+     scan with their wallet, which also makes their account (ADR-001). */
+  const authority = inv?.kind === "O" ? (inv.designation ?? null) : null;
   const natural: Face | "loading" = !hydrated
     ? "loading"
     : /* Unknown and expired render identically (UX-EW-01 §3.4): a link
@@ -155,6 +161,8 @@ export function ReviewInvitationView({ id }: { id: string }) {
                     ? "default"
                     : "wrong_person"
                   : "setup"
+                : authority
+                  ? "default"
                 : !account
                   ? "no_account"
                   : account.email.toLowerCase() !== inv.email.toLowerCase()
@@ -254,7 +262,11 @@ export function ReviewInvitationView({ id }: { id: string }) {
           You&rsquo;ve been <span className="ndi-wave-text">invited</span>
         </>
       }
-      lead="Read what it gives you before you accept. Joining an organisation lets you see it; acting for it is a separate step someone has to set up for you."
+      lead={
+        authority
+          ? "Read what it asks of you before you accept. Two NDI administrators have agreed to it; whether it goes ahead is now yours."
+          : "Read what it gives you before you accept. Joining an organisation lets you see it; acting for it is a separate step someone has to set up for you."
+      }
     >
       {face === "loading" ? (
         <>
@@ -287,12 +299,25 @@ export function ReviewInvitationView({ id }: { id: string }) {
               <p className="m-0 flex items-start gap-2.5 text-[13.5px] leading-[1.6] text-body">
                 <Icon name="close" size={14} strokeWidth={2.4} className="mt-[5px] flex-none" style={{ color: "var(--text-faint)" }} />
                 {inv?.kind === "O"
-                  ? inv.needsSecondApproval
+                  ? authority
+                    ? `Nothing is issued and nobody is asked anything in ${target}'s name yet. That waits until you have read and adopted it.`
+                    : inv.needsSecondApproval
                     ? `${target} won't be able to issue anything until NDI activates its designation.`
                     : `This doesn't confirm ${target} by itself — the register is still asked to confirm you represent it.`
                   : `This does not let you act for ${short}. If that's needed, they'll set it up separately.`}
               </p>
             </div>
+
+            {authority ? (
+              <Facts
+                rows={[
+                  { term: "You would confirm", value: scopePairs(authority.entityTypes) },
+                  { term: "Legal basis", value: authority.legalBasis },
+                  { term: "Reference", value: <span className="font-mono">{authority.legalRef}</span> },
+                  { term: "Approved by", value: inv?.approvedBy ? `${personById(inv.approvedBy).name}, a second NDI administrator` : "Bhutan NDI" },
+                ]}
+              />
+            ) : null}
 
             {inv?.expiresAt ? (
               <p className="m-0 flex items-center gap-2 text-[12.5px] text-faint">
@@ -371,7 +396,28 @@ export function ReviewInvitationView({ id }: { id: string }) {
               </>
             ) : null}
 
-            {face === "default" || face === "offline" ? (
+            {face === "default" && authority ? (
+              <div className="flex flex-col gap-3">
+                <p className="m-0 font-display text-[14.5px] font-semibold text-strong">Accept with your Bhutan NDI Wallet</p>
+                <IdentityScan
+                  cardVerb="Accept"
+                  verifiedName={answeredAs}
+                  onProved={() => undefined}
+                  onContinue={() => {
+                    if (acceptAuthorityInvitation(id).ok) router.push(`/invitation/${id}/accepted`);
+                    else setResult("revoked");
+                  }}
+                />
+                <HairlineButton
+                  onClick={() => {
+                    declineInvitation(id);
+                    setResult("declined");
+                  }}
+                >
+                  Decline
+                </HairlineButton>
+              </div>
+            ) : face === "default" || face === "offline" ? (
               <div className="flex flex-col gap-2.5">
                 {confirmingAccept ? (
                   <ConfirmItsYouStep
@@ -426,7 +472,7 @@ export function ReviewInvitationView({ id }: { id: string }) {
         />
       ) : null}
       {face === "already_accepted" ? (
-        <Outcome title="You've already accepted this invitation" body={`You're a member of ${short}.`}>
+        <Outcome title="You've already accepted this invitation" body={authority ? `The next step is registering ${target}.` : `You're a member of ${short}.`}>
           <GradientButton block onClick={() => router.push(`/invitation/${id}/accepted`)}>
             Go to {target}
           </GradientButton>

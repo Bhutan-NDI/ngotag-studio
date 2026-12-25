@@ -40,14 +40,14 @@ export function CredentialCard({
   issuer,
   status,
   foundational = false,
-  formats = ["W3C VC"],
+  formats: given,
   selected,
   size = "md",
   footer,
 }: {
   type: string;
   issuer: string;
-  status?: "active" | "expired" | "revoked" | "offered";
+  status?: "active" | "expired" | "revoked" | "suspended" | "offered";
   foundational?: boolean;
   formats?: string[];
   /** Present to draw the selection box (a card being chosen for a proof). */
@@ -59,8 +59,9 @@ export function CredentialCard({
      are invalid even when the patterns are identical. */
   const patternId = `cred-guilloche-${useId().replace(/:/g, "")}`;
   const look = issuerLook(issuer);
+  const formats = given ?? [look.format ?? "W3C VC"];
   const [from, to] = TINT[look.tint];
-  const settledBad = status === "expired" || status === "revoked";
+  const settledBad = status === "expired" || status === "revoked" || status === "suspended";
 
   return (
     <article
@@ -87,16 +88,16 @@ export function CredentialCard({
         <rect width="100%" height="100%" fill={`url(#${patternId})`} />
       </svg>
       <span aria-hidden="true" className="pointer-events-none absolute -right-[6%] top-1/2 -z-10 w-[46%] -translate-y-1/2 opacity-[0.12]">
-        <IssuerSeal short={look.short} />
+        <IssuerSeal short={look.short} seal={look.seal} />
       </span>
 
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           <p className="m-0 flex items-center gap-2 text-[11.5px] font-medium" style={{ color: "var(--cred-ink-muted)" }}>
             <span className="h-6 w-6 flex-none">
-              <IssuerSeal short={look.short} />
+              <IssuerSeal short={look.short} seal={look.seal} />
             </span>
-            <span className="truncate">{issuer}</span>
+            <span className="truncate">{look.seal ? look.short : issuer}</span>
           </p>
           <p
             className={`m-0 font-display font-semibold uppercase leading-[1.2] tracking-[0.02em] ${size === "lg" ? "text-[17px]" : "text-[15px]"}`}
@@ -104,7 +105,7 @@ export function CredentialCard({
             {type}
           </p>
         </div>
-        {foundational ? (
+        {foundational && !look.seal ? (
           <span
             className="inline-flex flex-none items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
             style={{ background: "var(--cred-chip)" }}
@@ -144,12 +145,12 @@ export function CredentialCard({
 }
 
 /** A round seal with the issuer's initials — stands in for its registry logo. */
-export function IssuerSeal({ short }: { short: string }) {
-  const fontSize = short.length > 3 ? 19 : 23;
+export function IssuerSeal({ short, seal }: { short: string; seal?: { ring: string; ink: string } }) {
+  const fontSize = short.length > 4 ? 14.5 : short.length > 3 ? 19 : 23;
   return (
     <svg viewBox="0 0 64 64" className="block h-full w-full" aria-hidden="true">
-      <circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" strokeWidth="2.5" />
-      <circle cx="32" cy="32" r="24.5" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2 2.6" />
+      <circle cx="32" cy="32" r="30" fill={seal ? "#fffaf0" : "none"} stroke={seal?.ring ?? "currentColor"} strokeWidth={seal ? 4 : 2.5} />
+      <circle cx="32" cy="32" r="24.5" fill="none" stroke={seal?.ring ?? "currentColor"} strokeWidth="1" strokeDasharray="2 2.6" />
       <text
         x="32"
         y="32"
@@ -157,7 +158,7 @@ export function IssuerSeal({ short }: { short: string }) {
         dominantBaseline="central"
         fontSize={fontSize}
         fontWeight={700}
-        fill="currentColor"
+        fill={seal?.ink ?? "currentColor"}
         style={{ fontFamily: "var(--font-display, inherit)", letterSpacing: "-0.02em" }}
       >
         {short}

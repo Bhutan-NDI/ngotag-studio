@@ -1,5 +1,6 @@
 "use client";
 
+import { isLicenceKind } from "@/lib/demoData";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -35,6 +36,14 @@ const TRY_THESE: Record<string, { number: string; shows: string }[]> = {
     { number: "BL-PARO-2011-0387", shows: "Yangchen Handicrafts — the ministry doesn't show Dorji" },
   ],
   partnership: [],
+  isp: [
+    { number: "BICMA/ISP/2024/07", shows: "Dungkar Broadband — BICMA's records show Sonam as the licence holder" },
+    { number: "BICMA/ISP/2023/11", shows: "Norling Net — its licence is suspended, so BICMA doesn't confirm it" },
+    { number: "BICMA/ISP/2022/03", shows: "Lhomen Connect — someone else holds this licence; worded the same" },
+  ],
+  cable_operator: [
+    { number: "BICMA/CTV/2026/112", shows: "Riksum Cable Service — BICMA's records show Tandin as the licence holder" },
+  ],
 };
 
 /**
@@ -84,6 +93,7 @@ export function RegistrationDetailsView() {
   const existing = orgOnboarding?.existingOrgId
     ? organizations.find((o) => o.id === orgOnboarding.existingOrgId)
     : undefined;
+  const licence = isLicenceKind(kind.value);
   const named = existing?.name ?? invitation?.legalName ?? null;
 
   const shapeOk = kind.pattern ? kind.pattern.test(value.trim()) : value.trim().length > 0;
@@ -139,11 +149,11 @@ export function RegistrationDetailsView() {
     <OnboardingShell current={1}>
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-[26px] font-semibold leading-[1.15] tracking-[-0.025em] text-strong">
-          {named ? `${named}'s registration` : "Its registration"}
+          {named ? `${named}'s registration` : licence ? "Your licence" : "Its registration"}
         </h1>
         <p className="max-w-[64ch] text-[13.5px] leading-[1.65] text-muted">
-          The {kind.authority} is asked about this registration, and whether its records show you as
-          someone who represents it.
+          The {kind.authority} is asked about this {licence ? "licence" : "registration"}, and whether its
+          records show you as {licence ? "the person who holds it" : "someone who represents it"}.
           {invitation?.legalName && !existing
             ? ` Your invitation names ${invitation.legalName}, but the invitation isn't the confirmation — the ${kind.authority} is.`
             : ""}
@@ -242,7 +252,7 @@ export function RegistrationDetailsView() {
 
       {TRY_THESE[kind.value]?.length ? (
         <SimulatedStep
-          standsFor="knowing your registration number"
+          standsFor={licence ? "knowing your licence number" : "knowing your registration number"}
           action={TRY_THESE[kind.value].map((t) => (
             <SimulatedAction
               key={t.number}

@@ -1,5 +1,8 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
+import { SampleNote } from "@/features/bicma/shared";
+import { isLicenceKind } from "@/lib/demoData";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -17,7 +20,7 @@ import { draftAsked, draftFor, isPlatformAdmin, openObjectionFor, type OrgKind }
 import { useDemo } from "@/lib/demoStore";
 import { ROUND_TRIP_MS } from "@/lib/demoTiming";
 
-import { kindPlural, kindSingular, kindTitle, kindsInWords, useAuthority } from "./shared";
+import { kindPlural, aKind, kindTitle, kindsInWords, useAuthority } from "./shared";
 
 /**
  * SCR-ADO-02 — Adopt for an entity type. FLOW-ORG-03 step 4: the
@@ -47,7 +50,10 @@ import { kindPlural, kindSingular, kindTitle, kindsInWords, useAuthority } from 
  */
 type Face = "live" | "default" | "loading" | "e1" | "e2" | "e3" | "e4" | "e7" | "success" | "offline" | "ndi_admin";
 
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export function AdoptView({ kind }: { kind: OrgKind }) {
+  const bicma = useBicma();
   const router = useRouter();
   const params = useSearchParams();
   const changing = params.get("change") === "1";
@@ -61,6 +67,7 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
 
   const { org, active: d, owner } = useAuthority();
   const draft = draftFor(kind);
+  const licence = isLicenceKind(kind);
   /* What is adopted is NDI's current draft — its revision, if it revised. */
   const asked = draftAsked(draftRevisions, d?.id, kind);
   /* A5 — an open objection against this type or the whole draft holds it. */
@@ -117,7 +124,9 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
                   ? `Version ${v} is now what people will be asked. Version ${v - 1} stays on record.`
                   : accessRemoved
                     ? `Adopted for ${kindPlural(kind)}.`
-                    : `${kindTitle(kind)} are now live.`}
+                    : bicma
+                      ? `Adopted for ${kindPlural(kind)}.`
+                      : `${kindTitle(kind)} are now live.`}
               </p>
               {/* Adopting is the authority's to do whatever NDI's access is, but
                   nothing goes live while that access is removed: NDI can't
@@ -125,8 +134,10 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
                   Saying "now live" then would be untrue. */}
               <p className="m-0 max-w-[64ch] text-[13.5px] leading-[1.6] text-muted">
                 {accessRemoved
-                  ? `It isn't live yet: you've removed NDI's access, so NDI can't ask people in your name. A ${kindSingular(kind)} can verify with ${name} once you restore it, from your authority console.`
-                  : `From now, a ${kindSingular(kind)} can verify with ${name}, and people are asked exactly what you read.`}
+                  ? `It isn't live yet: you've removed NDI's access, so NDI can't ask people in your name. ${cap(aKind(kind))} can verify with ${name} once you restore it, from your authority console.`
+                  : bicma
+                    ? `What ${aKind(kind)} is asked, and what its licence credential holds, are agreed in ${name}'s name. Issuing licences with them comes later in the first release.`
+                    : `From now, ${aKind(kind)} can verify with ${name}, and people are asked exactly what you read.`}
               </p>
               <div>
                 <GradientButton onClick={() => router.push("/authority")}>Go to your authority console</GradientButton>
@@ -160,9 +171,9 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
     face === "e1" || error === "E1"
       ? `Your designation doesn't cover ${kindPlural(kind)}. NDI would need to propose a new designation that does.`
       : face === "e2"
-        ? "That schema isn't published yet. It has to be published before it can be adopted."
+        ? "That credential isn't published yet. It has to be published before it can be adopted."
         : face === "e3"
-          ? "This schema belongs to another organisation. A foundational credential has to be published by the authority that issues it."
+          ? "This credential belongs to another organisation. A foundational credential has to be published by the authority that issues it."
           : held || error === "objection_open"
             ? `Your objection has gone to NDI. Adopting ${objection?.entityType === null && d ? kindsInWords(d.entityTypes) : kindPlural(kind)} is on hold until they revise the draft or you withdraw your objection.`
             : face === "e4"
@@ -221,6 +232,11 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
                 <span className="text-[13.5px] text-body">
                   {draft.credential}: {draft.contents.join(", ")}
                 </span>
+                {licence ? (
+                  <span className="text-[12.5px] leading-[1.55] text-muted">
+                    Each field can be shared on its own. It ends on the licence&rsquo;s own date, and you can suspend or revoke it.
+                  </span>
+                ) : null}
               </li>
               <li className="flex flex-col gap-1 rounded-[12px] border border-grid px-4 py-3">
                 <span className={LABEL_CLASS}>2 · What people will be asked</span>
@@ -238,9 +254,11 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
               These three things go together. You can stop any of them afterwards, separately.
             </p>
             <p className="m-0 text-[13px] leading-[1.6] text-muted">
-              If you change what people are asked, that&rsquo;s a new version. People already verified stay
-              verified, under the version that was in force at the time.
+              {licence
+                ? "What you adopt can't be edited afterwards. A change is a new version, adopted in its place; people already verified stay verified under the version in force at the time."
+                : "If you change what people are asked, that's a new version. People already verified stay verified, under the version that was in force at the time."}
             </p>
+            {licence ? <SampleNote /> : null}
             <div className="flex flex-wrap gap-2.5 border-t border-subtle pt-4">
               <GradientButton onClick={() => setConfirming(true)} disabled={!owner || busy || !d || held || ["e1", "e2", "e3", "e4", "e7"].includes(face)}>
                 {busy ? "Adopting…" : "Adopt"}
@@ -254,11 +272,11 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
           open={confirming}
           onClose={() => setConfirming(false)}
           title={changing ? `Adopt a new version for ${kindPlural(kind)}?` : `Adopt for ${kindPlural(kind)}?`}
-          lead={`From the moment you adopt this, businesses can verify with you as ${kindPlural(kind)}, and people will be asked exactly what you've just read.`}
+          lead={bicma ? `Your name goes on it. When issuing starts, later in the first release, ${kindPlural(kind)} will be asked exactly what you've just read.` : `From the moment you adopt this, businesses can verify with you as ${kindPlural(kind)}, and people will be asked exactly what you've just read.`}
           consequences={
             changing
               ? ["The new version governs every request from now", "The previous version is kept as the record of what was asked before"]
-              : ["It switches on now", "You can stop it, or NDI's access, at any time — separately"]
+              : [bicma ? "It is recorded in your name now" : "It switches on now", "You can stop it, or NDI's access, at any time — separately"]
           }
           confirmLabel="Adopt"
           onConfirm={adopt}

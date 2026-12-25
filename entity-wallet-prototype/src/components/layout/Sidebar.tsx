@@ -1,5 +1,6 @@
 "use client";
 
+import { BANK_ORG, BICMA_ORG } from "@/lib/bicma";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -280,6 +281,41 @@ const PRIMARY: NavItem[] = [
   { label: "Developer settings", icon: "key", href: "/developers-setting", ndi: "only" },
 ];
 
+/**
+ * The first release's menus (lib/bicma.ts). Written out per organisation
+ * rather than filtered from the list above: each has three or four things to
+ * do, and nothing outside the release may show.
+ */
+const BICMA_NDI: NavItem[] = [
+  { label: "Dashboard", icon: "dashboard", href: "/dashboard" },
+  { label: "Invitations", icon: "mail", href: "/admin/invitations" },
+  { label: "Approvals", icon: "userCheck", href: "/admin/approvals" },
+  { label: "Designations", icon: "shieldCheck", href: "/admin/designations" },
+  { label: "Accreditations", icon: "certificate", href: "/admin/accreditations" },
+  { label: "Requests log", icon: "fileText", href: "/admin/requests-log" },
+  { label: "Organisations", icon: "building", href: "/admin/organisations" },
+  { label: "Platform admins", icon: "users", href: "/admin/team" },
+];
+const BICMA_AUTHORITY: NavItem[] = [
+  { label: "Dashboard", icon: "dashboard", href: "/dashboard" },
+  { label: "Your authority", icon: "shieldCheck", href: "/authority" },
+  { label: "Licences", icon: "certificate", href: "/licences" },
+  { label: "Members", icon: "users", href: "/members" },
+];
+const BICMA_BANK: NavItem[] = [
+  { label: "Dashboard", icon: "dashboard", href: "/dashboard" },
+  { label: "Verify or issue", icon: "certificate", href: "/verify-or-issue" },
+  { label: "Check a licence", icon: "verify", href: "/verification/licence" },
+];
+const BICMA_LICENSEE: NavItem[] = [
+  { label: "Dashboard", icon: "dashboard", href: "/dashboard" },
+  { label: "Held credentials", icon: "credentials", href: "/wallet/credentials" },
+  { label: "Requests to share", icon: "send", href: "/wallet/licence-requests" },
+  { label: "My authority", icon: "lockRounded", href: "/wallet/authority" },
+];
+const bicmaNav = (orgId: string, admin: boolean): NavItem[] =>
+  admin || orgId === NDI_ORG ? BICMA_NDI : orgId === BICMA_ORG ? BICMA_AUTHORITY : orgId === BANK_ORG ? BICMA_BANK : BICMA_LICENSEE;
+
 const SECONDARY: NavItem[] = [
   { label: "GitHub Repository", icon: "github", href: "#", external: true },
   { label: "Documentation", icon: "fileText", href: "#", external: true },
@@ -380,7 +416,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         style={{ transform: open ? "translateX(0)" : undefined }}
       >
         <nav className="flex flex-col gap-0.5">
-          {visible(PRIMARY).map((item) => {
+          {(harness.release === "bicma" ? bicmaNav(activeOrgId, platformAdmin) : visible(PRIMARY)).map((item) => {
             if (item.children) {
               const isOpen = expanded === item.label;
               const holdsCurrent = groupHoldsPath(item);
@@ -447,7 +483,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         <div className="my-4 h-px bg-[var(--border-subtle)]" />
 
         <nav aria-label="Resources" className="flex flex-col gap-0.5">
-          {SECONDARY.map((item) => (
+          {(harness.release === "bicma" ? SECONDARY.filter((i) => i.label === "Support") : SECONDARY).map((item) => (
             <a
               key={item.label}
               href={item.href}

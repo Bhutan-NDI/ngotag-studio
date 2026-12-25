@@ -1,5 +1,8 @@
 "use client";
 
+import { SimulatedAction, SimulatedStep } from "@/components/ui/SimulatedStep";
+import { NEW_VERIFIER, observedOperators } from "@/lib/bicma";
+import { useBicma } from "@/lib/useBicma";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -17,7 +20,6 @@ import { formatDate } from "@/features/controllership/scopeModel";
 import {
   ENFORCEMENT_DATE,
   NDI_ORG,
-  OBSERVED_OPERATORS,
   accInProgress,
   isNamedAdmin,
   type AccCapability,
@@ -30,7 +32,7 @@ import { useIdentityGate } from "@/features/account/ConfirmItsYou";
 import { LOCAL_MS } from "@/lib/demoTiming";
 
 import { issueOverlaps } from "./Criteria";
-import { IssueTypesEditor, ItemChooser, LegalBasisFields, inline, sameItem, scopeSentence, useAsksHidden } from "./shared";
+import { IssueTypesEditor, ItemChooser, LegalBasisFields, OWNER_ACCEPTS, inline, sameItem, scopeSentence, useAsksHidden } from "./shared";
 
 /**
  * SCR-ACC-01 — Propose an accreditation. FLOW-ACC-01 step 1.
@@ -102,6 +104,7 @@ interface Draft {
 
 export function ProposeAccreditationView() {
   const router = useRouter();
+  const bicma = useBicma();
   const { organizations, accreditations, people, currentPerson, harness, proposeAccreditation, hydrated } = useDemo();
   const forced = useScreenState("SCR-ACC-01", [
     "live",
@@ -148,7 +151,7 @@ export function ProposeAccreditationView() {
 
   /* The forced faces fill the form so each can be reviewed without typing. */
   const observedFor = (orgId: string, capability: AccCapability) =>
-    OBSERVED_OPERATORS.find((o) => o.orgId === orgId && o.capability === capability);
+    observedOperators(bicma).find((o) => o.orgId === orgId && o.capability === capability);
   const recognising = forced === "recognition" ? { orgId: "org-bob", capability: "verifier" as const } : recognise;
   useEffect(() => {
     if (recognising === undefined) return;
@@ -164,6 +167,8 @@ export function ProposeAccreditationView() {
           legalBasis: o.legalBasis ?? "",
           ask: o.ask,
           issue: o.issue,
+          /* So the presenter has one less thing to type (sample reference). */
+          ...(bicma ? { agreementRef: "NDI/AGR/2026/021" } : {}),
         }));
       return;
     }
@@ -382,7 +387,8 @@ export function ProposeAccreditationView() {
             {observed.capability === "verifier"
               ? observed.ask.map((a) => inline(a.item)).join(", ")
               : observed.issue.map((t) => t.name).join(", ")}
-            . Remove anything its purpose doesn&rsquo;t need — after {formatDate(ENFORCEMENT_DATE)} it will be refused.
+            . Remove anything its purpose doesn&rsquo;t need
+            {bicma ? ". The list is recorded with the approval; nothing is refused in the first release." : ` — after ${formatDate(ENFORCEMENT_DATE)} it will be refused.`}
           </p>
         ) : null}
 
@@ -398,6 +404,24 @@ export function ProposeAccreditationView() {
                 }
               }}
             >
+              {bicma && !isRecognition ? (
+                <SimulatedStep
+                  standsFor="having a new institution's details in front of you"
+                  action={
+                    <SimulatedAction
+                      onClick={() => {
+                        setDraft((d) => ({ ...d, ...NEW_VERIFIER, kind: "NEW", orgId: "", capability: "verifier", issue: [] }));
+                        setError(null);
+                        setOnPlatform(null);
+                      }}
+                    >
+                      Fill in a new institution
+                    </SimulatedAction>
+                  }
+                >
+                  A made-up lender that checks an Internet service provider&rsquo;s licence.
+                </SimulatedStep>
+              ) : null}
               {!isRecognition ? (
                 <div className={FIELD_BLOCK_CLASS}>
                   <span className={LABEL_CLASS}>Who</span>
@@ -623,7 +647,7 @@ export function ProposeAccreditationView() {
               <p className="m-0 text-[13.5px] leading-[1.6] text-body">
                 {draft.capability === "verifier" && asksHidden
                   ? `${orgName} will be able to verify people's credentials, for the purpose stated.`
-                  : scopeSentence(orgName, draft.capability, draft.ask, draft.issue)}
+                  : scopeSentence(orgName, draft.capability, draft.ask, draft.issue, bicma)}
               </p>
               {isRecognition && observed && draft.capability === "verifier" && !asksHidden ? (
                 <p className="m-0 text-[13px] leading-[1.6] text-muted">
@@ -639,6 +663,7 @@ export function ProposeAccreditationView() {
                 {/* Mid-sentence, so the placeholder goes lower case until a name is chosen. */}
                 Once accepted, {orgName === "The organisation" ? "the organisation" : orgName} is added to NDI&rsquo;s public list of trusted organisations.
               </p>
+              {bicma && isRecognition ? <p className="m-0 text-[13px] leading-[1.6] text-muted">{OWNER_ACCEPTS(orgName)}</p> : null}
               <p className="m-0 text-[13px] leading-[1.6] text-muted">
                 A different administrator has to approve this before anything happens.
               </p>

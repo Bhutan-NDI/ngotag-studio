@@ -1,5 +1,7 @@
 "use client";
 
+import { observedOperators } from "@/lib/bicma";
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -15,7 +17,6 @@ import { Icon } from "@/components/ui/icons";
 import { formatDate } from "@/features/controllership/scopeModel";
 import {
   ENFORCEMENT_DATE,
-  OBSERVED_OPERATORS,
   REMINDER_WORKING_DAYS,
   accInProgress,
   workingDaysSince,
@@ -53,6 +54,7 @@ import { accPill, capVerb, daysUntil, useAsksHidden } from "./shared";
 export function AccreditationsAdminView() {
   const asksHidden = useAsksHidden();
   const router = useRouter();
+  const bicma = useBicma();
   const { accreditations, organizations, personById, harness, hydrated } = useDemo();
   const forced = useScreenState("SCR-ACC-ADMIN", ["live", "loading", "empty", "offline"]);
 
@@ -68,7 +70,7 @@ export function AccreditationsAdminView() {
      what makes the list shrink to nothing by the enforcement date. */
   const recognise = empty
     ? []
-    : OBSERVED_OPERATORS.filter(
+    : observedOperators(bicma).filter(
         (o) => !accreditations.some((a) => a.orgId === o.orgId && a.capability === o.capability && accInProgress(a)),
       );
   const rest = empty
@@ -161,7 +163,9 @@ export function AccreditationsAdminView() {
           </Panel>
         </section>
 
-        <section aria-labelledby="acc-review" className="flex flex-col gap-3">
+        {/* The door where a business asks for itself (FLOW-ACC-02) isn't in
+            the first release. */}
+        {bicma ? null : <section aria-labelledby="acc-review" className="flex flex-col gap-3">
           <h2 id="acc-review" className="m-0 font-display text-[16px] font-semibold text-strong">
             Requests to review
           </h2>
@@ -185,15 +189,27 @@ export function AccreditationsAdminView() {
               </ul>
             )}
           </Panel>
-        </section>
+        </section>}
 
         <section aria-labelledby="acc-recognise" className="flex flex-col gap-3">
           <h2 id="acc-recognise" className="m-0 font-display text-[16px] font-semibold text-strong">
             Operating without approval
           </h2>
           <p className="m-0 max-w-[70ch] text-[13px] leading-[1.6] text-muted">
-            Organisations seen verifying or issuing before approvals were required. From{" "}
-            {formatDate(ENFORCEMENT_DATE)}, anything they do without an approval will be refused.
+            {bicma ? (
+              <>
+                Organisations seen verifying or issuing with no approval. Nothing they do is refused in the first release; approving
+                them now is what keeps them running once approvals are enforced.{" "}
+                <Link href="/admin/requests-log" className="ndi-plainlink font-medium text-accent">
+                  See the requests log
+                </Link>
+              </>
+            ) : (
+              <>
+                Organisations seen verifying or issuing before approvals were required. From {formatDate(ENFORCEMENT_DATE)}, anything
+                they do without an approval will be refused.
+              </>
+            )}
           </p>
           <Panel padded={false}>
             {recognise.length === 0 ? (

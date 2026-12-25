@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -42,6 +43,7 @@ import { daysLeft, dsgPill, kindsInWords } from "./shared";
  */
 export function DesignationsAdminView() {
   const router = useRouter();
+  const bicma = useBicma();
   const { designations, currentPerson, personById, hydrated } = useDemo();
   const forced = useScreenState("SCR-DSG-ADMIN", ["live", "loading", "empty", "offline"]);
 
@@ -104,16 +106,15 @@ export function DesignationsAdminView() {
           title="Designations"
           actions={
             isNamedAdmin(currentPerson) ? (
-              <GradientButton onClick={() => router.push("/admin/designations/new")} disabled={offline}>
+              <GradientButton onClick={() => router.push(bicma ? "/admin/invitations/new" : "/admin/designations/new")} disabled={offline}>
                 <Icon name="plus" size={15} strokeWidth={2.2} />
-                Propose a designation
+                {bicma ? "Propose a foundational issuer" : "Propose a designation"}
               </GradientButton>
             ) : undefined
           }
         />
         <p className="max-w-[70ch] text-[13.5px] leading-[1.65] text-muted">
-          Which authority confirms which kind of business. A designation makes an organisation the
-          root of trust for those businesses, so it takes two administrators, the organisation&rsquo;s
+          Which authority confirms which kind of {bicma ? "licence" : "business"}. {bicma ? "Its credentials are what everyone else relies on" : "A designation makes an organisation the root of trust for those businesses"}, so it takes two administrators, the organisation&rsquo;s
           own acceptance, and checks before it switches on — and even then nothing is live until the
           authority agrees what people will be asked.
         </p>
@@ -130,7 +131,9 @@ export function DesignationsAdminView() {
           </p>
         ) : null}
 
-        <section aria-labelledby="dsg-approve" className="flex flex-col gap-3">
+        {/* A new authority is proposed by invitation, so its approval is in
+            the approvals queue, not here (FLOW-ORG-02 Kind N). */}
+        {bicma ? null : <section aria-labelledby="dsg-approve" className="flex flex-col gap-3">
           <h2 id="dsg-approve" className="m-0 font-display text-[16px] font-semibold text-strong">
             Waiting for approval
           </h2>
@@ -150,9 +153,9 @@ export function DesignationsAdminView() {
               </ul>
             )}
           </Panel>
-        </section>
+        </section>}
 
-        {section("dsg-org", "Waiting for the organisation", withOrg, "Nothing is waiting for an organisation to accept.", (d, i) =>
+        {bicma ? null : section("dsg-org", "Waiting for the organisation", withOrg, "Nothing is waiting for an organisation to accept.", (d, i) =>
           row(d, `/admin/designations/${d.id}`, `Approved by ${d.approvedBy ? personById(d.approvedBy).name : "—"} · ${daysLeft(d.expiresAt)} days left to accept${reminder(d)}`, i),
         )}
 

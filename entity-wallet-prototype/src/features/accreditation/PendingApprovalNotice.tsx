@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 
 import { GradientButton } from "@/components/ui/GradientButton";
@@ -20,6 +21,7 @@ import { useDemo } from "@/lib/demoStore";
  * finds out by being refused (Journey I).
  */
 export function PendingApprovalNotice() {
+  const bicma = useBicma();
   const { accreditations, activeOrgId } = useDemo();
   const pending = accreditations.filter((a) => a.orgId === activeOrgId && a.state === "PENDING_ACCEPTANCE");
   if (!pending.length) return null;
@@ -34,7 +36,7 @@ export function PendingApprovalNotice() {
                 NDI has proposed approving {a.orgName.replace(/ (Pvt\. )?Ltd\.$/, "")} to{" "}
                 {a.capability === "verifier" ? "verify customers" : "issue credentials"}
                 {a.decidedAt ? `, approved on ${formatDate(a.decidedAt)}` : ""}.
-                {a.door === "RECOGNITION" ? ` Without it, what you already do stops on ${formatDate(ENFORCEMENT_DATE)}.` : ""}
+                {a.door === "RECOGNITION" && !bicma ? ` Without it, what you already do stops on ${formatDate(ENFORCEMENT_DATE)}.` : ""}
               </p>
             </div>
             <Link href={`/verify-or-issue/${a.id}`} className="flex-none">

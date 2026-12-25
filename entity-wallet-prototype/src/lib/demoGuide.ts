@@ -1,3 +1,4 @@
+import type { BicmaStage } from "./bicma";
 import type { PersonaId } from "./demoData";
 
 /**
@@ -46,6 +47,10 @@ export interface GuideStep {
   match?: string;
   /** Who to drive as when the guide brings you to this step. */
   persona?: PersonaId;
+  /** BICMA guide: how far the demo must have got for this step to have something to show. */
+  needs?: BicmaStage;
+  /** Only reached by doing the step before it. Next, pressed without doing it, passes over these together. */
+  continues?: boolean;
 }
 
 /**

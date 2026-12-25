@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,7 +19,7 @@ import { accInProgress, accSeenByOrg, accStopped, inOrg, roleIn, type AccCapabil
 import { useDemo } from "@/lib/demoStore";
 import { WALLET_HANDOFF_MS } from "@/lib/demoTiming";
 
-import { ScopeList, accPill, asSentence, capApproved, capVerb, inline, sampleAccreditation, useAsksHidden } from "./shared";
+import { SCOPE_RECORDED, ScopeList, accPill, asSentence, capApproved, capVerb, inline, sampleAccreditation, useAsksHidden } from "./shared";
 
 /**
  * SCR-ACC-04 — Approval status. FLOW-ACC-01 steps 8–11; FLOW-ACC-02 steps
@@ -134,7 +135,9 @@ export function ApprovalStatusView() {
   const isRoot = root?.personId === harness.persona;
   /* Only the Root of a verified holder is offered the way to ask
      (FLOW-ACC-02 P1, P2); anyone else is not shown it at all (E1). */
-  const canAsk = isRoot && Boolean(org?.capabilities.includes("holder"));
+  const bicma = useBicma();
+  /* Asking for oneself (FLOW-ACC-02) isn't in the first release. */
+  const canAsk = !bicma && isRoot && Boolean(org?.capabilities.includes("holder"));
   /* "Ask for more" (ACC-02/E3, AC-10): the Root of a business, against an
      ACTIVE approval with nothing else in progress for that capability — a
      replacement already on its way would be refused with E3. A forced face
@@ -399,6 +402,7 @@ export function ApprovalStatusView() {
                         {a.state === "ACTIVE" ? "" : a.door === "REQUEST" ? " — as you asked" : " — as proposed"}
                       </p>
                       <ScopeList capability={a.capability} ask={a.ask} issue={a.issue} />
+                      {bicma && a.capability === "verifier" ? <p className="m-0 text-[12.5px] leading-[1.55] text-muted">{SCOPE_RECORDED}</p> : null}
                     </div>
                   )}
                   {a.state === "ACTIVE" && a.publicIdentity ? (

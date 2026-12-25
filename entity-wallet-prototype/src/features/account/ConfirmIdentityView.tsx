@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -39,6 +40,7 @@ const pinned = (s: string): IdentityScanStage | null => (s === "live" ? null : (
  */
 export function SignUpConfirmIdentityView() {
   const router = useRouter();
+  const bicma = useBicma();
   const { signup, people, anchorSignup, hydrated } = useDemo();
   const forced = pinned(useScreenState("SCR-ONB-ID", STATES));
 
@@ -52,7 +54,7 @@ export function SignUpConfirmIdentityView() {
   /* Who the wallet answers as. The prototype has no phone: someone the story
      knows by that address, otherwise Dorji, who signs up in the story. */
   const answeredAs =
-    people.find((p) => p.email.toLowerCase() === signup?.email.toLowerCase())?.name ?? (signup?.name || "Dorji Wangchuk");
+    people.find((p) => p.email.toLowerCase() === signup?.email.toLowerCase())?.name ?? (signup?.name || (bicma ? "Sonam Dolkar" : "Dorji Wangchuk"));
 
   return (
     <AuthShell

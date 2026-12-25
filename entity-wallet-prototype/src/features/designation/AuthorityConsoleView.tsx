@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -61,6 +62,7 @@ type Face = "live" | "default" | "loading" | "empty" | "error" | "offline" | "su
 
 export function AuthorityConsoleView() {
   const router = useRouter();
+  const bicma = useBicma();
   const { adoptions, personById, setNdiAccess, setPrimaryDid, hydrated } = useDemo();
   const forced = useScreenState("SCR-DSG-05", ["live", "default", "loading", "empty", "error", "offline", "suspended", "no_permission"]) as Face;
 
@@ -237,6 +239,12 @@ export function AuthorityConsoleView() {
                   },
                   ...(d.acceptedAt ? [{ label: "Accepted", value: `${d.acceptedBy ? `${personById(d.acceptedBy).name}, ` : ""}${formatDate(d.acceptedAt)}` }] : []),
                   ...(d.activatedAt ? [{ label: "Switched on", value: formatDate(d.activatedAt) }] : []),
+                  ...(d.registryListing
+                    ? [
+                        { label: "Public identity", value: d.registryListing.did, mono: true },
+                        { label: "NDI Trust Registry", value: `Listed ${formatDate(d.registryListing.listedAt)}` },
+                      ]
+                    : []),
                 ]}
               />
 
@@ -276,13 +284,15 @@ export function AuthorityConsoleView() {
         {d.state === "ACTIVE" || d.state === "SUSPENDED" ? (
           <section aria-labelledby="ado-live" className="flex flex-col gap-3">
             <h2 id="ado-live" className="m-0 font-display text-[16px] font-semibold text-strong">
-              Live in your name
+              {bicma ? "Adopted in your name" : "Live in your name"}
             </h2>
             {face === "empty" || !anyLive ? (
               <p className="m-0 max-w-[66ch] text-[13.5px] leading-[1.6] text-body">
                 {face === "suspended"
                   ? "Your designation is suspended, so nothing is live at the moment. Businesses already verified are not affected."
-                  : "You're designated, but nothing is live in your name yet. People can't verify with you until you agree what they'll be asked."}
+                  : bicma
+                    ? "You're designated. Next, read and adopt what people will be asked, for each type of licence."
+                    : "You're designated, but nothing is live in your name yet. People can't verify with you until you agree what they'll be asked."}
               </p>
             ) : null}
             <Panel padded={false}>
@@ -297,16 +307,16 @@ export function AuthorityConsoleView() {
                           <span className="text-[14px] font-medium text-body">{kindTitle(k)}</span>
                           <span className="text-[12.5px] text-muted">
                             {!now
-                              ? "Not live — nothing adopted yet."
+                              ? bicma ? "Nothing adopted yet." : "Not live — nothing adopted yet."
                               : now.state === "WITHDRAWN"
                                 ? `Stopped on ${formatDate(now.stoppedAt ?? now.adoptedAt)} by ${now.stoppedBy ? personById(now.stoppedBy).name : "—"}. Businesses verified before then are not affected.`
-                                : `${kindTitle(k)} — live since ${formatDate(now.adoptedAt)}, version ${now.version}, adopted by ${personById(now.adoptedBy).name}`}
+                                : `${kindTitle(k)} — ${bicma ? "adopted" : "live since"} ${formatDate(now.adoptedAt)}, version ${now.version}, ${bicma ? "" : "adopted "}by ${personById(now.adoptedBy).name}`}
                           </span>
                         </span>
                         <span className="flex flex-wrap items-center gap-2">
                           <StatusPill
                             status={!now ? "not_set_up" : now.state === "WITHDRAWN" ? "stopped" : "active"}
-                            label={!now ? "Not live" : now.state === "WITHDRAWN" ? "Stopped" : "Live"}
+                            label={!now ? (bicma ? "Not adopted" : "Not live") : now.state === "WITHDRAWN" ? "Stopped" : bicma ? "Adopted" : "Live"}
                           />
                           {!now || now.state === "WITHDRAWN" ? (
                             <GradientButton onClick={() => router.push(`/authority/${k}`)} disabled={!canAct || d.state !== "ACTIVE"}>
@@ -372,7 +382,7 @@ export function AuthorityConsoleView() {
 
         {/* E10 can only happen after activation, by a member changing the
             primary DID — which nothing else in the prototype does. */}
-        {forced === "live" && d.state === "ACTIVE" && d.publishingDid ? (
+        {!bicma && forced === "live" && d.state === "ACTIVE" && d.publishingDid ? (
           <SimulatedStep
             standsFor="A member changing the organisation's primary issuing identity"
             action={

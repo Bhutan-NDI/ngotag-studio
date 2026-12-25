@@ -1,5 +1,7 @@
 "use client";
 
+import { SimulatedAction, SimulatedStep } from "@/components/ui/SimulatedStep";
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -53,6 +55,7 @@ const INDISTINGUISHABLE = "We couldn't continue with that address. Try signing i
 
 export function SignUpView() {
   const router = useRouter();
+  const bicma = useBicma();
   const { signup, people, startSignup, hydrated, harness } = useDemo();
 
   const forced = useScreenState("SCR-ONB-01", [
@@ -194,6 +197,25 @@ export function SignUpView() {
               Use an address you check — we&rsquo;ll send anything important here.
             </span>
           </label>
+
+          {bicma && !fromInvitation ? (
+            <SimulatedStep
+              standsFor="a licensee typing their own address"
+              action={
+                <>
+                  {people
+                    .filter((p) => (p.id === "sonam" || p.id === "tandin") && p.hasAccount === false)
+                    .map((p) => (
+                      <SimulatedAction key={p.id} onClick={() => setEmail(p.email)}>
+                        {p.name} · {p.id === "sonam" ? "ISP" : "Cable TV"}
+                      </SimulatedAction>
+                    ))}
+                </>
+              }
+            >
+              Both are fictional. Later stage: a licensee signs up once BICMA issues licences.
+            </SimulatedStep>
+          ) : null}
 
           {/* Stated here, before the password screen, so nobody meets the
               policy for the first time as an error. */}

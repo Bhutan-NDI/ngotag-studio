@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -20,7 +21,7 @@ import { useDemo } from "@/lib/demoStore";
 import { useIdentityGate } from "@/features/account/ConfirmItsYou";
 import { LOCAL_MS, WALLET_HANDOFF_MS } from "@/lib/demoTiming";
 
-import { ScopeList, asSentence, inline, legalBasisText, sampleAccreditation, useAsksHidden } from "./shared";
+import { SCOPE_RECORDED, ScopeList, asSentence, inline, legalBasisText, sampleAccreditation, useAsksHidden } from "./shared";
 
 /**
  * SCR-ACC-03 — What you're being approved for. FLOW-ACC-01 steps 4–7.
@@ -91,6 +92,7 @@ export function AcceptAccreditationView({ id }: { id: string }) {
      first (developers' phase only). Acceptance then checks against it. */
   const gate = useIdentityGate("accept this approval", "Nothing has been accepted.");
   const router = useRouter();
+  const bicma = useBicma();
   const {
     accreditations,
     organizations,
@@ -250,8 +252,8 @@ export function AcceptAccreditationView({ id }: { id: string }) {
                   {asksHidden ? null : (
                     <>
                       {" "}
-                      You&rsquo;ll be able to ask for: {a.ask.map((x) => inline(x.item)).join(", ")}. Anything else will be
-                      refused before it reaches anyone.
+                      You&rsquo;ll be able to ask for: {a.ask.map((x) => inline(x.item)).join(", ")}. {" "}
+                      {bicma ? SCOPE_RECORDED : "Anything else will be refused before it reaches anyone."}
                     </>
                   )}
                 </>
@@ -264,9 +266,10 @@ export function AcceptAccreditationView({ id }: { id: string }) {
             </p>
             {recognition ? (
               <p className="m-0 max-w-[64ch] text-[13.5px] leading-[1.6] text-body">
-                You&rsquo;re already doing this. Accepting keeps it running after {formatDate(ENFORCEMENT_DATE)}, when
-                organisations that haven&rsquo;t been approved stop.
-                {a.observed && !asksHidden
+                {bicma
+                  ? "You're already doing this. Accepting changes nothing about how it runs today, and keeps it running once approvals are enforced."
+                  : `You're already doing this. Accepting keeps it running after ${formatDate(ENFORCEMENT_DATE)}, when organisations that haven't been approved stop.`}
+                {a.observed && !asksHidden && !bicma
                   ? ` NDI has seen ${short} asking for ${a.observed.ask.length} things since ${formatDate(a.observed.since)}; this approval covers ${a.ask.length}.`
                   : ""}
               </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { BICMA_CAST, BICMA_FLOW_ENTRIES, BICMA_PARTS, bicmaWaiting } from "@/lib/bicmaPresentation";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icons";
 import { useDemo } from "@/lib/demoStore";
 import { FLOW_ENTRIES, FLOW_GROUPS, type FlowEntry } from "@/lib/demoStory";
-import { PERSONAS, type PersonaId } from "@/lib/demoData";
+import { NDI_ORG, PERSONAS, type PersonaId } from "@/lib/demoData";
 import { findMail } from "@/lib/demoMail";
 import {
   castOnStage,
@@ -22,6 +23,7 @@ import {
   waitingToCollect,
   type Actor,
   type PartPerson,
+  type PresentationPart,
   type WaitingItem,
 } from "@/lib/demoPresentation";
 
@@ -43,12 +45,16 @@ import { useScreenRegistry } from "./screenState";
  */
 /** The two presentations: one company's story for a client, and everything
  *  built for the team's own managers (demoPresentation.ts). */
-type Deck = "presentation" | "internal" | "developer";
+type Deck = "bicma" | "presentation" | "internal" | "developer";
 const DECKS = {
+  bicma: { label: "BICMA · the first release", parts: BICMA_PARTS, cast: BICMA_CAST },
   presentation: { label: "Presentation", parts: PRESENTATION_PARTS, cast: PRESENTATION_CAST },
   internal: { label: "Internal presentation", parts: INTERNAL_PARTS, cast: INTERNAL_CAST },
   developer: { label: "For developers", parts: DEVELOPER_PARTS, cast: DEVELOPER_CAST },
-} as const;
+} satisfies Record<Deck, { label: string; parts: PresentationPart[]; cast: PersonaId[] }>;
+
+/** Lists whose people are shown by role, each with the screen they pick the part up on. */
+const byRole = (d: Deck | "controls" | null) => d === "internal" || d === "bicma";
 
 export function DemoHarness() {
   const router = useRouter();
@@ -65,6 +71,12 @@ export function DemoHarness() {
     setDeveloperMode,
     markUnconfirmed,
     setGuideStep,
+    designations,
+    adoptions,
+    accreditations,
+    licenceRequests,
+    startBicma,
+    completeListing,
     startDayZero,
     startPlatformReady,
     startFirstDay,
@@ -108,6 +120,18 @@ export function DemoHarness() {
     setPart(null);
     router.push("/sign-up");
   };
+  /* The BICMA guide: the first release walked once, NDI's proposal to the
+     bank's check, in a world where BICMA is the only authority. */
+  const startBicmaGuide = () => {
+    resetDemo();
+    startBicma("ready");
+    setSelfServiceSignup(true);
+    setGuideStep(0, "bicma");
+    setPart(null);
+    setDeck("bicma");
+    setPanel(null);
+    router.push("/dashboard");
+  };
   const guiding = (harness.guideStep ?? null) !== null;
   const presenting = guiding && harness.guide === "presentation";
   const { registered } = useScreenRegistry();
@@ -119,7 +143,10 @@ export function DemoHarness() {
   /* Which part of which presentation is on screen, so the list shows where
      the presenter is. Not persisted: a reload is a new run. */
   const [part, setPart] = useState<number | null>(null);
-  const [deck, setDeck] = useState<Deck>("presentation");
+  const [chosen, setDeck] = useState<Deck>("presentation");
+  /* The BICMA world is the BICMA presentation, a reload or a guide included. */
+  const inBicmaWorld = hydrated && harness.release === "bicma";
+  const deck: Deck = inBicmaWorld ? "bicma" : chosen === "bicma" ? "presentation" : chosen;
   const onPart = part !== null ? DECKS[deck].parts[part] : null;
   /* The list open now, or the one a part was last started from. */
   const listed: Deck = panel && panel !== "controls" ? panel : deck;
@@ -158,9 +185,10 @@ export function DemoHarness() {
   /* `developer` is on only for the developers' list: screens then leave
      out what that build phase doesn't need (harness.developer). Set every
      time, because the three-months-on state keeps the harness it found. */
-  const walk = (f: Pick<FlowEntry, "persona" | "route" | "selfService" | "start">, developer = false) => {
+  const walk = (f: Pick<FlowEntry, "persona" | "route" | "selfService" | "start" | "bicma">, developer = false) => {
     resetDemo();
-    if (f.start === "dayZero") startDayZero();
+    if (f.bicma) startBicma(f.bicma);
+    else if (f.start === "dayZero") startDayZero();
     else if (f.start === "platformReady") startPlatformReady();
     else if (f.start === "firstDay") startFirstDay();
     else if (f.start === "teamReady") startTeamReady();
@@ -197,7 +225,9 @@ export function DemoHarness() {
     setPanel(null);
   };
   /* What waits for whoever is being driven as, and the way to it. */
-  const waiting = waitingFor(
+  const waiting = inBicmaWorld
+    ? bicmaWaiting({ orgInvitations, designations, accreditations, licenceRequests, organizations, adoptions }, harness.persona)
+    : waitingFor(
     { people, organizations, relations, parkedOperations, presentationRequests, offers, credentialRequests, authorityGrants },
     harness.persona,
   );
@@ -206,7 +236,7 @@ export function DemoHarness() {
      people first — not everyone the full demo can drive as. */
   /* The internal list's cast is everyone the platform has — too many to
      list before a part is chosen — so it shows only the part's people. */
-  const listCast = listed === "internal" ? [] : DECKS[listed].cast;
+  const listCast = byRole(listed) ? [] : DECKS[listed].cast;
   const onStage = castOnStage(
     { people, orgInvitations, authorityGrants },
     onPart ? [...onPart.cast, ...listCast.filter((id) => !onPart.cast.includes(id))] : listCast,
@@ -214,10 +244,22 @@ export function DemoHarness() {
     onPart ? onPart.persona : null,
   );
   /* The internal part's people, while that part is the one on. */
-  const partPeople = deck === "internal" && onPart?.people ? onPart.people : null;
+  const ownPeople = byRole(deck) && onPart?.people ? onPart.people : null;
+  /* In the BICMA world the parts run on into each other, and a reload or the
+     guide has no part at all — so whoever else has an account by now is
+     listed after the part's own people, on their dashboard. */
+  const partPeople = inBicmaWorld
+    ? [
+        ...(ownPeople ?? []),
+        ...BICMA_CAST.filter(
+          (id) => people.some((p) => p.id === id && p.hasAccount !== false) && !ownPeople?.some((pp) => pp.persona === id),
+        ).map((id): PartPerson => ({ persona: id, role: people.find((p) => p.id === id)?.title ?? "", route: "/dashboard" })),
+      ]
+    : ownPeople;
   const goAs = (pp: PartPerson) => {
     if (pp.persona) setPersona(pp.persona);
     if (pp.orgId) setActiveOrg(pp.orgId);
+    else if (inBicmaWorld && (pp.persona === "tshering" || pp.persona === "tshendu")) setActiveOrg(NDI_ORG);
     setPanel(null);
     router.push(pp.route);
   };
@@ -248,6 +290,7 @@ export function DemoHarness() {
           pathname.startsWith("/simulated/mail/")
             ? findMail({ signup, orgInvitations, people, organizations, authorityGrants }, pathname.split("/")[3] ?? "")?.mailbox
             : null,
+          inBicmaWorld,
         )
       : null;
   const [seenActor, setSeenActor] = useState<string | null>(null);
@@ -256,6 +299,19 @@ export function DemoHarness() {
     setSeenActor(actor.key);
     setHandover(actor);
   }
+  /* Publishing the bank's listing finishes on its own, whichever screen the
+     presenter moves on to. The approval page drives it too, but someone who
+     went straight to the requests log found the approved bank still logged
+     as having no approval. */
+  const listingNow =
+    harness.release === "bicma" ? accreditations.filter((a) => a.state === "LISTING").map((a) => a.id).join(" ") : "";
+  useEffect(() => {
+    if (!listingNow) return;
+    const t = window.setTimeout(() => listingNow.split(" ").forEach((id) => completeListing(id)), 1500);
+    return () => window.clearTimeout(t);
+    // completeListing is recreated every render; the ids are what matters.
+  }, [listingNow]);
+
   useEffect(() => {
     if (!handover) return;
     const t = setTimeout(() => setHandover(null), 3500);
@@ -312,12 +368,12 @@ export function DemoHarness() {
               authority to collect — has no way back once you've left it. */}
           {/* On every page, the sign-up and invitation screens too: the
               presenter can always see who is in the story and switch. */}
-          <div className="mb-3 flex flex-col gap-2 rounded-[12px] border border-grid px-3 py-2.5">
+          <div className={`mb-3 flex-col gap-2 rounded-[12px] border border-grid px-3 py-2.5 ${panel === "bicma" && !inBicmaWorld ? "hidden" : "flex"}`}>
               <p className="font-display text-[11.5px] font-semibold uppercase tracking-[0.08em] text-faint">Driving as</p>
               {/* The internal presentation: the part's people, each with
                   their role, and one press puts you on their screen for
                   this part — in their organisation, or NDI's console. */}
-              {panel === "internal" ? (
+              {byRole(panel) ? (
                 partPeople ? (
                   <div className="flex flex-col gap-1">
                     {partPeople.map((pp) => {
@@ -348,7 +404,7 @@ export function DemoHarness() {
                   <p className="m-0 text-[12.5px] leading-[1.45] text-muted">Choose a flow below — its people appear here, each a press away.</p>
                 )
               ) : null}
-              <div className={`flex flex-col gap-1 ${panel === "internal" ? "hidden" : ""}`}>
+              <div className={`flex flex-col gap-1 ${byRole(panel) ? "hidden" : ""}`}>
                 {onStage.map((c) => {
                   const who = (
                     <span className="flex min-w-0 flex-col gap-0.5">
@@ -458,7 +514,9 @@ export function DemoHarness() {
           </div>
           <p className="font-display text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">{DECKS[panel].label}</p>
           <p className="mt-1 text-[12.5px] leading-[1.5] text-muted">
-            {panel === "internal"
+            {panel === "bicma"
+              ? "BICMA as the one authority. Each part opens as if the parts before it were done, so any can be shown on its own. Everyone in it is made up, and the licence's fields are samples until BICMA sends its own."
+              : panel === "internal"
               ? "Every flow we have built, in the order it happens. Each opens on its key screen with the story already there, so any can be shown on its own."
               : panel === "developer"
                 ? "What to build first: NDI's own side of the platform, before any Entity Wallet flow. Each opens on the flow's first screen. While one is on, what a verifier may ask people for is left out, and identity is confirmed as ADR-001 Amendment 1 sets out: no scan at sign-up, but admins and officials confirm their identity at their first protected action — proposing, approving or sending an invitation, an accreditation or a designation, or accepting one."
@@ -534,7 +592,8 @@ export function DemoHarness() {
             <button
               type="button"
               onClick={() => {
-                if (panel === "internal" || panel === "developer") startGuide();
+                if (panel === "bicma") startBicmaGuide();
+                else if (panel === "internal" || panel === "developer") startGuide();
                 else startPresentation();
                 setPanel(null);
               }}
@@ -543,6 +602,16 @@ export function DemoHarness() {
               {panel === "internal" || panel === "developer" ? "Start the guided demo" : "Practise with the guide"}
             </button>
           </div>
+          {inBicmaWorld ? (
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-faint">
+              Other presentations
+              {(["presentation", "internal", "developer"] as const).map((d) => (
+                <button key={d} type="button" onClick={() => setPanel(d)} className="ndi-plainlink text-[12px] font-medium text-muted">
+                  {DECKS[d].label}
+                </button>
+              ))}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -559,6 +628,21 @@ export function DemoHarness() {
       ) : null}
       {open && hydrated ? (
         <div className="pointer-events-auto max-h-[calc(100dvh-80px)] w-full max-w-[560px] overflow-y-auto rounded-2xl border border-grid bg-[var(--chrome-fill-strong)] p-3.5 shadow-[var(--shadow-card)] backdrop-blur-[20px] backdrop-saturate-[140%]">
+          {/* ---- The first release ---- */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-grid px-3.5 py-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <p className="font-display text-[13.5px] font-semibold text-body">Showing BICMA or GovTech?</p>
+              <p className="text-[12.5px] leading-[1.5] text-muted">The first release, with BICMA as the one authority.</p>
+            </div>
+            <button
+              type="button"
+              onClick={startBicmaGuide}
+              className="ndi-hairline-btn inline-flex h-9 flex-none items-center gap-1.5 rounded-[10px] border border-[var(--ndi-mint-40)] px-3.5 font-display text-[13px] font-semibold text-accent"
+            >
+              Start the BICMA guide
+            </button>
+          </div>
+
           {/* ---- Guided demo ---- */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-grid px-3.5 py-3" style={{ background: "var(--ndi-mint-08)" }}>
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -606,7 +690,7 @@ export function DemoHarness() {
                   <span className="font-display font-medium text-muted">{g.title}</span>
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {FLOW_ENTRIES.filter((f) => f.group === g.id).map((f) => (
+                  {[...BICMA_FLOW_ENTRIES, ...FLOW_ENTRIES].filter((f) => f.group === g.id).map((f) => (
                     <button
                       key={f.label}
                       type="button"
@@ -778,10 +862,32 @@ export function DemoHarness() {
           <Icon name="arrowRight" size={11} strokeWidth={2.2} className="flex-none opacity-60" />
         </Link>
 
+        {/* The first release, for BICMA and GovTech. While its world is on
+            it is the only list in the bar: the others tell the story with
+            other authorities, and are a press away inside it. */}
+        {hydrated ? (
+          <button
+            type="button"
+            onClick={() => setPanel((p) => (p === "bicma" ? null : "bicma"))}
+            aria-expanded={panel === "bicma"}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 font-display text-[12px] font-semibold ${inBicmaWorld ? "" : "ndi-hairline-btn border border-[var(--ndi-mint-40)] bg-[var(--chrome-fill-strong)] text-accent"}`}
+            style={inBicmaWorld ? { background: "var(--grad-mint)", color: "var(--text-on-mint)" } : undefined}
+          >
+            {panel === "bicma" ? "Hide" : "BICMA presentation"}
+            <Icon
+              name="chevronDown"
+              size={13}
+              strokeWidth={2}
+              className="transition-transform duration-200 ease-ndi"
+              style={{ transform: `rotate(${panel === "bicma" ? 0 : 180}deg)` }}
+            />
+          </button>
+        ) : null}
+
         {/* The way in for someone who has never seen the demo: one obvious
             button, beside the controls rather than inside them. Hidden
             while the guide runs — its own card is the control then. */}
-        {hydrated && !guiding ? (
+        {hydrated && !guiding && !inBicmaWorld ? (
           <button
             type="button"
             onClick={startGuide}
@@ -797,7 +903,7 @@ export function DemoHarness() {
 
         {/* The presentation's list, for showing a client. Outlined rather
             than filled, so it doesn't read as the guided demo's button. */}
-        {hydrated ? (
+        {hydrated && !inBicmaWorld ? (
           <button
             type="button"
             onClick={() => setPanel((p) => (p === "presentation" ? null : "presentation"))}
@@ -816,7 +922,7 @@ export function DemoHarness() {
         ) : null}
 
         {/* Everything built, for the team's own managers. */}
-        {hydrated ? (
+        {hydrated && !inBicmaWorld ? (
           <button
             type="button"
             onClick={() => setPanel((p) => (p === "internal" ? null : "internal"))}
@@ -835,7 +941,7 @@ export function DemoHarness() {
         ) : null}
 
         {/* What to build first, for developers. */}
-        {hydrated ? (
+        {hydrated && !inBicmaWorld ? (
           <button
             type="button"
             onClick={() => setPanel((p) => (p === "developer" ? null : "developer"))}

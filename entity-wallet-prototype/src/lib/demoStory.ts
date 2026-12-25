@@ -1,3 +1,4 @@
+import type { BicmaStage } from "./bicma";
 import type { PersonaId } from "./demoData";
 
 /**
@@ -20,7 +21,7 @@ import type { PersonaId } from "./demoData";
  * setting the entry needs, applied when it is chosen, so neither route can
  * be started in a deployment where it would not exist.
  */
-export type FlowGroup = "root" | "admin" | "company" | "members" | "appoint" | "accredit" | "designate" | "receive" | "share" | "authority" | "act";
+export type FlowGroup = "bicma" | "root" | "admin" | "company" | "members" | "appoint" | "accredit" | "designate" | "receive" | "share" | "authority" | "act";
 
 /**
  * The flows the demo controls offer — the onboardings the prototype is
@@ -77,6 +78,7 @@ export type FlowGroup = "root" | "admin" | "company" | "members" | "appoint" | "
  * as Dorji, who shares from the Entity Wallet (Journey W's second half).
  */
 export const FLOW_GROUPS: { id: FlowGroup; code: string; title: string }[] = [
+  { id: "bicma", code: "First release", title: "BICMA, end to end" },
   { id: "root", code: "FLOW-ONB-02", title: "Root admin onboarding" },
   { id: "admin", code: "FLOW-ONB-02", title: "Platform admin onboarding" },
   { id: "company", code: "FLOW-ONB-01 · Flow 2", title: "New company onboarding" },
@@ -114,6 +116,8 @@ export interface FlowEntry {
    * - `livedIn` — the story three months in, for the acts beyond onboarding.
    */
   start: "dayZero" | "platformReady" | "firstDay" | "teamReady" | "controllerReady" | "tpnHeld" | "authorityGiven" | "livedIn";
+  /** A point in the BICMA world instead (lib/bicma.ts); `start` is then unused. */
+  bicma?: BicmaStage;
 }
 
 export const FLOW_ENTRIES: FlowEntry[] = [

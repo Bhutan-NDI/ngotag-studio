@@ -1,5 +1,9 @@
 "use client";
 
+import { StatusPill } from "@/components/ui/StatusPill";
+import { Facts } from "@/features/bicma/shared";
+import { draftFor } from "@/lib/demoData";
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -18,7 +22,7 @@ import { isNamedAdmin, roleIn, type ActivationCheck, type Designation } from "@/
 import { useDemo } from "@/lib/demoStore";
 import { ROUND_TRIP_MS } from "@/lib/demoTiming";
 
-import { CheckList, SAMPLE_DESIGNATION, kindPlural, kindsInWords } from "./shared";
+import { BICMA_SAMPLE_DESIGNATION, CheckList, SAMPLE_DESIGNATION, kindPlural, kindsInWords } from "./shared";
 
 /**
  * SCR-DSG-04 — Activation result. FLOW-ORG-02 step 3: turn a failed
@@ -92,13 +96,14 @@ export function ActivationResultView({ id }: { id: string }) {
     "offline",
   ]) as Face;
 
+  const bicma = useBicma();
   const [running, setRunning] = useState(false);
   const [copied, setCopied] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [reason, setReason] = useState("");
 
   const live = designations.find((x) => x.id === id);
-  const d: Designation = live ?? SAMPLE;
+  const d: Designation = live ?? (bicma ? { ...BICMA_SAMPLE_DESIGNATION, state: "ACCEPTED", acceptedBy: "bicma" } : SAMPLE);
   const org = organizations.find((o) => o.id === d.orgId);
   const admin = isNamedAdmin(currentPerson);
   const owner = org ? roleIn(org, currentPerson) === "Owner" : false;
@@ -221,8 +226,8 @@ export function ActivationResultView({ id }: { id: string }) {
             ) : face === "success" ? (
               <p role="status" className="m-0 flex items-start gap-2 text-[15px] font-medium text-strong">
                 <Icon name="check" size={16} strokeWidth={2.4} className="mt-[3px] flex-none" style={{ color: "var(--ndi-success)" }} />
-                {d.orgName} is designated. Nothing is live yet — they need to agree what people will be asked,
-                for each kind of business.
+                {d.orgName} is designated. Nothing is live yet — {bicma && organizations.some((o) => o.id === d.orgId && o.memberIds.includes(currentPerson.id)) ? "you" : "they"} need to agree what people will be asked,
+                for each {bicma ? "type of licence" : "kind of business"}.
               </p>
             ) : failing.length ? (
               <p role="status" className="m-0 text-[14px] text-body">
@@ -238,6 +243,26 @@ export function ActivationResultView({ id }: { id: string }) {
               </p>
             )}
 
+            {face === "success" && d.registryListing ? (
+              <section aria-labelledby="dsg-registry" className="flex flex-col gap-1 rounded-[12px] border border-[var(--ndi-mint-40)] px-4 py-3.5" style={{ background: "var(--ndi-mint-08)" }}>
+                <h2 id="dsg-registry" className="m-0 flex flex-wrap items-center justify-between gap-2 font-display text-[15px] font-semibold text-strong">
+                  NDI Trust Registry
+                  <StatusPill status="active" label="Listed" />
+                </h2>
+                <Facts
+                  rows={[
+                    { term: "Name", value: d.registryListing.name },
+                    { term: "Public identity", value: <span className="break-all font-mono text-[12.5px]">{d.registryListing.did}</span> },
+                    { term: "Listed as", value: `Issuer of the ${d.entityTypes.map((k) => draftFor(k).credential).join(" and the ")}` },
+                    { term: "Listed on", value: formatDate(d.registryListing.listedAt) },
+                  ]}
+                />
+                <p className="m-0 text-[12.5px] leading-[1.55] text-muted">
+                  The identity was made in {d.orgName}&rsquo;s own session when it registered. Anyone who receives one of its
+                  credentials checks it against this listing.
+                </p>
+              </section>
+            ) : null}
             {checks && face !== "loading" ? <CheckList checks={checks} /> : null}
 
             {failing.map((c) => (

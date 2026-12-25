@@ -1,5 +1,9 @@
 "use client";
 
+import { CredentialCard } from "@/components/ui/CredentialCard";
+import { SampleNote } from "@/features/bicma/shared";
+import { BICMA_NAME } from "@/lib/bicma";
+import { isLicenceKind } from "@/lib/demoData";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
@@ -18,7 +22,7 @@ import { SimulatedAction, SimulatedStep } from "@/components/ui/SimulatedStep";
 import { draftAsked, draftFor, openObjectionFor, type ArtefactObjection, type OrgKind } from "@/lib/demoData";
 import { useDemo } from "@/lib/demoStore";
 
-import { AskedList, kindPlural, kindSingular, kindTitle, kindsInWords, useAuthority } from "./shared";
+import { AskedList, kindPlural, aKind, kindTitle, kindsInWords, useAuthority } from "./shared";
 
 /**
  * SCR-ADO-01 — What people will be asked. FLOW-ORG-03 step 3: the officer
@@ -67,6 +71,7 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
 
   const { org, active: d, owner } = useAuthority();
   const draft = draftFor(kind);
+  const licence = isLicenceKind(kind);
   const live = adoptions.find((a) => a.designationId === d?.id && a.entityType === kind && a.state === "ACTIVE");
   const viewingLive = Boolean(live) && !changing;
   /* NDI's latest draft for this type — its revision, once it has revised. */
@@ -185,17 +190,18 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
         <Panel>
           <div className="relative z-[4] flex flex-col gap-5">
             <p className="m-0 max-w-[66ch] text-[15px] leading-[1.65] text-body">
-              This is what a person will see in their NDI wallet when they ask to verify a {kindSingular(kind)} with you.
+              This is what a person will see in their NDI wallet when they ask to verify {aKind(kind)} with you.
             </p>
 
             {viewingLive ? (
               <p className="m-0 text-[13px] text-muted">
-                Version {live!.version}, live since {formatDate(live!.adoptedAt)}, adopted by {personById(live!.adoptedBy).name}.
+                Version {live!.version}, {licence ? "adopted" : "live since"} {formatDate(live!.adoptedAt)}{licence ? " by" : ", adopted by"} {personById(live!.adoptedBy).name}.
               </p>
             ) : (
               <p className="m-0 max-w-[66ch] text-[13.5px] leading-[1.6] text-muted">
-                Each item is listed with why it&rsquo;s needed to answer your question. If something here isn&rsquo;t
-                needed, say so — this doesn&rsquo;t have to be agreed today.
+                {licence
+                  ? "Each item is listed with why it's needed. NDI prepared this and agreed it with your office beforehand; nothing here is decided until you adopt it."
+                  : "Each item is listed with why it's needed to answer your question. If something here isn't needed, say so — this doesn't have to be agreed today."}
               </p>
             )}
 
@@ -209,10 +215,45 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
               <p className="m-0 text-[13.5px] leading-[1.6] text-body">&ldquo;{draft.purpose}&rdquo;</p>
             </div>
 
+            {licence ? (
+              <section aria-labelledby="ado-credential" className="flex flex-col gap-3">
+                <h2 id="ado-credential" className="m-0 font-display text-[16px] font-semibold text-strong">
+                  The credential: {draft.credential}
+                </h2>
+                <div className="grid gap-5 min-[761px]:grid-cols-[minmax(0,300px)_minmax(0,1fr)] min-[761px]:items-start">
+                  <CredentialCard type={draft.credential} issuer={org?.name ?? BICMA_NAME} foundational />
+                  <div className="flex flex-col gap-2">
+                    <ul className="m-0 flex list-none flex-col p-0">
+                      {draft.contents.map((c, i) => (
+                        <li key={c} className={`flex items-center justify-between gap-3 py-2 text-[13.5px] text-body ${i > 0 ? "border-t border-subtle" : ""}`}>
+                          {c}
+                          {c === "Owner's name" ? <span className="text-[12px] text-faint">Optional</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[13.5px] leading-[1.6] text-body">
+                  {[
+                    "Every field can be shared on its own. The licensee chooses, and whoever asks sees only those.",
+                    "It ends on the licence's own Valid till date. A renewed licence gets a new credential.",
+                    "You can suspend or revoke it, and anyone checking it sees that straight away.",
+                    "The owner's citizenship ID number is checked against your records and never put in it.",
+                  ].map((t) => (
+                    <li key={t} className="flex items-start gap-2.5">
+                      <Icon name="check" size={14} strokeWidth={2.4} className="mt-[5px] flex-none text-accent" />
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+                <SampleNote />
+              </section>
+            ) : (
             <div className="flex flex-col gap-1.5">
               <p className={LABEL_CLASS}>What the {draft.credential} will contain</p>
               <p className="m-0 text-[13.5px] leading-[1.6] text-body">{draft.contents.join(" · ")}</p>
             </div>
+            )}
 
             {viewingLive ? null : (
               <p className="m-0 max-w-[66ch] text-[13px] leading-[1.6] text-muted">
@@ -284,7 +325,7 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
               {/* An objection route must exist or review is theatre (SCR-ADO-01),
                   so it's on every draft. Hidden only while one is open — the
                   open one is withdrawn above, not stacked on. */}
-              {viewingLive || objection ? null : (
+              {viewingLive || objection || licence ? null : (
                 <HairlineButton onClick={() => setObjecting(true)} disabled={!canContinue || objecting}>
                   Raise an objection
                 </HairlineButton>

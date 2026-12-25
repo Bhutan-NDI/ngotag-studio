@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import { useRouter } from "next/navigation";
 
 import { Countdown } from "@/components/ui/Countdown";
@@ -43,6 +44,7 @@ export function PendingInvitations({
   compactEmpty?: boolean;
 }) {
   const router = useRouter();
+  const bicma = useBicma();
   const { resendInvitation, withdrawInvitation, personById } = useDemo();
 
   return (
@@ -147,7 +149,7 @@ export function PendingInvitations({
                           {inv.state === "PENDING_APPROVAL" ? "Withdraw" : "Revoke"}
                         </button>
                         {inv.state === "PENDING" && !failed ? (
-                          <SimulatedLink onClick={() => router.push(`/invitation/${inv.id}`)}>
+                          <SimulatedLink onClick={() => router.push(bicma ? `/simulated/mail/${inv.id}` : `/invitation/${inv.id}`)}>
                             Open as the invitee
                           </SimulatedLink>
                         ) : null}

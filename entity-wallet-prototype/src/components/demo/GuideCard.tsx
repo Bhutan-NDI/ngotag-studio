@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Icon } from "@/components/ui/icons";
+import { bicmaReached } from "@/lib/bicma";
 import { useDemo } from "@/lib/demoStore";
 import { onStepScreen } from "@/lib/demoGuide";
 import { guideScript } from "@/lib/demoPresentation";
@@ -25,7 +26,7 @@ import { guideScript } from "@/lib/demoPresentation";
 export function GuideCard() {
   const router = useRouter();
   const pathname = usePathname();
-  const { harness, hydrated, setGuideStep, setPersona } = useDemo();
+  const { harness, hydrated, setGuideStep, setPersona, startBicma, orgInvitations, organizations, designations, adoptions, accreditations } = useDemo();
   const [minimised, setMinimised] = useState(false);
   const { label, chapters, steps } = guideScript(harness.guide);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -33,9 +34,16 @@ export function GuideCard() {
   const index = harness.guideStep ?? null;
   const step = index !== null ? steps[index] : undefined;
 
-  const enter = (next: number, navigate: boolean) => {
+  const enter = (to: number, navigate: boolean) => {
+    let next = to;
+    if (navigate && to > (index ?? 0)) while (steps[next]?.continues && !onStepScreen(steps[next], pathname)) next += 1;
     const target = steps[next];
     if (!target) return;
+    /* A step skipped with Next still leaves the one after it ready: the demo
+       moves to where that step starts. Not on Back, and not when a click in
+       the product brought us here — then it was done. */
+    if (navigate && next >= (index ?? 0) && target.needs && !bicmaReached({ orgInvitations, organizations, designations, adoptions, accreditations }, target.needs))
+      startBicma(target.needs);
     if (target.persona) setPersona(target.persona);
     setGuideStep(next);
     if (navigate && target.route && !onStepScreen(target, pathname)) router.push(target.route);

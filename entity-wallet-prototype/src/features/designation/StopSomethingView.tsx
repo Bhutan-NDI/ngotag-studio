@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -42,6 +43,7 @@ type Option = "pause" | "stop_type" | "change";
 type Face = "live" | "default" | "loading" | "error" | "success" | "offline" | "no_permission";
 
 export function StopSomethingView() {
+  const typeWord = useBicma() ? "type of licence" : "entity type";
   const router = useRouter();
   const { adoptions, personById, setNdiAccess, stopEntityType, hydrated } = useDemo();
   const forced = useScreenState("SCR-ADO-04", ["live", "default", "loading", "error", "success", "offline", "no_permission"]) as Face;
@@ -82,9 +84,9 @@ export function StopSomethingView() {
           consequences: ["Businesses can't verify with you while it's paused", "Businesses already verified are not affected"],
         }
       : {
-          title: kind ? `Stop ${kindPlural(kind)}?` : "Stop an entity type?",
+          title: kind ? `Stop ${kindPlural(kind)}?` : typeWord === "entity type" ? "Stop an entity type?" : "Stop a type of licence?",
           lead: kind
-            ? `You're about to stop ${kindPlural(kind)}: new businesses can't verify with you as ${kindPlural(kind)}. Businesses already verified are not affected. Your other entity types carry on.`
+            ? `You're about to stop ${kindPlural(kind)}: new businesses can't verify with you as ${kindPlural(kind)}. Businesses already verified are not affected. Your other ${typeWord === "entity type" ? "entity types" : "types of licence"} carry on.`
             : "",
           consequences: ["You can adopt it again later", "NDI's access is unchanged"],
         };
@@ -107,7 +109,7 @@ export function StopSomethingView() {
       } else if (choice === "stop_type" && kind) {
         const r = stopEntityType(d.id, kind);
         if (!r.ok) return setFailed(true);
-        setDone(`New verifications for ${kindPlural(kind)} have stopped. Businesses already verified are not affected. Your other entity types carry on.`);
+        setDone(`New verifications for ${kindPlural(kind)} have stopped. Businesses already verified are not affected. Your other ${typeWord === "entity type" ? "entity types" : "types of licence"} carry on.`);
       }
     }, LOCAL_MS);
   };
@@ -144,8 +146,8 @@ export function StopSomethingView() {
     },
     {
       id: "stop_type",
-      heading: "Stop an entity type.",
-      body: `New businesses can't verify with you as ${kind ? kindPlural(kind) : "that type"}. Businesses already verified are not affected. Other entity types carry on.`,
+      heading: typeWord === "entity type" ? "Stop an entity type." : "Stop a type of licence.",
+      body: `New businesses can't verify with you as ${kind ? kindPlural(kind) : "that type"}. Businesses already verified are not affected. Other ${typeWord === "entity type" ? "entity types" : "types of licence"} carry on.`,
     },
     {
       id: "change",

@@ -33,6 +33,7 @@ export function Dialog({
   title,
   lead,
   consequences,
+  heading,
   confirmLabel,
   onConfirm,
   cancelLabel = "Cancel",
@@ -46,6 +47,8 @@ export function Dialog({
   lead?: string;
   /** "What this will immediately stop" — required for irreversible actions. */
   consequences?: string[];
+  /** Over that list, where "what this stops" isn't what it says. */
+  heading?: string;
   confirmLabel: string;
   onConfirm: () => void;
   cancelLabel?: string;
@@ -111,7 +114,7 @@ export function Dialog({
         {consequences && consequences.length > 0 ? (
           <div className="relative z-[4] mt-4 rounded-[12px] border border-grid px-3.5 py-3">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
-              What this stops
+              {heading ?? (tone === "danger" ? "What this stops" : "What happens")}
             </p>
             <ul className="mt-2 flex flex-col gap-1.5">
               {consequences.map((c) => (

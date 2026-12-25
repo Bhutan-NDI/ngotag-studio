@@ -1,3 +1,4 @@
+import { BICMA_GUIDE } from "./bicmaGuide";
 import { nameFromAddress } from "./demoMail";
 import { inOrg, NDI_ORG, PELDEN, type DemoState, type GuideId, type PersonaId } from "./demoData";
 import { GUIDE_CHAPTERS, GUIDE_STEPS, type GuideChapter, type GuideStep } from "./demoGuide";
@@ -218,7 +219,7 @@ export const FULL_GUIDE: GuideScript = {
  * (so any part can be shown on its own), and no card is shown. No flow
  * numbers: they mean something to the team, not to the audience.
  */
-export interface PresentationPart extends Pick<FlowEntry, "persona" | "route" | "selfService" | "start"> {
+export interface PresentationPart extends Pick<FlowEntry, "persona" | "route" | "selfService" | "start" | "bicma"> {
   title: string;
   /** One line under the title, in the audience's words. */
   shows: string;
@@ -628,6 +629,7 @@ export const presentationActor = (
   person: { id: string; name: string; title: string } | undefined,
   /** Whose inbox, when the screen is the simulated mail. */
   mailbox?: { name: string; address: string } | null,
+  bicma = false,
 ): Actor | null => {
   if (pathname.startsWith("/simulated/mail/"))
     return mailbox
@@ -637,6 +639,8 @@ export const presentationActor = (
     return { key: "pema-phone", name: "Pema Choden", role: "Clearing agent · on her own phone" };
   if (pathname.startsWith("/simulated/bnsw") && !pathname.startsWith("/simulated/bnsw/register"))
     return { key: "pema-bnsw", name: "Pema Choden", role: "Clearing agent · at the Bhutan National Single Window" };
+  if (pathname.startsWith("/invitation/") && bicma)
+    return { key: "bicma-official", name: "Namgay Lhamo", role: "Licensing focal person · BICMA" };
   if (pathname.startsWith("/invitation/"))
     return { key: "invitee", name: "The colleague Dorji invited", role: "Opening the invitation from their email" };
   if (signedOut || !person) return null;
@@ -644,7 +648,7 @@ export const presentationActor = (
 };
 
 /** The script the guide is reading; the full story when none is set. */
-export const guideScript = (id: GuideId | undefined): GuideScript => (id === "presentation" ? PRESENTATION : FULL_GUIDE);
+export const guideScript = (id: GuideId | undefined): GuideScript => (id === "bicma" ? BICMA_GUIDE : id === "presentation" ? PRESENTATION : FULL_GUIDE);
 
 /**
  * What is waiting for one person, for the Presentation panel.

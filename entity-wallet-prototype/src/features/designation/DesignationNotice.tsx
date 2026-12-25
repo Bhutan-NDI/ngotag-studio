@@ -1,5 +1,6 @@
 "use client";
 
+import { useBicma } from "@/lib/useBicma";
 import Link from "next/link";
 
 import { GradientButton } from "@/components/ui/GradientButton";
@@ -22,6 +23,7 @@ import { daysLeft, kindsInWords } from "./shared";
  * silent disappearance.
  */
 export function DesignationNotice() {
+  const bicma = useBicma();
   const { designations, adoptions, activeOrgId } = useDemo();
   const now = new Date().toISOString().slice(0, 10);
   const d = designations.find(
@@ -58,14 +60,16 @@ export function DesignationNotice() {
         ? "You've accepted. One thing is left that only you can do: let NDI's service account ask in your name."
         : d.state === "ACCEPTED"
         ? "You've accepted. NDI is finishing switching it on."
-        : "You're designated, but nothing is live in your name yet. People can't verify with you until you agree what they'll be asked.";
+        : bicma
+          ? "You're designated. Next, read and adopt what people will be asked, for each type of licence."
+          : "You're designated, but nothing is live in your name yet. People can't verify with you until you agree what they'll be asked.";
   return (
     <Panel>
       <div className="relative z-[4] flex flex-col gap-3 min-[761px]:flex-row min-[761px]:items-center min-[761px]:justify-between">
         <div className="flex flex-col gap-1.5">
           <StatusPill
             status={d.state === "PENDING" ? "pending_acceptance" : d.state === "ACCEPTED" ? "pending" : "not_set_up"}
-            label={d.state === "PENDING" ? "Waiting for you" : d.state === "ACCEPTED" ? "Being switched on" : "Nothing live yet"}
+            label={d.state === "PENDING" ? "Waiting for you" : d.state === "ACCEPTED" ? "Being switched on" : bicma ? "Yours to adopt" : "Nothing live yet"}
           />
           <p className="m-0 max-w-[62ch] text-[14px] leading-[1.6] text-body">{body}</p>
         </div>

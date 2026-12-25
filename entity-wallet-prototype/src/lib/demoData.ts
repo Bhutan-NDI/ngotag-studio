@@ -308,7 +308,12 @@ export type PersonaId =
   | "deki"
   | "root"
   | "tshering"
-  | "tshendu";
+  | "tshendu"
+  /* The BICMA world only (lib/bicma.ts): BICMA's focal person, and the owners
+     of the two sample licensees. All three are fictional. */
+  | "bicma"
+  | "sonam"
+  | "tandin";
 
 /** The drivable personas, in story order. One list, so the harness, the nav
  *  and the acceptance screen cannot disagree about who exists.
@@ -336,6 +341,9 @@ export const PERSONAS: PersonaId[] = [
   "root",
   "tshering",
   "tshendu",
+  "bicma",
+  "sonam",
+  "tandin",
 ];
 
 /** NDI's own administrators — not members of any business on the platform. */
@@ -704,7 +712,10 @@ export interface HeldCredential {
   isFoundational: boolean;
   receivedAt: string;
   expiresAt: string | null;
-  status: "active" | "expired" | "revoked";
+  /** `suspended` is the Token Status List's third answer (ADR-003): it can come back. */
+  status: "active" | "expired" | "revoked" | "suspended";
+  /** The BICMA licence record this was issued from, if any (lib/bicma.ts). */
+  licenceId?: string;
   /**
    * The held credential that replaced this one: a newer one of the same type
    * from the same issuer DID, accepted by either route (EW-FLOW6-SD §4.5).
@@ -1457,6 +1468,12 @@ export interface OrgInvitation {
   legalIdentity: string | null;
   /** What it is being brought on for, in words the approver will read. */
   purpose: string | null;
+  /**
+   * What a foundational issuer is invited to confirm, and under what law
+   * (FLOW-ORG-02 Kind N). The designation takes it from here, so the second
+   * administrator approves exactly what later becomes active.
+   */
+  designation?: { entityTypes: OrgKind[]; legalBasis: string; legalRef: string } | null;
   /** Whether POL-CAP requires a second administrator for what this grants. */
   needsSecondApproval: boolean;
   /* ---- Kind A issued by the root account (FLOW-ONB-02 S9, P8) ---- */
@@ -1489,7 +1506,11 @@ export interface OrgInvitation {
  * Which register verifies each one, and whether it is connected yet, is in
  * `features/onboarding/orgKinds.ts`; this is only the set of names.
  */
-export type OrgKind = "company" | "sole_proprietorship" | "partnership";
+export type OrgKind = "company" | "sole_proprietorship" | "partnership" | "isp" | "cable_operator";
+
+/** The two licence types BICMA confirms in the first release (docs#38). */
+export const LICENCE_KINDS: OrgKind[] = ["isp", "cable_operator"];
+export const isLicenceKind = (k: OrgKind | undefined | null) => k === "isp" || k === "cable_operator";
 
 /**
  * Where a verification record is (FLOW-ORG-01 §4 steps 3–11).
@@ -2077,6 +2098,11 @@ export interface Designation {
   ndiAccess: "ACTIVE" | "REMOVED" | null;
   ndiAccessChangedBy: PersonId | null;
   ndiAccessChangedAt: string | null;
+  /**
+   * FLOW-ORG-02 step 4a — the authority's listing on the NDI Trust Registry,
+   * written at activation. Only the BICMA world records it.
+   */
+  registryListing?: { name: string; did: string; listedAt: string } | null;
 }
 
 /** The named platform account that acts in an authority's name (EW-FLOW5-SD/D13). */
@@ -2242,6 +2268,114 @@ export const ARTEFACT_DRAFTS: ArtefactDraft[] = [
     overBroad: null,
   },
 ];
+
+/** BICMA's two, prepared by NDI and reviewed with BICMA outside the system (D22). */
+ARTEFACT_DRAFTS.push(
+  {
+    entityType: "isp",
+    credential: "ISP Licence",
+    contents: [
+      "Licence number",
+      "Name of establishment",
+      "Type of licence",
+      "Licence class",
+      "Area of operation",
+      "Date of issue",
+      "Valid till",
+      "Owner's name",
+    ],
+    asked: [
+      { item: "Full name", from: "Citizen ID", why: "To show BICMA who is asking" },
+      { item: "Citizenship ID number", from: "Citizen ID", why: "To match the licence holder in BICMA's own records" },
+    ],
+    purpose: "To check with the Bhutan InfoComm and Media Authority that you hold this ISP licence.",
+    overBroad: null,
+  },
+  {
+    entityType: "cable_operator",
+    credential: "Cable Television Licence",
+    contents: [
+      "Licence number",
+      "Name of establishment",
+      "Type of licence",
+      "Area of operation",
+      "Date of issue",
+      "Valid till",
+      "Owner's name",
+    ],
+    asked: [
+      { item: "Full name", from: "Citizen ID", why: "To show BICMA who is asking" },
+      { item: "Citizenship ID number", from: "Citizen ID", why: "To match the licence holder in BICMA's own records" },
+    ],
+    purpose: "To check with the Bhutan InfoComm and Media Authority that you hold this cable television licence.",
+    overBroad: null,
+  },
+);
+
+/* ------------------------------------------------------------------ */
+/* The BICMA world (first release)                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One licence in BICMA's own records. BICMA's data, never NDI's: only the
+ * store reads it, standing in for BICMA's system, and the one screen that
+ * shows it is BICMA's own. Every licensee is fictional.
+ */
+export interface LicenceRecord {
+  id: string;
+  kind: OrgKind;
+  number: string;
+  establishment: string;
+  licenceType: string;
+  /** ISPs only — Class A or B. */
+  licenceClass: string | null;
+  area: string;
+  issuedOn: string;
+  validTill: string;
+  ownerName: string;
+  /** Who BICMA records as the licence holder. Never sent to NDI. */
+  holderId: PersonId | null;
+  status: "ACTIVE" | "SUSPENDED" | "REVOKED";
+  statusReason: string | null;
+  /** Its organisation on the platform, once onboarded. */
+  orgId: string | null;
+  history: { at: string; text: string }[];
+}
+
+/**
+ * One request the capability gate saw (EW-FLOW4-SD, observe mode). In the
+ * first release nothing is refused: a request from an organisation with no
+ * approval is recorded as one it would have refused, and goes through. The
+ * scope is kept beside it but not compared (D28).
+ */
+export interface GateLogEntry {
+  id: string;
+  /** Date and time, ISO. */
+  at: string;
+  orgId: string;
+  orgName: string;
+  capability: AccCapability;
+  what: string;
+  items: string[];
+  /** The approval it was made under, if there was one. */
+  accreditationId: string | null;
+  /** Why it would have been refused once approvals are enforced; null if it wouldn't. */
+  wouldRefuse: string | null;
+}
+
+/** A verifier asking a licensee for its licence, and what came of it (later stage). */
+export interface LicenceRequest {
+  id: string;
+  verifierOrgId: string;
+  verifierName: string;
+  purpose: string;
+  asked: string[];
+  state: "OPEN" | "SHARED" | "DECLINED";
+  orgId: string | null;
+  credentialId: string | null;
+  shared: { name: string; value: string }[];
+  at: string;
+}
 
 export const draftFor = (kind: OrgKind) => ARTEFACT_DRAFTS.find((d) => d.entityType === kind)!;
 
@@ -2714,10 +2848,17 @@ export interface HarnessState {
    * demo and the presentations show everything.
    */
   developer?: boolean;
+  /**
+   * The first release as agreed with GovTech: BICMA is the only authority,
+   * for ISPs and cable TV operators. A world of its own rather than a
+   * filter — the ministries and registrars of the other decks don't exist
+   * in it (lib/bicma.ts). Every other start clears it.
+   */
+  release?: "bicma";
 }
 
 /** The guided demo's two scripts. */
-export type GuideId = "full" | "presentation";
+export type GuideId = "full" | "presentation" | "bicma";
 
 export interface DemoState {
   /** Which organization the workspace is currently showing. */
@@ -2793,6 +2934,12 @@ export interface DemoState {
   integration: IssuerIntegration;
   /** Flow 5 — NDI's revised drafts, each answering an objection. */
   draftRevisions: DraftRevision[];
+  /** BICMA world — BICMA's own licence records (its system, simulated). */
+  licenceRecords: LicenceRecord[];
+  /** BICMA world — what the capability gate recorded in observe mode. */
+  gateLog: GateLogEntry[];
+  /** BICMA world — verifiers' requests to see a licence. */
+  licenceRequests: LicenceRequest[];
   /** Flow 5 — what NDI's service account was agreed to do, per entity type (EW-FLOW5-SD §4.4). */
   authorisations: Authorisation[];
   /**
@@ -2834,7 +2981,7 @@ const ISSUER_DID = "did:polygon:0x63e1c57eb106e9daa28f8883118b7b35ce6288c1";
 const NOW = new Date();
 
 /** A date this many days from today, as YYYY-MM-DD. */
-const day = (offset: number): string =>
+export const day = (offset: number): string =>
   new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate() + offset))
     .toISOString()
     .slice(0, 10);
@@ -4731,6 +4878,9 @@ export const SEED: DemoState = {
   ],
   artefactObjections: [],
   draftRevisions: [],
+  licenceRecords: [],
+  gateLog: [],
+  licenceRequests: [],
   /* The authority's own grant, written when it adopted for companies. */
   authorisations: [
     {
