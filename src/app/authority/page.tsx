@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function Page(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-6">
-      <AuthorityConsoleView />
+      <AuthorityConsoleView designationShown />
       {/* The designation region (SCR-DSG-05). */}
       <Suspense fallback={null}>
         <DesignationAuthoritySection />

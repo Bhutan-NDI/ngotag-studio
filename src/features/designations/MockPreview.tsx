@@ -6,8 +6,8 @@
  * Says the screens are showing sample data, and (on the authority's screens)
  * lets you look at them as any of the sample organisations, as its owner or as
  * a member, with the account's identity confirmed or not, so each state can be
- * seen. The choices live in the address bar. Once there is a real account, its
- * own organisation, role and identity replace all three.
+ * seen. The choices live in the address bar. Without `?org=` those screens
+ * are the platform's, for the signed-in account.
  */
 
 import React, { Suspense } from 'react'
@@ -24,21 +24,27 @@ export type MockRole = 'OWNER' | 'MEMBER'
 
 /** The organisation the authority screens are looking at, and the role in it. */
 export function useMockPreview(): {
+  /** The address names a sample organisation, so the screen shows samples. */
+  sample: boolean
   organisationId: string
   role: MockRole
   identityConfirmed: boolean
 } {
   const params = useSearchParams()
   return {
-    organisationId: params.get('org') ?? 'org-cra',
+    sample: params.has('org'),
+    organisationId: params.get('org') ?? '',
     role: params.get('role') === 'member' ? 'MEMBER' : 'OWNER',
     identityConfirmed: params.get('identity') !== 'unconfirmed',
   }
 }
 
-/** The two choices as a query string, so a link keeps looking as the same person. */
+/** The choices as a query string, so a link keeps looking as the same person. */
 export function usePreviewSuffix(): string {
-  const { organisationId, role, identityConfirmed } = useMockPreview()
+  const { sample, organisationId, role, identityConfirmed } = useMockPreview()
+  if (!sample) {
+    return ''
+  }
   const identity = identityConfirmed ? '' : '&identity=unconfirmed'
   return `?org=${organisationId}&role=${role === 'OWNER' ? 'owner' : 'member'}${identity}`
 }

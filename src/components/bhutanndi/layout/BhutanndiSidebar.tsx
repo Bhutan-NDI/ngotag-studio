@@ -9,7 +9,9 @@ import { Organization } from '@/features/dashboard/type/organization'
 import { getAllOrganizations } from '@/app/api/organization'
 import { mobileVerifierNavItem, navItems } from '@/constants/data'
 import { useCanSeeAllMigrations } from '@/features/walletMigration/useCanSeeAllMigrations'
+import { useHasDesignation } from '@/features/designations/useHasDesignation'
 import { usePlatformAccount } from '@/features/platformInvitations/usePlatformAccount'
+import { withAuthority } from './authorityNavItem'
 import {
   resetOrgState,
   setOrgId,
@@ -48,6 +50,7 @@ const ICON_MAP: Record<string, IconName> = {
   key: 'key',
   fileText: 'fileText',
   organization: 'building',
+  certificate: 'certificate',
 }
 
 function iconFor(name?: string): IconName {
@@ -61,17 +64,6 @@ function iconFor(name?: string): IconName {
 const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
   { label: 'Invitations', href: '/invitations', icon: 'mail' },
   { label: 'Developer settings', href: '/developers-setting', icon: 'key' },
-  // The adoption and designation screens need platform endpoints that don't
-  // exist yet, so the link is off unless the build turns it on.
-  ...(DESIGNATIONS_ENABLED
-    ? [
-        {
-          label: 'Authority',
-          href: '/authority',
-          icon: 'certificate' as IconName,
-        },
-      ]
-    : []),
 ]
 
 // Platform admins only: agency and administrator invitations (FLOW-ONB-02).
@@ -172,6 +164,7 @@ export function BhutanndiSidebar({
   // The Mobile Verifier section is shown only with Manage Mobile Verifier.
   const managesMobileVerifier =
     useHasOrgRole(MOBILE_VERIFIER_ROLES.VERIFIER) || isPlatformAdmin
+  const hasDesignation = useHasDesignation()
   const visibleNavItem = useMemo(() => {
     const navItems = managesMobileVerifier
       ? managedNavItem
@@ -179,7 +172,7 @@ export function BhutanndiSidebar({
           (item) => item.title !== mobileVerifierNavItem.title,
         )
     if (!mobileVerifierOnly) {
-      return navItems
+      return hasDesignation ? withAuthority(navItems) : navItems
     }
     return navItems.filter(
       (item) =>
@@ -188,6 +181,7 @@ export function BhutanndiSidebar({
         item.title === mobileVerifierNavItem.title,
     )
   }, [
+    hasDesignation,
     managedNavItem,
     managesMobileVerifier,
     mobileVerifierOnly,

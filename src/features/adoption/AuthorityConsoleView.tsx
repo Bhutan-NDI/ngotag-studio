@@ -172,7 +172,12 @@ function SectionHeading({ children }: { children: string }): React.JSX.Element {
  * designation itself
  * belong to the SCR-DSG-05 region of this page and aren't built here.
  */
-export function AuthorityConsoleView(): React.JSX.Element {
+export function AuthorityConsoleView({
+  designationShown = false,
+}: {
+  /** The page also shows the designation, which says itself when there is none. */
+  designationShown?: boolean
+}): React.JSX.Element {
   const { state, reload } = useAuthorityConsole()
   const { role } = useAuthorityAccess()
   const router = useRouter()
@@ -221,7 +226,7 @@ export function AuthorityConsoleView(): React.JSX.Element {
 
       {state.kind === 'loading' ? <Loader /> : null}
 
-      {state.kind === 'unavailable' ? (
+      {state.kind === 'unavailable' && !designationShown ? (
         <Panel>
           <EmptyState
             icon="building"
