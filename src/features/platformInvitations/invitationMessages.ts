@@ -94,6 +94,8 @@ export function adminProblemMessage(
       return errors.wrongState
     case 'INVALID_REQUEST':
       return errors.invalid
+    case 'SCOPE_TOO_MANY_CREDENTIAL_TYPES':
+      return errors.scopeTooMany
     case 'offline':
       return errors.offline
     case 'unavailable':

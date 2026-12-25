@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
+import { DESIGNATIONS_ENABLED } from './designationsFlag'
 import { isShownToAuthority } from './designationContract'
 import { listAuthorityDesignations } from './authorityDesignationApi'
 import { useAppSelector } from '@/lib/hooks'
@@ -10,7 +11,8 @@ import { useAppSelector } from '@/lib/hooks'
  * Whether the selected organisation has a designation to see at /authority,
  * for the sidebar: like the prototype, the link is only there for an
  * authority. False until the platform says so, and when it refuses or can't
- * be reached. Asked once per organisation and page load.
+ * be reached. Asked once per organisation and page load, and never while the
+ * designation screens are switched off.
  */
 export function useHasDesignation(): boolean {
   const token = useAppSelector((s) => s.auth.token)
@@ -19,7 +21,7 @@ export function useHasDesignation(): boolean {
   const [designatedOrgId, setDesignatedOrgId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!token || !orgId) {
+    if (!DESIGNATIONS_ENABLED || !token || !orgId) {
       return undefined
     }
     let cancelled = false

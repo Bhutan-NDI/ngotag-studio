@@ -88,6 +88,22 @@ export const invitationCopy = {
         note: 'Registers as a business. No second administrator is needed.',
       },
     },
+    scopeLabel: 'It will confirm',
+    scopeHelper:
+      'Once this is approved and switched on, the scope can’t be edited. Widening it later means a new designation and a second approval.',
+    scopeRequired: 'Choose at least one thing it will confirm.',
+    scopeLeftOut: (lines: string[]): string => {
+      if (lines.length === 1) {
+        return `The invitation you are correcting also covered ${lines[0]}, which isn’t on the list any more, so it isn’t ticked. Choose again if it should still be covered.`
+      }
+      const named = `${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]}`
+      return `The invitation you are correcting also covered ${named}, which aren’t on the list any more, so they aren’t ticked. Choose again if they should still be covered.`
+    },
+    legalBasisLabel: 'Legal basis',
+    legalBasisHelper:
+      'The law or order that gives it this role, with its reference. The approver sees this.',
+    legalBasisPlaceholder:
+      'For example, the licensing of businesses under the Ministry’s mandate, NDI/DSG/2026/002',
     purposeNoteLabel: 'What it will issue — for the approver',
     purposeNoteHelper: 'Optional. The approver sees this.',
     summaryHeading: 'What this invitation does',
@@ -143,6 +159,7 @@ export const invitationCopy = {
     emailInvalid: 'Enter an email address, like name@agency.gov.bt.',
     orgNameRequired: 'Enter the organisation’s name.',
     purposeRequired: 'Choose what it is being brought on for.',
+    legalBasisRequired: 'State the legal basis.',
     notAllowed:
       'Only platform administrators can invite agencies and administrators.',
     /** Root account (S9, P8) — Kind A only, custodians named, reason optional. */
@@ -180,6 +197,14 @@ export const invitationCopy = {
     invitationTo: 'Invitation to',
     proposedByLabel: 'Proposed by',
     willIssue: 'What it will issue',
+    willConfirm: 'It will confirm',
+    legalBasis: 'Legal basis',
+    designationMissing: 'Not recorded',
+    /** In place of the hint, when the platform would refuse the approval. */
+    cannotApproveMissing: (mine: boolean): string =>
+      `This invitation was made before its scope was recorded, so it can’t be approved. ${mine ? 'Withdraw' : 'Refuse'} it and send a new one.`,
+    cannotApproveClosed: (mine: boolean): string =>
+      `The designation this invitation would bring on is no longer open, so it can’t be approved. ${mine ? 'Withdraw' : 'Refuse'} it and send a new one.`,
     hint: 'Approving sends the invitation. Refusing means it is never sent.',
     approveTitle: (subject: string): string => `Approve ${subject}?`,
     approveStopsHeading: 'What happens',
@@ -356,11 +381,22 @@ export const invitationCopy = {
     bodyOrganisation:
       'Registering takes a few steps: what kind of organisation it is, its registration details, and a check with your NDI wallet.',
     registerOrganisation: 'Register the organisation',
+    continueRegistration: 'Continue setting up the organisation',
     headingAdmin: 'You’re now a platform administrator',
     bodyAdmin:
       'You can invite agencies and administrators, and approve what other administrators propose.',
     goToAdminConsole: 'Go to the admin console',
     signOut: 'Sign out',
+  },
+
+  /** Registering the organisation an accepted invitation names (FLOW-ORG-02 step 1). */
+  registration: {
+    lockedName: 'This is the name on your invitation.',
+    unread:
+      'We couldn’t read your invitation, so the organisation can’t be registered yet. Reload the page to try again.',
+    /** E11 */
+    unfinished:
+      'Your organisation isn’t set up yet. Finish setting it up to continue.',
   },
 
   /** E15 → SCR-ONB-06, Confirm your identity (Wangchuk's screen). */
@@ -395,6 +431,8 @@ export const invitationCopy = {
       'This invitation has changed since you opened it. Refresh to see where it stands.',
     invalid:
       'Some details are missing or not valid. Check the form and try again.',
+    scopeTooMany:
+      'A designation can name at most 10 credential types. Remove some and try again.',
     offline:
       'You’re offline or the platform can’t be reached. Nothing was changed — try again.',
     unavailable:

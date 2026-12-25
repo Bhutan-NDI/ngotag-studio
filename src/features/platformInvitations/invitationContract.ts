@@ -24,6 +24,19 @@ export type InvitationPurpose =
   | 'ACCREDITATION'
   | 'BUSINESS_REGISTRATION'
 
+/**
+ * The designation a foundational-issuer invitation creates, as the platform's
+ * list and invitee routes return it (platform #192). Null or absent for any
+ * other purpose.
+ */
+export interface InvitationDesignation {
+  id: string
+  /** PENDING · ACTIVE · WITHDRAWN. */
+  status: string
+  legalBasis: string
+  scope: DesignationScopeItem[]
+}
+
 /** The Annex C.1 record, as an admin sees it. Dates arrive as ISO strings. */
 export interface OrganisationInvitation {
   id: string
@@ -46,6 +59,7 @@ export interface OrganisationInvitation {
   registrationNumber: string | null
   purpose: InvitationPurpose | null
   purposeNote: string | null
+  designation?: InvitationDesignation | null
   requiresApproval: boolean
   approvedBy: string | null
   approvedAt: string | null
@@ -79,7 +93,10 @@ export interface InviteeView {
   registrationNumber: string | null
   purpose: InvitationPurpose | null
   purposeNote: string | null
+  designation?: InvitationDesignation | null
   expiresAt: string | null
+  /** The organisation registered with this invitation, if any. */
+  registeredOrgId?: string | null
 }
 
 /** POST /platform/organisation-invitations and …/:id/approve. */
@@ -171,6 +188,13 @@ export interface CreateInvitationInput {
   registrationNumber?: string
   purpose?: InvitationPurpose
   purposeNote?: string
+  /**
+   * FOUNDATIONAL_ISSUER only, and required there (platform #192): the
+   * invitation creates the designation, so what it covers and its legal basis
+   * are approved with it. The platform refuses both for any other purpose.
+   */
+  legalBasis?: string
+  scope?: DesignationScopeItem[]
   /** Root-issued Kind A only (S9, S10): the custodians present, and a reason if given. */
   rootCustodians?: string[]
   rootReason?: string
@@ -195,6 +219,7 @@ export const INVITATION_ERROR = {
   NOT_FOUND: 'INVITATION_NOT_FOUND',
   WRONG_STATE: 'INVITATION_WRONG_STATE',
   INVALID_REQUEST: 'INVITATION_INVALID_REQUEST',
+  SCOPE_TOO_MANY_CREDENTIAL_TYPES: 'INVITATION_SCOPE_TOO_MANY_CREDENTIAL_TYPES',
 } as const
 
 export type InvitationErrorKey = keyof typeof INVITATION_ERROR

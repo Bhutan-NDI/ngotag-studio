@@ -26,6 +26,9 @@ interface BhutanndiSignupEmailCardProps {
   busy: boolean
   addFailure: string | null
   onDismissFailure: () => void
+  /** ONB-01/A1: say the invitee has an account, and offer to sign in. */
+  hasAccount: boolean
+  onSignIn: () => void
 }
 
 /**
@@ -43,6 +46,8 @@ export function BhutanndiSignupEmailCard({
   busy,
   addFailure,
   onDismissFailure,
+  hasAccount,
+  onSignIn,
 }: BhutanndiSignupEmailCardProps): React.JSX.Element {
   return (
     <>
@@ -54,9 +59,24 @@ export function BhutanndiSignupEmailCard({
         />
       ) : null}
 
-      <p className="text-bhutanndi-muted relative z-[4] m-0 text-[13.5px] leading-[1.55]">
-        {copy.body}
-      </p>
+      {hasAccount ? (
+        <p
+          role="status"
+          className="border-bhutanndi-grid text-bhutanndi-accent relative z-[4] m-0 flex items-start gap-2.5 rounded-xl border bg-[var(--bhutanndi-mint-08)] px-3.5 py-3 text-[13px] leading-[1.5]"
+        >
+          <Icon
+            name="userCheck"
+            size={15}
+            strokeWidth={2}
+            className="mt-px flex-none"
+          />
+          <span className="flex-1">{copy.alreadyHaveAccountForInvitation}</span>
+        </p>
+      ) : (
+        <p className="text-bhutanndi-muted relative z-[4] m-0 text-[13.5px] leading-[1.55]">
+          {copy.body}
+        </p>
+      )}
 
       <label className={FIELD_BLOCK_CLASS}>
         <span className={LABEL_CLASS}>{copy.emailLabel}</span>
@@ -96,32 +116,41 @@ export function BhutanndiSignupEmailCard({
         ) : null}
       </label>
 
-      <p className="border-bhutanndi-grid text-bhutanndi-muted relative z-[4] m-0 flex items-start gap-2.5 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-3.5 py-3 text-[12.5px] leading-[1.5]">
-        <Icon
-          name="userCheck"
-          size={15}
-          strokeWidth={2}
-          className="mt-px flex-none"
-        />
-        <span className="flex-1">{copy.proxyNotice}</span>
-      </p>
+      {hasAccount ? (
+        <GradientButton type="button" block onClick={onSignIn} className="mt-1">
+          {copy.signIn}
+          <Icon name="arrowRight" size={16} strokeWidth={2} />
+        </GradientButton>
+      ) : (
+        <>
+          <p className="border-bhutanndi-grid text-bhutanndi-muted relative z-[4] m-0 flex items-start gap-2.5 rounded-xl border bg-[var(--bhutanndi-fill-sunk)] px-3.5 py-3 text-[12.5px] leading-[1.5]">
+            <Icon
+              name="userCheck"
+              size={15}
+              strokeWidth={2}
+              className="mt-px flex-none"
+            />
+            <span className="flex-1">{copy.proxyNotice}</span>
+          </p>
 
-      <p className="text-bhutanndi-muted relative z-[4] m-0 flex items-start gap-2.5 text-[12.5px] leading-[1.5]">
-        <Icon
-          name="lock"
-          size={14}
-          strokeWidth={2}
-          className="mt-px flex-none"
-        />
-        <span className="flex-1">
-          {copy.passwordPolicySummary(PASSWORD_SYMBOLS)}
-        </span>
-      </p>
+          <p className="text-bhutanndi-muted relative z-[4] m-0 flex items-start gap-2.5 text-[12.5px] leading-[1.5]">
+            <Icon
+              name="lock"
+              size={14}
+              strokeWidth={2}
+              className="mt-px flex-none"
+            />
+            <span className="flex-1">
+              {copy.passwordPolicySummary(PASSWORD_SYMBOLS)}
+            </span>
+          </p>
 
-      <GradientButton type="submit" block disabled={busy} className="mt-1">
-        {busy ? copy.continuing : copy.continue}
-        {busy ? null : <Icon name="arrowRight" size={16} strokeWidth={2} />}
-      </GradientButton>
+          <GradientButton type="submit" block disabled={busy} className="mt-1">
+            {busy ? copy.continuing : copy.continue}
+            {busy ? null : <Icon name="arrowRight" size={16} strokeWidth={2} />}
+          </GradientButton>
+        </>
+      )}
     </>
   )
 }
