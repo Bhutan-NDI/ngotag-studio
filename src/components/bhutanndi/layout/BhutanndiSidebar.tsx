@@ -6,11 +6,12 @@ import { DESIGNATIONS_ENABLED } from '@/features/designations/designationsFlag'
 import { Icon, type IconName } from '@/components/bhutanndi/ui/icons'
 import { NavItem } from '../../../../types'
 import { Organization } from '@/features/dashboard/type/organization'
-import { currentPageNumber, itemPerPage } from '@/config/CommonConstant'
-import { getOrganizations } from '@/app/api/organization'
+import { getAllOrganizations } from '@/app/api/organization'
 import { mobileVerifierNavItem, navItems } from '@/constants/data'
 import { useCanSeeAllMigrations } from '@/features/walletMigration/useCanSeeAllMigrations'
+import { useHasDesignation } from '@/features/designations/useHasDesignation'
 import { usePlatformAccount } from '@/features/platformInvitations/usePlatformAccount'
+import { withAuthority } from './authorityNavItem'
 import {
   resetOrgState,
   setOrgId,
@@ -49,6 +50,7 @@ const ICON_MAP: Record<string, IconName> = {
   key: 'key',
   fileText: 'fileText',
   organization: 'building',
+  certificate: 'certificate',
 }
 
 function iconFor(name?: string): IconName {
@@ -62,9 +64,6 @@ function iconFor(name?: string): IconName {
 const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
   { label: 'Invitations', href: '/invitations', icon: 'mail' },
   { label: 'Developer settings', href: '/developers-setting', icon: 'key' },
-  // The authority console. Its adoption region is always there; the
-  // designation region joins it only while the designations flag is on.
-  { label: 'Authority', href: '/authority', icon: 'certificate' },
 ]
 
 // Platform admins only: agency and administrator invitations (FLOW-ONB-02).
@@ -119,9 +118,6 @@ export function BhutanndiSidebar({
   const dispatch = useAppDispatch()
   const canSeeAllMigrations = useCanSeeAllMigrations()
 
-  const [currentPage] = useState(currentPageNumber)
-  const [pageSize] = useState(itemPerPage)
-  const [searchTerm] = useState('')
   // Bhutanndi-only: the reference places "Organizations" (a real, already-shipped
   // route — src/app/organizations/page.tsx — that has no menu entry in the
   // shared navItems today) right after Dashboard, and Edit/Delete were moved
@@ -168,6 +164,7 @@ export function BhutanndiSidebar({
   // The Mobile Verifier section is shown only with Manage Mobile Verifier.
   const managesMobileVerifier =
     useHasOrgRole(MOBILE_VERIFIER_ROLES.VERIFIER) || isPlatformAdmin
+  const hasDesignation = useHasDesignation()
   const visibleNavItem = useMemo(() => {
     const navItems = managesMobileVerifier
       ? managedNavItem
@@ -175,7 +172,7 @@ export function BhutanndiSidebar({
           (item) => item.title !== mobileVerifierNavItem.title,
         )
     if (!mobileVerifierOnly) {
-      return navItems
+      return hasDesignation ? withAuthority(navItems) : navItems
     }
     return navItems.filter(
       (item) =>
@@ -184,6 +181,7 @@ export function BhutanndiSidebar({
         item.title === mobileVerifierNavItem.title,
     )
   }, [
+    hasDesignation,
     managedNavItem,
     managesMobileVerifier,
     mobileVerifierOnly,
@@ -271,12 +269,7 @@ export function BhutanndiSidebar({
   useEffect(() => {
     const fetchOrganizations = async (): Promise<void> => {
       try {
-        const response = await getOrganizations(
-          currentPage,
-          pageSize,
-          searchTerm,
-          '',
-        )
+        const response = await getAllOrganizations()
         if (
           typeof response !== 'string' &&
           response?.data?.data?.organizations
@@ -325,7 +318,7 @@ export function BhutanndiSidebar({
     }
 
     fetchOrganizations()
-  }, [dispatch, currentPage, pageSize, searchTerm, selectedOrgId])
+  }, [dispatch, selectedOrgId])
 
   useEffect(() => {
     if (ecosystemEnableStatus) {

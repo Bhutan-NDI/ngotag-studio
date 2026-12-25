@@ -49,6 +49,22 @@ describe('stageOf', () => {
       'WITHDRAWN',
     )
   })
+
+  it('waits for the organisation until NDI’s access is granted too (P2)', () => {
+    // Kind N has accepted by its invitation when it gets here.
+    const accepted = makeDesignation({
+      ...base,
+      kind: 'N',
+      status: 'PENDING',
+      approvedBy: person,
+      acceptedBy: person,
+      ndiAccess: 'REMOVED',
+    })
+    expect(stageOf(accepted)).toBe('AWAITING_AUTHORITY')
+    expect(stageOf({ ...accepted, ndiAccess: 'GRANTED' })).toBe(
+      'AWAITING_ACTIVATION',
+    )
+  })
 })
 
 describe('isProposer', () => {

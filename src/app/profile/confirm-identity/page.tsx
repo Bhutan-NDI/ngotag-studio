@@ -13,7 +13,7 @@ function first(value: string | string[] | undefined): string | undefined {
 
 /**
  * SCR-ONB-06 Confirm your identity. From a blocked action (FLOW-ONB-02 E15):
- * `?returnTo=<path>&action=<invite|approve-invitation|accept-invitation>`,
+ * `?returnTo=<path>&action=<invite|approve-invitation|accept-invitation|decide-designation>`,
  * built with confirmIdentityHref(). Only a Studio path is followed.
  */
 export default async function Page({

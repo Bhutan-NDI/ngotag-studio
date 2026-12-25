@@ -1,6 +1,8 @@
 /**
- * The one place the designation screens get their data and make their
- * changes. Today it answers from `designationMock.ts`.
+ * The one place the administrator's designation screens get their data and
+ * make their changes. Today it answers from `designationMock.ts`. The
+ * authority's screens use the platform (`authorityDesignationApi.ts`), and
+ * come here only for a sample organisation.
  *
  * To wire in the real endpoints: replace the body of each function with the
  * call, map the response onto `Designation`, and delete the mock. The
@@ -8,13 +10,12 @@
  *
  * Before this goes live, the mock's stand-ins for who is who also need real
  * checks, not only the data calls:
- * - the owner's role and organisation come from `?role=` and `?org=` in
- *   `MockPreview.tsx`; they must come from the signed-in account;
  * - `isProposer` in `designationContract.ts` matches `MOCK_SELF_ID`;
- * - `/authority` has no owner gate yet.
+ * - the sample half of `useAuthorityDesignations.ts` goes, with `?org=`,
+ *   `?role=` and `?identity=` in `MockPreview.tsx`.
  *
- * Owners at the platform: Sanjeep (create and propose/approve), Badal (accept
- * and grant, remove and restore NDI's access), Tashi (register and activation).
+ * Owners at the platform: Sanjeep (create and propose/approve), Badal (remove
+ * and restore NDI's access), Tashi (register and activation).
  */
 
 import {
@@ -300,6 +301,64 @@ export async function grantEntitlements(
       status: 'ACTIVE',
       activatedAt: stamp(),
       activation: allPass(),
+    }),
+  )
+}
+
+/**
+ * DUMMY, sample only: the official accepts the OWNER invitation sent on
+ * approval (FLOW-ORG-02 A1a) and becomes the organisation's owner. On the
+ * platform this happens on their side; the review screen offers it so a sample
+ * can move on. Delete at API integration, with OwnershipSampleControls.
+ */
+export async function takeOwnershipSample(
+  id: string,
+): Promise<DesignationResult<Designation>> {
+  await wait(300)
+  const found = mockStore.find(id)
+  if (!found) {
+    return fail('NOT_FOUND')
+  }
+  if (stageOf(found) !== 'AWAITING_OWNERSHIP') {
+    return fail('WRONG_STATE')
+  }
+  return ok(
+    mockStore.replace({
+      ...found,
+      ownershipTakenAt: stamp(),
+      ownerName: found.official?.name ?? found.ownerName,
+    }),
+  )
+}
+
+/**
+ * DUMMY, sample only: the official declines the OWNER invitation (E14). The
+ * designation ends and nothing changes in the organisation. Delete at API
+ * integration, with OwnershipSampleControls.
+ */
+export async function declineOwnershipSample(
+  id: string,
+): Promise<DesignationResult<Designation>> {
+  await wait(300)
+  const found = mockStore.find(id)
+  if (!found) {
+    return fail('NOT_FOUND')
+  }
+  if (stageOf(found) !== 'AWAITING_OWNERSHIP') {
+    return fail('WRONG_STATE')
+  }
+  const at = stamp()
+  return ok(
+    mockStore.replace({
+      ...found,
+      status: 'WITHDRAWN',
+      withdrawnBy: {
+        id: `official-${found.organisation.id}`,
+        name: found.official?.name ?? found.ownerName,
+      },
+      withdrawnAt: at,
+      withdrawReason: null,
+      ownershipDeclinedAt: at,
     }),
   )
 }

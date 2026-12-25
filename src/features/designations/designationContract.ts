@@ -2,9 +2,10 @@
  * The designation, as the screens read it (UX-EW-02 SCR-DSG-01 to SCR-DSG-05,
  * FLOW-ORG-02, EW-FLOW5-SD §4.1).
  *
- * No designation endpoints exist yet. This is the shape the screens need,
- * written from the specification; when the endpoints land, `designationApi.ts`
- * maps the response onto it and nothing else changes.
+ * This is the shape the screens need, written from the specification. The
+ * authority's screens read it from the platform (`authorityDesignation.ts`
+ * maps the answer onto it); the administrator's have no endpoints yet and
+ * answer from `designationApi.ts`.
  */
 
 /** PENDING until activation, then ACTIVE; WITHDRAWN is terminal (EW-FLOW5-SD §5.1). */
@@ -16,6 +17,7 @@ export type DesignationStatus = 'PENDING' | 'ACTIVE' | 'WITHDRAWN'
  */
 export type DesignationStage =
   | 'AWAITING_APPROVAL'
+  | 'AWAITING_OWNERSHIP'
   | 'AWAITING_AUTHORITY'
   | 'AWAITING_ACTIVATION'
   | 'ACTIVE'
@@ -82,10 +84,22 @@ export interface Designation {
   id: string
   kind: DesignationKind
   organisation: { id: string; name: string }
-  /** The OWNER who must accept, named so a member knows who can act. */
+  /** The OWNER who must accept, named so a member knows who can act. Empty when not known. */
   ownerName: string
   /** Kind E: who NDI agreed to hand the organisation to. Null for Kind N. */
   official: Official | null
+  /**
+   * Kind E: when the official accepted the OWNER invitation sent on approval
+   * (FLOW-ORG-02 A1a). Until then the designation waits for them (E15).
+   */
+  ownershipTakenAt: string | null
+  /** Kind E: the official declined the OWNER invitation, which ended it (E14). */
+  ownershipDeclinedAt: string | null
+  /**
+   * When the organisation was taken off NDI's public list of trusted
+   * organisations because the designation was never switched on (E20).
+   */
+  delistedAt: string | null
   scope: ScopePair[]
   /** Free text, with a reference. NDI records it; it does not adjudicate it. */
   legalBasis: string
@@ -114,6 +128,18 @@ export interface Designation {
   approvers: string[]
   /** The approver asked the proposer for more; it changes nothing (FLOW-ORG-02 A1). */
   infoRequest: { by: Person; question: string; at: string } | null
+  /** Who is looking, as the platform sees them. Absent on the sample data. */
+  viewer?: AuthorityViewer
+}
+
+/**
+ * Whether the person reading SCR-DSG-03 can decide. Only an owner can, and
+ * only once their identity is confirmed (FLOW-ORG-02 A2); the platform checks
+ * both again on the decision.
+ */
+export interface AuthorityViewer {
+  isOwner: boolean
+  identityConfirmed: boolean
 }
 
 export function stageOf(designation: Designation): DesignationStage {
@@ -126,7 +152,32 @@ export function stageOf(designation: Designation): DesignationStage {
   if (!designation.approvedBy) {
     return 'AWAITING_APPROVAL'
   }
-  return designation.acceptedBy ? 'AWAITING_ACTIVATION' : 'AWAITING_AUTHORITY'
+  // Kind E: the official named on the proposal takes ownership first (E15).
+  if (designation.kind === 'E' && designation.ownershipTakenAt === null) {
+    return 'AWAITING_OWNERSHIP'
+  }
+  // Both are needed before activation (P2). Kind N has accepted by its
+  // invitation and still has NDI's access to grant (FLOW-ORG-02 step 2).
+  return designation.acceptedBy && designation.ndiAccess === 'GRANTED'
+    ? 'AWAITING_ACTIVATION'
+    : 'AWAITING_AUTHORITY'
+}
+
+/**
+ * Whether the organisation is shown it at all: not before NDI has approved it
+ * and the official has taken ownership, nor a handover that official declined
+ * (E14), which was never the organisation's.
+ */
+export function isShownToAuthority(designation: Designation): boolean {
+  switch (stageOf(designation)) {
+    case 'AWAITING_APPROVAL':
+    case 'AWAITING_OWNERSHIP':
+      return false
+    case 'WITHDRAWN':
+      return !designation.ownershipDeclinedAt
+    default:
+      return true
+  }
 }
 
 /**
@@ -198,6 +249,8 @@ export type DesignationProblem =
   | 'WRONG_STATE'
   | 'SELF_APPROVAL'
   | 'NOT_ALLOWED'
+  | 'IDENTITY_NOT_CONFIRMED'
+  | 'NDI_NOT_READY'
   | 'UNREACHABLE'
 
 export type DesignationResult<T> =

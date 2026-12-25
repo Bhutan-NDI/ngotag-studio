@@ -1,15 +1,16 @@
 'use client'
 
+import { CouldNotRead, StageBadge, personName } from './DesignationParts'
 import {
   type Designation,
   type Person,
   entityTypesText,
+  isShownToAuthority,
   scopeText,
   shortDate,
   stageOf,
 } from './designationContract'
 import { MockPreview, useMockPreview, usePreviewSuffix } from './MockPreview'
-import { StageBadge, personName } from './DesignationParts'
 
 import { DetailList } from '@/components/bhutanndi/ui/DetailList'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
@@ -20,7 +21,7 @@ import { Panel } from '@/components/bhutanndi/ui/Panel'
 import React from 'react'
 import { StatusPill } from '@/components/bhutanndi/ui/StatusPill'
 import { designationCopy } from '@/config/copy/designations'
-import { useDesignationList } from './useDesignations'
+import { useAuthorityDesignationList } from './useAuthorityDesignations'
 
 const copy = designationCopy.status
 
@@ -88,9 +89,12 @@ function DesignationCard({
               { label: copy.proposedAndApproved, value: people },
               {
                 label: copy.accepted,
-                value: `${designation.acceptedBy?.name ?? ''}, ${shortDate(
-                  designation.acceptedAt,
-                )}`,
+                value: [
+                  designation.acceptedBy?.name,
+                  shortDate(designation.acceptedAt),
+                ]
+                  .filter(Boolean)
+                  .join(', '),
               },
               ...(active
                 ? [
@@ -117,7 +121,7 @@ function PendingCard({
   return (
     <Panel>
       <div className="relative z-[4] flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col items-start gap-2">
           <StatusPill status={designationCopy.waitingForYou.toLowerCase()} />
           <p className={body}>
             {copy.pendingMessage(
@@ -140,23 +144,19 @@ function PendingCard({
  * shows only while the designations flag is on.
  */
 export function DesignationAuthoritySection(): React.JSX.Element {
-  const { organisationId } = useMockPreview()
-  const state = useDesignationList()
+  const { sample } = useMockPreview()
+  const state = useAuthorityDesignationList()
 
-  const mine = (state.data ?? []).filter(
-    (item) => item.organisation.id === organisationId,
-  )
+  const mine = (state.data ?? []).filter(isShownToAuthority)
   const waiting = mine.filter((i) => stageOf(i) === 'AWAITING_AUTHORITY')
   const standing = mine.filter((i) =>
     ['AWAITING_ACTIVATION', 'ACTIVE'].includes(stageOf(i)),
   )
   const ended = mine.filter((i) => stageOf(i) === 'WITHDRAWN')
-  // A proposal that hasn't reached the authority yet isn't shown to it.
-  const visible = waiting.length + standing.length + ended.length
 
   return (
     <div className="flex flex-col gap-6">
-      <MockPreview showSelectors />
+      {sample ? <MockPreview showSelectors /> : null}
 
       {state.loading && !state.data ? (
         <div className="flex justify-center p-10">
@@ -164,7 +164,9 @@ export function DesignationAuthoritySection(): React.JSX.Element {
         </div>
       ) : null}
 
-      {state.data && visible === 0 ? (
+      {!state.loading && !state.data ? <CouldNotRead state={state} /> : null}
+
+      {state.data && mine.length === 0 ? (
         <Panel>
           <EmptyState
             icon="certificate"
@@ -196,7 +198,9 @@ export function DesignationAuthoritySection(): React.JSX.Element {
               )}
             </p>
             <p className={body}>
-              {copy.withdrawnMessage(item.withdrawReason ?? '')}
+              {item.declinedByAuthority
+                ? copy.declinedMessage(item.withdrawReason ?? '')
+                : copy.withdrawnMessage(item.withdrawReason ?? '')}
             </p>
             <p className="text-bhutanndi-muted m-0 text-[13.5px]">
               {copy.withdrawnNothing}
