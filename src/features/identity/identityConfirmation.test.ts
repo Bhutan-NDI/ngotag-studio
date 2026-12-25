@@ -273,6 +273,12 @@ describe('coming from a blocked action', () => {
         '/users/organisation-invitations/0b6f?x=1',
       ),
     ).toBe('accept-invitation')
+    expect(blockedActionFromRequest('post', '/platform/designations')).toBe(
+      'manage-designation',
+    )
+    expect(
+      blockedActionFromRequest('post', '/platform/designations/0b6f/approve'),
+    ).toBe('manage-designation')
     expect(
       blockedActionFromRequest('get', '/users/organisation-invitations/0b6f'),
     ).toBeUndefined()

@@ -1,4 +1,6 @@
+import { MAX_LEGAL_BASIS } from '@/features/platformInvitations/invitationContract'
 import { designationCopy } from '@/config/copy/designations'
+import { legalBasisText } from './platformDesignation'
 
 const copy = designationCopy.propose
 
@@ -18,6 +20,7 @@ export interface ProposeFields {
   officialEmail: string
   scopeCount: number
   legalBasis: string
+  legalReference?: string
 }
 
 /** What is wrong with a proposal, by field. Empty when it can be proposed. */
@@ -40,6 +43,11 @@ export function proposeErrors(fields: ProposeFields): Record<string, string> {
   }
   if (!fields.legalBasis.trim()) {
     errors.legalBasis = copy.legalBasisRequired
+  } else {
+    const text = legalBasisText(fields.legalBasis, fields.legalReference ?? '')
+    if (text.length > MAX_LEGAL_BASIS) {
+      errors.legalBasis = copy.legalBasisTooLong(text.length - MAX_LEGAL_BASIS)
+    }
   }
   return errors
 }

@@ -6,17 +6,17 @@
  * Says the screens are showing sample data, and (on the authority's screens)
  * lets you look at them as any of the sample organisations, as its owner or as
  * a member, with the account's identity confirmed or not, so each state can be
- * seen. The choices live in the address bar. Without `?org=` those screens
- * are the platform's, for the signed-in account.
+ * seen. The choices live in the address bar. Without a sample organisation
+ * in `?org=` those screens are the platform's, for the signed-in account.
  */
 
 import React, { Suspense } from 'react'
+import { isSampleOrganisation, mockStore } from './designationMock'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { Select } from '@/components/bhutanndi/ui/Select'
 import { designationCopy } from '@/config/copy/designations'
-import { mockStore } from './designationMock'
 
 const copy = designationCopy.mock
 
@@ -32,7 +32,7 @@ export function useMockPreview(): {
 } {
   const params = useSearchParams()
   return {
-    sample: params.has('org'),
+    sample: isSampleOrganisation(params.get('org')),
     organisationId: params.get('org') ?? '',
     role: params.get('role') === 'member' ? 'MEMBER' : 'OWNER',
     identityConfirmed: params.get('identity') !== 'unconfirmed',

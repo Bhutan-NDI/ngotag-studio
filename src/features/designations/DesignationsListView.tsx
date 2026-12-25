@@ -1,5 +1,6 @@
 'use client'
 
+import { CouldNotRead, StageBadge } from './DesignationParts'
 import {
   type Designation,
   entityTypesText,
@@ -7,15 +8,14 @@ import {
   stageOf,
 } from './designationContract'
 import React, { useMemo } from 'react'
+
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { Icon } from '@/components/bhutanndi/ui/icons'
 import Link from 'next/link'
 import Loader from '@/components/Loader'
-import { MockPreview } from './MockPreview'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
-import { StageBadge } from './DesignationParts'
 import { designationCopy } from '@/config/copy/designations'
 import { useDesignationList } from './useDesignations'
 import { useRouter } from 'next/navigation'
@@ -157,13 +157,13 @@ export function DesignationsListView(): React.JSX.Element {
       <p className="text-bhutanndi-muted m-0 max-w-[70ch] text-[14px] leading-[1.6]">
         {copy.intro}
       </p>
-      <MockPreview />
-
       {state.loading && !state.data ? (
         <div className="flex justify-center p-10">
           <Loader />
         </div>
       ) : null}
+
+      {!state.loading && !state.data ? <CouldNotRead state={state} /> : null}
 
       {state.data ? (
         <>

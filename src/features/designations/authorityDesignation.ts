@@ -109,7 +109,15 @@ export function problemOf(failure: ApiFailure): DesignationProblem {
   if (failure.codes.includes('NDI_PRINCIPAL_NOT_CONFIGURED')) {
     return 'NDI_NOT_READY'
   }
+  if (failure.codes.includes('SELF_APPROVAL')) {
+    return 'SELF_APPROVAL'
+  }
+  if (failure.codes.includes('PROTECTED_ORGANISATION')) {
+    return 'PROTECTED_ORGANISATION'
+  }
   switch (failure.statusCode) {
+    case 400:
+      return 'INVALID'
     case 403:
       return 'NOT_ALLOWED'
     case 404:

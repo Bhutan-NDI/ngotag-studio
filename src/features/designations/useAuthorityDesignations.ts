@@ -7,11 +7,8 @@
  * is answered from the sample data; that half goes with `designationMock.ts`.
  */
 
-import type {
-  Designation,
-  DesignationProblem,
-  DesignationResult,
-} from './designationContract'
+import type { Designation, DesignationResult } from './designationContract'
+import { type Loaded, useRead } from './useDesignations'
 import {
   acceptAuthorityDesignation,
   declineAuthorityDesignation,
@@ -24,52 +21,10 @@ import {
   getDesignation,
   listDesignations,
 } from './designationApi'
-import { useCallback, useEffect, useState } from 'react'
 
-import type { Loaded } from './useDesignations'
 import { useAppSelector } from '@/lib/hooks'
+import { useCallback } from 'react'
 import { useMockPreview } from './MockPreview'
-
-/** Reads when `ready`, and again whenever `read` changes; a late answer is dropped. */
-function useRead<T>(
-  read: () => Promise<DesignationResult<T>>,
-  ready: boolean,
-): Loaded<T> {
-  const [data, setData] = useState<T | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [problem, setProblem] = useState<DesignationProblem | null>(null)
-  const [tick, setTick] = useState(0)
-
-  // Another organisation or designation: never show the last one's.
-  useEffect(() => {
-    setData(null)
-    setProblem(null)
-  }, [read])
-
-  useEffect(() => {
-    if (!ready) {
-      return undefined
-    }
-    let cancelled = false
-    setLoading(true)
-    void read().then((result) => {
-      if (cancelled) {
-        return
-      }
-      setLoading(false)
-      setProblem(result.ok ? null : result.problem)
-      if (result.ok) {
-        setData(result.value)
-      }
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [read, ready, tick])
-
-  const reload = useCallback(() => setTick((n) => n + 1), [])
-  return { data, loading, problem, reload, set: setData }
-}
 
 function useSource(): {
   sample: boolean

@@ -1,135 +1,57 @@
 'use client'
 
-import {
-  ChecksCallout,
-  DesignationGate,
-  ReasonPanel,
-  StageBadge,
-  messageFor,
-  provenanceItems,
-} from './DesignationParts'
+import { ApproveDialog, StageNotes } from './DesignationReviewParts'
 import {
   type Designation,
   type DesignationResult,
   entityTypesText,
   isProposer,
   scopeText,
-  shortDate,
-  singularChoice,
   stageOf,
 } from './designationContract'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  HandoverDeclined,
-  OwnershipSampleControls,
-} from './DesignationHandover'
+  DesignationGate,
+  ReasonPanel,
+  StageBadge,
+  messageFor,
+  provenanceItems,
+} from './DesignationParts'
 import React, { useState } from 'react'
-import {
-  approveDesignation,
-  askAboutDesignation,
-  refuseDesignation,
-  withdrawDesignation,
-} from './designationApi'
+import { useAdminDecisions, useDesignation } from './useDesignations'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { DESIGNATIONS_ROUTE } from './DesignationsListView'
 import { DetailList } from '@/components/bhutanndi/ui/DetailList'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
-import { Icon } from '@/components/bhutanndi/ui/icons'
+import { IdentityRequired } from '@/features/platformInvitations/IdentityRequired'
 import { MockPreview } from './MockPreview'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { designationCopy } from '@/config/copy/designations'
-import { useDesignation } from './useDesignations'
+import { isSampleId } from './platformDesignation'
+import { resendHandoverEmail } from './platformDesignationApi'
 import { usePlatformAccount } from '@/features/platformInvitations/usePlatformAccount'
 
 const copy = designationCopy.review
 const { common } = designationCopy
 
-type Mode = 'idle' | 'refusing' | 'asking' | 'withdrawing'
-type Busy = 'approve' | 'refuse' | 'ask' | 'withdraw' | null
+type Mode = 'idle' | 'refusing' | 'asking' | 'replying' | 'withdrawing'
+type Busy =
+  | 'approve'
+  | 'refuse'
+  | 'ask'
+  | 'reply'
+  | 'withdraw'
+  | 'resend'
+  | null
 
 interface Notice {
   tone: 'success' | 'danger'
   text: string
 }
 
-const note =
-  'border-bhutanndi-grid text-bhutanndi-body m-0 rounded-xl border px-4 py-3 text-[13.5px] leading-[1.55]'
-
-/** Why a designation ended, in the words of whoever ended it. */
-function endedNotice(designation: Designation): string {
-  const who = designation.withdrawnBy?.name ?? 'Someone'
-  const reason = designation.withdrawReason ?? ''
-  if (designation.declinedByAuthority) {
-    return copy.declinedByAuthority(who, reason)
-  }
-  // An approver's refusal (E12) comes from a second administrator before
-  // approval; any other ending is an administrator withdrawing it (A3).
-  const refused =
-    designation.approvedBy === null &&
-    designation.withdrawnBy?.id !== designation.proposedBy.id
-  return refused ? copy.refusedBy(who, reason) : copy.withdrawnNotice(reason)
-}
-
-/** The confirmation before the one decision that can't be taken back. */
-function ApproveDialog({
-  designation,
-  open,
-  busy,
-  onOpenChange,
-  onConfirm,
-}: {
-  designation: Designation
-  open: boolean
-  busy: boolean
-  onOpenChange: (open: boolean) => void
-  onConfirm: () => void
-}): React.JSX.Element {
-  const organisation = designation.organisation.name
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="z-[70]">
-        <DialogHeader>
-          <DialogTitle>{copy.approveTitle(organisation)}</DialogTitle>
-          <DialogDescription>
-            {copy.approveBody(organisation, singularChoice(designation.scope))}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="border-bhutanndi-grid flex flex-col gap-2 rounded-xl border px-4 py-3">
-          <p className="text-bhutanndi-faint font-bhutanndi-mono m-0 text-[10px] tracking-[0.16em] uppercase">
-            {copy.stopsHeading}
-          </p>
-          <ul className="text-bhutanndi-body m-0 flex list-disc flex-col gap-1.5 pl-5 text-[13.5px] leading-[1.55]">
-            {copy.stops(organisation).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-        <DialogFooter>
-          <HairlineButton
-            type="button"
-            disabled={busy}
-            onClick={() => onOpenChange(false)}
-          >
-            {copy.cancel}
-          </HairlineButton>
-          <GradientButton type="button" disabled={busy} onClick={onConfirm}>
-            {busy ? copy.approving : copy.approveConfirm}
-          </GradientButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
+const done = (text: string): Notice => ({ tone: 'success', text })
 
 /**
  * SCR-DSG-02 — Approve a designation. Dual control: a rare, high-consequence
@@ -145,6 +67,7 @@ function ReviewBody({
   onChange: (next: Designation) => void
 }): React.JSX.Element {
   const account = usePlatformAccount()
+  const decisions = useAdminDecisions(designation.id)
   const [mode, setMode] = useState<Mode>('idle')
   const [busy, setBusy] = useState<Busy>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -156,13 +79,32 @@ function ReviewBody({
   // Until the account is known, nothing is offered: the proposer or the root
   // account must not see Approve and Refuse while the profile loads.
   const loadingAccount = account === undefined
-  const mayDecide = !loadingAccount && !mine && account?.isRootAccount !== true
+  const isRoot = account?.isRootAccount === true
+  const mayDecide = !loadingAccount && !mine && !isRoot
   const organisation = designation.organisation.name
+  const sample = isSampleId(designation.id)
+  // The platform takes no decision on these here, only on the invitation.
+  const onInvitation = !sample && designation.kind === 'N'
+  const needsIdentity =
+    !sample && !isRoot && account?.isIdentityConfirmed === false
+  const official = designation.official?.name ?? designation.ownerName
+  const reader = loadingAccount
+    ? 'unknown'
+    : mine
+      ? 'proposer'
+      : mayDecide
+        ? 'approver'
+        : 'other'
+  const canReply =
+    mine &&
+    !onInvitation &&
+    stage === 'AWAITING_APPROVAL' &&
+    designation.infoRequest?.answer === null
 
   const run = async (
     kind: Exclude<Busy, null>,
     call: () => Promise<DesignationResult<Designation>>,
-    success: string,
+    success: (next: Designation) => Notice,
   ): Promise<void> => {
     setBusy(kind)
     setNotice(null)
@@ -170,12 +112,35 @@ function ReviewBody({
     setBusy(null)
     setConfirming(false)
     if (!result.ok) {
-      setNotice({ tone: 'danger', text: messageFor(result.problem) })
+      setNotice({ tone: 'danger', text: messageFor(result.problem, 'admin') })
       return
     }
     setMode('idle')
-    setNotice({ tone: 'success', text: success })
+    setNotice(success(result.value))
     onChange(result.value)
+  }
+
+  const approved = (next: Designation): Notice => {
+    if (next.kind !== 'E' || !next.official) {
+      return done(copy.approved(organisation))
+    }
+    return next.handoverEmailSent === false
+      ? { tone: 'danger', text: copy.approvedNoEmail(next.official.name) }
+      : done(copy.approvedOwnership(next.official.name, organisation))
+  }
+
+  const resend = async (): Promise<void> => {
+    setBusy('resend')
+    setNotice(null)
+    const result = await resendHandoverEmail(designation.id)
+    setBusy(null)
+    if (!result.ok) {
+      setNotice({ tone: 'danger', text: messageFor(result.problem, 'admin') })
+    } else if (result.value.emailSent) {
+      setNotice(done(copy.resent(official)))
+    } else {
+      setNotice({ tone: 'danger', text: copy.notResent })
+    }
   }
 
   const details = [
@@ -206,7 +171,7 @@ function ReviewBody({
         ]}
         title={copy.title}
       />
-      <MockPreview />
+      {sample ? <MockPreview /> : null}
 
       {notice ? (
         <AuthAlert
@@ -236,93 +201,27 @@ function ReviewBody({
 
           <DetailList items={details} />
 
-          {designation.infoRequest ? (
-            <p className={note}>
-              {copy.askedBy(
-                designation.infoRequest.by.name,
-                designation.infoRequest.question,
-              )}
-            </p>
-          ) : null}
-
-          {stage === 'AWAITING_APPROVAL' && !loadingAccount ? (
-            mine ? (
-              // E7: in place of a working control, never after pressing it.
-              <div className={`${note} flex items-start gap-2.5`}>
-                <Icon name="lock" size={16} strokeWidth={2} />
-                <span>
-                  {copy.selfApproval}{' '}
-                  {copy.canApprove(designation.approvers.join(' and '))}
-                </span>
-              </div>
-            ) : mayDecide ? (
-              <p className={note}>{copy.guidance(organisation)}</p>
-            ) : (
-              <p className={note}>{copy.notAdmin}</p>
-            )
-          ) : null}
-
-          {stage === 'AWAITING_OWNERSHIP' ? (
-            <>
-              <p className={note}>
-                {copy.waitingForOwnership(
-                  designation.official?.name ?? designation.ownerName,
-                  organisation,
-                  shortDate(designation.approvedAt),
-                )}
-              </p>
-              <OwnershipSampleControls
-                designation={designation}
-                onChange={onChange}
-              />
-            </>
-          ) : null}
-
-          {stage === 'AWAITING_AUTHORITY' ? (
-            <p className={note}>{copy.waiting(organisation)}</p>
-          ) : null}
-
-          {stage === 'AWAITING_ACTIVATION' ? (
-            <ChecksCallout
-              urgent
-              message={copy.checksFailing}
-              label={copy.seeFailedChecks}
-              href={`${DESIGNATIONS_ROUTE}/${designation.id}/activation`}
-            />
-          ) : null}
-
-          {stage === 'ACTIVE' ? (
-            <ChecksCallout
-              message={copy.designatedNote(shortDate(designation.activatedAt))}
-              label={copy.seeChecks}
-              href={`${DESIGNATIONS_ROUTE}/${designation.id}/activation`}
-            />
-          ) : null}
-
-          {stage === 'WITHDRAWN' && designation.ownershipDeclinedAt ? (
-            <HandoverDeclined designation={designation} />
-          ) : null}
-
-          {stage === 'WITHDRAWN' && !designation.ownershipDeclinedAt ? (
-            <div className="flex flex-col gap-1.5">
-              <p className={note}>{endedNotice(designation)}</p>
-              <p className="text-bhutanndi-muted m-0 text-[13px]">
-                {copy.ended}
-              </p>
-            </div>
-          ) : null}
-
-          {designation.delistedAt ? (
-            <p className={note}>{copy.delisted(organisation)}</p>
-          ) : null}
+          <StageNotes
+            designation={designation}
+            onChange={onChange}
+            reader={reader}
+          />
 
           {(stage === 'AWAITING_OWNERSHIP' ||
             stage === 'AWAITING_AUTHORITY' ||
             stage === 'AWAITING_ACTIVATION') &&
+          !onInvitation &&
           mode === 'idle' ? (
             <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.55]">
               {copy.notOn(organisation)}
             </p>
+          ) : null}
+
+          {needsIdentity &&
+          !onInvitation &&
+          !mine &&
+          stage === 'AWAITING_APPROVAL' ? (
+            <IdentityRequired action="designate" />
           ) : null}
 
           {mode === 'refusing' ? (
@@ -336,8 +235,8 @@ function ReviewBody({
               onSubmit={(reason) =>
                 void run(
                   'refuse',
-                  () => refuseDesignation(designation.id, reason),
-                  copy.refused,
+                  () => decisions.refuse(designation.id, reason),
+                  () => done(copy.refused),
                 )
               }
             />
@@ -353,8 +252,25 @@ function ReviewBody({
               onSubmit={(question) =>
                 void run(
                   'ask',
-                  () => askAboutDesignation(designation.id, question),
-                  copy.asked,
+                  () => decisions.ask(designation.id, question),
+                  () => done(copy.asked),
+                )
+              }
+            />
+          ) : null}
+          {mode === 'replying' ? (
+            <ReasonPanel
+              title={copy.replyTitle}
+              help={copy.replyHelp}
+              submitLabel={copy.replySubmit}
+              cancelLabel={copy.cancel}
+              busy={busy === 'reply'}
+              onCancel={() => setMode('idle')}
+              onSubmit={(answer) =>
+                void run(
+                  'reply',
+                  () => decisions.reply(designation.id, answer),
+                  () => done(copy.replied),
                 )
               }
             />
@@ -364,9 +280,9 @@ function ReviewBody({
               title={common.reasonLabel}
               help={
                 stage === 'AWAITING_OWNERSHIP'
-                  ? copy.withdrawCancelsInvitation(
-                      designation.official?.name ?? designation.ownerName,
-                    )
+                  ? (designation.ownershipUnknown
+                      ? copy.withdrawMayCancelInvitation
+                      : copy.withdrawCancelsInvitation)(official)
                   : copy.withdrawHelp
               }
               submitLabel={copy.withdraw}
@@ -376,18 +292,20 @@ function ReviewBody({
               onSubmit={(reason) =>
                 void run(
                   'withdraw',
-                  () => withdrawDesignation(designation.id, reason),
-                  copy.withdrawn,
+                  () => decisions.withdraw(designation.id, reason),
+                  () => done(copy.withdrawn),
                 )
               }
             />
           ) : null}
 
-          {mode === 'idle' && designation.status === 'PENDING' ? (
+          {mode === 'idle' &&
+          designation.status === 'PENDING' &&
+          !onInvitation ? (
             <div className="flex flex-wrap items-center gap-2.5">
               {stage === 'AWAITING_APPROVAL' &&
               !loadingAccount &&
-              (mine || mayDecide) ? (
+              (mine || (mayDecide && !needsIdentity)) ? (
                 <>
                   <GradientButton
                     type="button"
@@ -414,6 +332,24 @@ function ReviewBody({
                     </HairlineButton>
                   )}
                 </>
+              ) : null}
+              {canReply ? (
+                <HairlineButton
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => setMode('replying')}
+                >
+                  {copy.reply}
+                </HairlineButton>
+              ) : null}
+              {stage === 'AWAITING_OWNERSHIP' && !sample ? (
+                <HairlineButton
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void resend()}
+                >
+                  {busy === 'resend' ? copy.resending : copy.resendEmail}
+                </HairlineButton>
               ) : null}
               {/* Before approval only the proposer takes it back; anyone else
                   refuses it. */}
@@ -451,13 +387,7 @@ function ReviewBody({
           }
         }}
         onConfirm={() =>
-          void run(
-            'approve',
-            () => approveDesignation(designation.id),
-            designation.kind === 'E' && designation.official
-              ? copy.approvedOwnership(designation.official.name, organisation)
-              : copy.approved(organisation),
-          )
+          void run('approve', () => decisions.approve(designation.id), approved)
         }
       />
     </div>
