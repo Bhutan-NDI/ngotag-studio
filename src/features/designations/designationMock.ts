@@ -11,7 +11,6 @@ import {
   type ActivationCheck,
   type Designation,
   MOCK_SELF_ID,
-  type ScopeOption,
   type ScopePair,
 } from './designationContract'
 
@@ -449,49 +448,6 @@ export const mockStore = {
     }
   },
 }
-
-/** Organisations that already exist, for proposing against (Kind E). */
-export const MOCK_ORGANISATIONS: { id: string; name: string }[] = [
-  { id: 'org-moice', name: 'Ministry of Industry, Commerce & Employment' },
-  { id: 'org-customs', name: 'Department of Revenue and Customs (sample)' },
-  {
-    id: 'org-cottage',
-    name: 'Department of Cottage and Small Industry (sample)',
-  },
-  { id: 'org-cra', name: 'Corporate Regulatory Authority' },
-  { id: 'org-labour', name: 'Department of Labour (sample)' },
-  { id: 'org-tourism', name: 'Tourism Council (sample)' },
-  { id: 'org-forestry', name: 'Forest Services (sample)' },
-  { id: 'org-agri', name: 'Department of Agriculture (sample)' },
-  { id: 'org-health', name: 'Health Licensing Board (sample)' },
-  { id: 'org-second', name: 'Registry of Associations (sample)' },
-  { id: 'org-bicma', name: 'Bhutan InfoComm and Media Authority (sample)' },
-  { id: 'org-postal', name: 'Bhutan Postal Corporation (sample)' },
-  { id: 'org-standards', name: 'Bhutan Standards Bureau (sample)' },
-]
-
-/** What an authority may be designated for: entity type, its credential, and who holds it. */
-export const MOCK_SCOPE_OPTIONS: ScopeOption[] = [
-  { ...company, heldBy: 'Corporate Regulatory Authority' },
-  { entityType: 'Sole proprietorships', credentialType: 'Trade Licence' },
-  { entityType: 'Partnerships', credentialType: 'Trade Licence' },
-  { entityType: 'Cable TV operators', credentialType: 'Cable TV Licence' },
-  { entityType: 'Internet service providers', credentialType: 'ISP Licence' },
-  { entityType: 'Courier services', credentialType: 'Courier Licence' },
-  {
-    entityType: 'Cottage businesses',
-    credentialType: 'Cottage Industry Registration',
-  },
-  {
-    entityType: 'Importers',
-    credentialType: 'Import Registration Certificate',
-  },
-  { entityType: 'Tour operators', credentialType: 'Tour Operator Licence' },
-  {
-    entityType: 'Clinics',
-    credentialType: 'Clinic Registration Certificate',
-  },
-]
 
 /**
  * What happens when the organisation accepts: the checks run, and one fails

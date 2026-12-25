@@ -14,8 +14,7 @@ import { toApiFailure } from '@/features/signup/signupContract'
  * The authority's own calls (ngotag-platform #200), scoped to its
  * organisation: SCR-DSG-03 and SCR-DSG-05. Any member may read; the platform
  * refuses a decision from anyone but an owner who has confirmed their
- * identity. The NDI administrator's screens still answer from
- * `designationApi.ts`.
+ * identity. The NDI administrator's calls are in `platformDesignationApi.ts`.
  */
 
 const path = (orgId: string, id?: string, action?: string): string =>

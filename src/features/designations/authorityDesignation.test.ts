@@ -128,9 +128,14 @@ describe('problemOf', () => {
       'NDI_NOT_READY',
     )
     expect(problemOf(http(403, 'NOT_AN_OWNER'))).toBe('NOT_ALLOWED')
+    expect(problemOf(http(403, 'SELF_APPROVAL'))).toBe('SELF_APPROVAL')
+    expect(problemOf(http(403, 'PROTECTED_ORGANISATION'))).toBe(
+      'PROTECTED_ORGANISATION',
+    )
   })
 
   it('falls back to the status', () => {
+    expect(problemOf(http(400))).toBe('INVALID')
     expect(problemOf(http(403))).toBe('NOT_ALLOWED')
     expect(problemOf(http(404, 'NOT_FOUND'))).toBe('NOT_FOUND')
     expect(problemOf(http(409, 'WRONG_STATE'))).toBe('WRONG_STATE')

@@ -37,6 +37,8 @@ export interface OrganisationInvitation {
    */
   createdByName?: string | null
   infoRequestedByName?: string | null
+  /** The designation this invitation carries, for a foundational issuer. */
+  designationId?: string | null
   kind: InvitationKind
   email: string
   status: InvitationStatus
@@ -152,6 +154,15 @@ export const isLastPage = (
     ? collected >= page.totalItems
     : page.items.length < requestedSize
 }
+
+/** One (entity type, credential type) pair of a designation's scope (platform #192). */
+export interface DesignationScopeItem {
+  entityType: string
+  credentialType: string
+}
+
+/** The platform's limit on the legal basis text (platform #192). */
+export const MAX_LEGAL_BASIS = 2000
 
 export interface CreateInvitationInput {
   kind: InvitationKind
