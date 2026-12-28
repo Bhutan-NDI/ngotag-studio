@@ -29,6 +29,22 @@ export const designationCopy = {
     reset: 'Reset the samples',
   },
 
+  /** Who, when the platform gives an id and Studio can't find the name. */
+  people: {
+    you: 'You',
+    anotherAdministrator: 'Another administrator',
+    newOrganisation: 'A new organisation',
+    unnamedOrganisation: (shortId: string): string => `Organisation ${shortId}`,
+    reference: (reference: string): string => `Reference: ${reference}`,
+  },
+  /** A new organisation's designation ends with its invitation. */
+  endedWithInvitation: {
+    INVITATION_EXPIRED: 'the organisation’s invitation expired.',
+    INVITATION_REVOKED: 'the organisation’s invitation was revoked.',
+    INVITATION_DECLINED: 'the organisation declined its invitation.',
+    INVITATION_VOID: 'the organisation’s invitation could no longer be used.',
+  } as Record<string, string | undefined>,
+
   /** Words for where a designation stands, for the status pill. */
   stage: {
     AWAITING_APPROVAL: 'waiting for a second administrator',
@@ -81,6 +97,17 @@ export const designationCopy = {
     reasonRequired: 'Give a reason.',
     notAllowed:
       'Only the owner of your organisation can decide on this. Nothing has changed.',
+    /** Kind E: an owner isn't enough, it has to be the official NDI named. */
+    notAllowedOfficial:
+      'Only the official NDI named can decide on this, once they own your organisation here. Nothing has changed.',
+    /** The same refusal, on the administrator's screens. */
+    notAllowedAdmin:
+      'Your account can’t decide on this designation. Nothing has changed.',
+    identityNeeded:
+      'Confirm your identity first, then try again. Nothing has changed.',
+    protectedOrganisation:
+      'This is the platform’s own organisation, so it can’t be designated.',
+    invalid: 'The platform didn’t accept this. Nothing has changed.',
     /** The platform has no NDI service account to give the access to yet. */
     ndiNotReady:
       'NDI hasn’t finished setting up its side, so this can’t be recorded yet. Nothing has changed. Contact NDI.',
@@ -125,6 +152,13 @@ export const designationCopy = {
     organisationHelp:
       'An organisation already on the platform. The official you name below will be asked to accept.',
     organisationPlaceholder: 'Choose an organisation',
+    /** Goes once the platform lists every organisation (ngotag-platform #138). */
+    organisationOnlyYours:
+      'For now, only organisations you belong to are listed.',
+    organisationsLoading: 'Loading organisations…',
+    organisationsFailed: 'We couldn’t load your organisations.',
+    organisationsNone:
+      'You don’t belong to an organisation that can be proposed.',
     officialLabel: 'The authority’s official',
     officialHelp: (organisation: string): string =>
       `Who at ${organisation} will take it over? Use the name and email agreed with them. When this is approved, they’re invited to become the owner, and every other account in the organisation, your team’s included, becomes a member.`,
@@ -157,11 +191,16 @@ export const designationCopy = {
     organisationRequired: 'Choose an organisation.',
     scopeRequired: 'Choose at least one thing it will confirm.',
     legalBasisRequired: 'State the legal basis.',
+    legalBasisTooLong: (over: number): string =>
+      `Shorten the legal basis and reference by ${over} characters.`,
     sentTitle: 'Proposed. A different administrator has to approve it.',
     sentMessage: (organisation: string): string =>
       `Nothing has happened for ${organisation} yet. After a second administrator approves it, ${organisation} is asked to accept it.`,
     goToList: 'Go to pending list',
     failed: 'Nothing was proposed. What you entered is still here. Try again.',
+    /** No answer came back, so it may have been recorded. */
+    uncertain:
+      'We couldn’t confirm that this was proposed. Look for it in the list before you try again. What you entered is still here.',
   },
 
   /** SCR-DSG-02 */
@@ -174,6 +213,7 @@ export const designationCopy = {
     selfApproval:
       'You proposed this designation, so a different administrator has to approve it.',
     canApprove: (names: string): string => `${names} can.`,
+    anyoneElseCanApprove: 'Any other administrator can.',
     approveUnavailable: 'Approve is unavailable because you proposed this.',
     guidance: (organisation: string): string =>
       `Approving asks ${organisation} to accept. Refusing means it is never asked. Asking for more information changes nothing — the proposal stays here.`,
@@ -206,6 +246,25 @@ export const designationCopy = {
     asked: 'Asked. The proposal stays open.',
     askedBy: (name: string, question: string): string =>
       `${name} asked: ${question}`,
+    answeredBy: (name: string, answer: string): string =>
+      `${name} replied: ${answer}`,
+    reply: 'Reply',
+    replyTitle: 'Your reply',
+    replyHelp:
+      'It’s shown here to the administrator who asked. The proposal stays open.',
+    replySubmit: 'Send the reply',
+    replied: 'Replied. The proposal stays open.',
+    /** The platform gave only the organisation's id. */
+    unnamed: (id: string): string =>
+      `We can’t show this organisation’s name yet. Its ID is ${id}. Check it with the administrator who proposed this before you decide.`,
+    /** Kind N: decided with the invitation that brings the organisation in. */
+    onInvitation:
+      'This came with the invitation to a new organisation, so it’s decided there, not here.',
+    /** The same, once approved: its acceptance is the invitation's too. */
+    invitationUnanswered: (organisation: string): string =>
+      `${organisation} hasn’t accepted its invitation yet.`,
+    openApprovals: 'Open approvals',
+    openInvitations: 'Open invitations',
     withdrawHelp: 'Your reason is shown to the organisation.',
     withdrawn: 'Withdrawn.',
     waiting: (organisation: string): string =>
@@ -216,6 +275,22 @@ export const designationCopy = {
       date: string,
     ): string =>
       `Waiting for ${official} to take ownership of ${organisation} since ${date}.`,
+    /** The platform doesn't say which of the two is outstanding. */
+    waitingForOfficial: (
+      official: string,
+      organisation: string,
+      date: string,
+    ): string =>
+      `Waiting since ${date} for ${official} to take ownership of ${organisation} and accept this.`,
+    withdrawMayCancelInvitation: (official: string): string =>
+      `Your reason is shown to the organisation. If ${official} hasn’t taken ownership yet, their invitation is cancelled too.`,
+    approvedNoEmail: (official: string): string =>
+      `Approved, but the invitation email to ${official} didn’t go. Send it again below.`,
+    resendEmail: 'Send the invitation email again',
+    resending: 'Sending…',
+    resent: (official: string): string =>
+      `Sent the invitation email to ${official} again.`,
+    notResent: 'The email didn’t go. Try again in a while.',
     approvedOwnership: (official: string, organisation: string): string =>
       `Approved. ${official} has been invited to take ownership of ${organisation}.`,
     withdrawCancelsInvitation: (official: string): string =>
@@ -282,6 +357,9 @@ export const designationCopy = {
     print: 'Print what is being proposed',
     notOwner: (owner: string): string =>
       `Only the owner of your organisation can decide on this.${owner ? ` That is ${owner}.` : ''} You can read it and print it.`,
+    /** Kind E: said to every other member, an owner included. */
+    notOfficial:
+      'Only the official NDI named can decide on this, once they own your organisation here. You can read it and print it.',
     acceptedMessage: (organisation: string): string =>
       `${organisation} has accepted, and granted NDI's access.`,
     acceptedNext:
@@ -366,6 +444,8 @@ export const designationCopy = {
     success: (organisation: string): string =>
       `${organisation} is designated. Nothing is live yet — they need to agree what people will be asked, for each kind of business.`,
     notChecked: 'These checks have not been run yet.',
+    /** The platform has no route for the results yet. */
+    resultsNotShown: 'The results of the checks aren’t shown here yet.',
     notCheckedMessage:
       'They run once the organisation has accepted the designation.',
   },

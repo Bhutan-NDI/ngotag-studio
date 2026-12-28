@@ -68,12 +68,15 @@ export type BlockedAction =
   | 'accept-invitation'
   /** An authority's owner accepting or declining a designation. */
   | 'decide-designation'
+  /** A Platform Admin proposing a designation, or deciding on one. */
+  | 'manage-designation'
 
 const BLOCKED_ACTIONS: ReadonlySet<string> = new Set<BlockedAction>([
   'invite',
   'approve-invitation',
   'accept-invitation',
   'decide-designation',
+  'manage-designation',
 ])
 
 /** The `action` query value, if it is one this screen knows. */
@@ -378,7 +381,8 @@ export function safeReturnTo(
  * The blocked action a request refused with E15 was attempting, from its
  * method and address, so the screen can name it (SCR-ONB-06 Body from a
  * blocked action) and show the matching safety line. These are the routes the
- * platform checks P9 on (organisation invitations); anything else is unknown
+ * platform checks P9 on (organisation invitations, and an administrator's
+ * designations); anything else is unknown
  * and the screen shows its account-settings version.
  */
 export function blockedActionFromRequest(
@@ -400,6 +404,9 @@ export function blockedActionFromRequest(
   }
   if (/\/platform\/organisation-invitations\/[^/]+\/[^/]+$/.test(trimmed)) {
     return 'approve-invitation'
+  }
+  if (/\/platform\/designations(\/[^/]+\/.+)?$/.test(trimmed)) {
+    return 'manage-designation'
   }
   if (/\/users\/organisation-invitations\/[^/]+$/.test(trimmed)) {
     return 'accept-invitation'

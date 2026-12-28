@@ -8,6 +8,7 @@ import {
   MOCK_SELF_ID,
   type Person,
   type ScopePair,
+  scopeLine,
   shortDate,
   stageOf,
 } from './designationContract'
@@ -46,7 +47,12 @@ export function StageBadge({
       status={
         stage === 'ACTIVE' && designation.stop
           ? designationCopy.stopped
-          : stageLabel(stage)
+          : stageLabel(
+              // Which of the two it waits for isn't known.
+              stage === 'AWAITING_OWNERSHIP' && designation.ownershipUnknown
+                ? 'AWAITING_AUTHORITY'
+                : stage,
+            )
       }
     />
   )
@@ -68,10 +74,7 @@ export function ScopeList({
           key={`${pair.entityType}|${pair.credentialType}`}
           className="text-bhutanndi-body text-[14px] leading-[1.5]"
         >
-          <span className="text-bhutanndi-strong font-medium">
-            {pair.entityType}
-          </span>
-          <span className="text-bhutanndi-faint"> · {pair.credentialType}</span>
+          {scopeLine(pair)}
         </li>
       ))}
     </ul>
@@ -125,13 +128,30 @@ export function provenanceItems(
   return items
 }
 
-/** What a failed change says. */
-export function messageFor(problem: DesignationProblem): string {
+const NOT_ALLOWED = {
+  admin: common.notAllowedAdmin,
+  authority: common.notAllowed,
+  official: common.notAllowedOfficial,
+}
+
+/** What a failed change says. `official` is for a decision only they can make. */
+export function messageFor(
+  problem: DesignationProblem,
+  viewer: 'admin' | 'authority' | 'official' = 'authority',
+): string {
   switch (problem) {
     case 'WRONG_STATE':
       return common.wrongState
     case 'NOT_ALLOWED':
-      return common.notAllowed
+      return NOT_ALLOWED[viewer]
+    case 'SELF_APPROVAL':
+      return designationCopy.review.selfApproval
+    case 'IDENTITY_NOT_CONFIRMED':
+      return common.identityNeeded
+    case 'PROTECTED_ORGANISATION':
+      return common.protectedOrganisation
+    case 'INVALID':
+      return common.invalid
     case 'NDI_NOT_READY':
       return common.ndiNotReady
     default:

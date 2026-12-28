@@ -50,6 +50,8 @@ export interface OrganisationInvitation {
    */
   createdByName?: string | null
   infoRequestedByName?: string | null
+  /** The designation this invitation carries, for a foundational issuer. */
+  designationId?: string | null
   kind: InvitationKind
   email: string
   status: InvitationStatus

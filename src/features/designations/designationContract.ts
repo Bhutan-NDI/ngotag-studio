@@ -3,10 +3,14 @@
  * FLOW-ORG-02, EW-FLOW5-SD §4.1).
  *
  * This is the shape the screens need, written from the specification. The
- * authority's screens read it from the platform (`authorityDesignation.ts`
- * maps the answer onto it); the administrator's have no endpoints yet and
- * answer from `designationApi.ts`.
+ * platform's answers are mapped onto it: `authorityDesignation.ts` for the
+ * authority's screens, `platformDesignation.ts` for the administrator's.
  */
+
+import {
+  SCOPE_CHOICES,
+  scopeLines,
+} from '@/features/platformInvitations/scopeOptions'
 
 /** PENDING until activation, then ACTIVE; WITHDRAWN is terminal (EW-FLOW5-SD §5.1). */
 export type DesignationStatus = 'PENDING' | 'ACTIVE' | 'WITHDRAWN'
@@ -84,6 +88,8 @@ export interface Designation {
   id: string
   kind: DesignationKind
   organisation: { id: string; name: string }
+  /** The platform gave only the organisation's id, so its name is a stand-in. */
+  organisationUnnamed?: boolean
   /** The OWNER who must accept, named so a member knows who can act. Empty when not known. */
   ownerName: string
   /** Kind E: who NDI agreed to hand the organisation to. Null for Kind N. */
@@ -93,6 +99,10 @@ export interface Designation {
    * (FLOW-ORG-02 A1a). Until then the designation waits for them (E15).
    */
   ownershipTakenAt: string | null
+  /** The platform doesn't say whether the official has taken ownership yet. */
+  ownershipUnknown?: boolean
+  /** On an approval: whether the official's invitation email went. */
+  handoverEmailSent?: boolean
   /** Kind E: the official declined the OWNER invitation, which ended it (E14). */
   ownershipDeclinedAt: string | null
   /**
@@ -114,6 +124,8 @@ export interface Designation {
   withdrawnBy: Person | null
   withdrawnAt: string | null
   withdrawReason: string | null
+  /** The second administrator refused it (E12). Absent on the sample data. */
+  refused?: boolean
   /** A decline by the authority's officer rather than an NDI withdrawal. */
   declinedByAuthority: boolean
   activatedAt: string | null
@@ -127,7 +139,13 @@ export interface Designation {
   /** Names of the administrators who can approve it: everyone but the proposer. */
   approvers: string[]
   /** The approver asked the proposer for more; it changes nothing (FLOW-ORG-02 A1). */
-  infoRequest: { by: Person; question: string; at: string } | null
+  infoRequest: {
+    by: Person
+    question: string
+    at: string
+    /** The proposer's reply, once there is one. */
+    answer?: string | null
+  } | null
   /** Who is looking, as the platform sees them. Absent on the sample data. */
   viewer?: AuthorityViewer
 }
@@ -229,9 +247,19 @@ export function shortDate(iso: string | null): string {
       })
 }
 
-/** The entity types a scope covers, each once, in order. */
+/**
+ * An entity type in words: "PRIVATE_LIMITED_COMPANY" is "Private limited
+ * companies". One that isn't on the list shows as the platform holds it.
+ */
+export const entityTypeLabel = (entityType: string): string =>
+  SCOPE_CHOICES.find((choice) => choice.entityType === entityType)
+    ?.entityTypeLabel ?? entityType
+
+/** The entity types a scope covers, in words, each once, in order. */
 export function entityTypesOf(scope: ScopePair[]): string[] {
-  return Array.from(new Set(scope.map((pair) => pair.entityType)))
+  return Array.from(
+    new Set(scope.map((pair) => entityTypeLabel(pair.entityType))),
+  )
 }
 
 /** Every check passed. */
@@ -251,6 +279,10 @@ export type DesignationProblem =
   | 'NOT_ALLOWED'
   | 'IDENTITY_NOT_CONFIRMED'
   | 'NDI_NOT_READY'
+  /** The platform's own organisation is never designated. */
+  | 'PROTECTED_ORGANISATION'
+  /** The platform refused what was sent, so nothing changed. */
+  | 'INVALID'
   | 'UNREACHABLE'
 
 export type DesignationResult<T> =
@@ -295,7 +327,7 @@ export function singularChoice(scope: ScopePair[]): string {
 
 /** "Sole proprietorships — Trade Licence": one pair, as the prototype writes it. */
 export const scopeLine = (pair: ScopePair): string =>
-  `${pair.entityType} — ${pair.credentialType}`
+  scopeLines([pair]).join('')
 
 /** Every pair on one line, separated by semicolons. */
 export const scopeText = (scope: ScopePair[]): string =>

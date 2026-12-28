@@ -1,21 +1,15 @@
 /**
- * The one place the administrator's designation screens get their data and
- * make their changes. Today it answers from `designationMock.ts`. The
- * authority's screens use the platform (`authorityDesignationApi.ts`), and
- * come here only for a sample organisation.
+ * The sample designations, answered from `designationMock.ts`. The screens use
+ * the platform (`platformDesignationApi.ts` for the administrator,
+ * `authorityDesignationApi.ts` for the authority) and come here only for an
+ * address that names a sample: `/platform/designations/dsg-…`, or `?org=` on
+ * the authority's screens.
  *
- * To wire in the real endpoints: replace the body of each function with the
- * call, map the response onto `Designation`, and delete the mock. The
- * signatures are what the screens rely on, so they stay as they are.
- *
- * Before this goes live, the mock's stand-ins for who is who also need real
- * checks, not only the data calls:
- * - `isProposer` in `designationContract.ts` matches `MOCK_SELF_ID`;
- * - the sample half of `useAuthorityDesignations.ts` goes, with `?org=`,
- *   `?role=` and `?identity=` in `MockPreview.tsx`.
- *
- * Owners at the platform: Sanjeep (create and propose/approve), Badal (remove
- * and restore NDI's access), Tashi (register and activation).
+ * They stay because the platform has no route for the activation checks yet
+ * (SCR-DSG-04). When it has, delete this file and the mock, with:
+ * - `MOCK_SELF_ID` in `designationContract.ts` and `isSampleId`;
+ * - the sample halves of `useDesignations.ts` and
+ *   `useAuthorityDesignations.ts`, and `MockPreview.tsx`.
  */
 
 import {
@@ -24,17 +18,13 @@ import {
   type DesignationResult,
   MOCK_SELF_ID,
   type Official,
-  type ScopeOption,
   type ScopePair,
   isProposer,
   stageOf,
 } from './designationContract'
 import {
-  MOCK_ORGANISATIONS,
   MOCK_PASSES_ON_ACCEPT,
   MOCK_PASSES_ON_RERUN,
-  MOCK_SCOPE_OPTIONS,
-  makeDesignation,
   mockStore,
 } from './designationMock'
 
@@ -82,52 +72,6 @@ export async function getDesignation(
   await wait()
   const found = mockStore.find(id)
   return found ? ok(found) : fail('NOT_FOUND')
-}
-
-/** Organisations already on the platform, to propose against (Kind E). */
-export async function listOrganisations(): Promise<
-  DesignationResult<{ id: string; name: string }[]>
-> {
-  await wait(120)
-  return ok(MOCK_ORGANISATIONS)
-}
-
-/** The entity types and credentials a designation can cover. */
-export async function listScopeOptions(): Promise<
-  DesignationResult<ScopeOption[]>
-> {
-  await wait(120)
-  return ok(MOCK_SCOPE_OPTIONS)
-}
-
-/** SCR-DSG-01. The proposal waits for a second administrator. */
-export async function proposeDesignation(
-  input: ProposeInput,
-): Promise<DesignationResult<Designation>> {
-  await wait(400)
-  const organisation = MOCK_ORGANISATIONS.find(
-    (item) => item.id === input.organisationId,
-  )
-  if (!organisation) {
-    return fail('NOT_FOUND')
-  }
-  return ok(
-    mockStore.add(
-      makeDesignation({
-        id: `dsg-new-${Date.now()}`,
-        organisation,
-        official: input.official,
-        ownerName: input.official.name,
-        scope: input.scope,
-        legalBasis: input.legalBasis,
-        legalReference: input.legalReference,
-        status: 'PENDING',
-        proposedBy: YOU,
-        approvers: ['Tashi Dorji', 'Pema Choden'],
-        proposedAt: stamp(),
-      }),
-    ),
-  )
 }
 
 /** SCR-DSG-02. Never the proposer (E7), and the platform checks it again. */

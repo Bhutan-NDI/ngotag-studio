@@ -6,7 +6,12 @@ import {
   withdrawDesignation,
 } from './designationApi'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { makeDesignation, mockStore } from './designationMock'
+import {
+  isSampleOrganisation,
+  makeDesignation,
+  mockStore,
+} from './designationMock'
+import { messageFor } from './DesignationParts'
 import { stageOf } from './designationContract'
 
 const base = {
@@ -73,5 +78,25 @@ describe('the Kind E ownership handover (FLOW-ORG-02 A1a)', () => {
     expect(declined.ok && declined.value.ownershipDeclinedAt).toBeTruthy()
     const delisted = await getDesignation('dsg-standards')
     expect(delisted.ok && delisted.value.delistedAt).toBeTruthy()
+  })
+})
+
+describe('which addresses show samples', () => {
+  it('only a sample organisation, never a real id or nonsense', () => {
+    expect(isSampleOrganisation('org-bicma')).toBe(true)
+    expect(isSampleOrganisation('3fa85f64-5717-4562-b3fc-2c963f66afa6')).toBe(
+      false,
+    )
+    expect(isSampleOrganisation('')).toBe(false)
+    expect(isSampleOrganisation(null)).toBe(false)
+  })
+})
+
+describe('a refused decision', () => {
+  it('names the official for an existing organisation, the owner otherwise', () => {
+    expect(messageFor('NOT_ALLOWED', 'official')).toContain(
+      'official NDI named',
+    )
+    expect(messageFor('NOT_ALLOWED')).toContain('owner of your organisation')
   })
 })
