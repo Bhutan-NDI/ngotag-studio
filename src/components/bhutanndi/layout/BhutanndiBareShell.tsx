@@ -31,7 +31,7 @@ export function BhutanndiBareShell({
       <main className="relative z-[1] flex-1">{children}</main>
 
       <footer className="text-bhutanndi-faint relative z-[1] py-6 text-center text-[12px]">
-        © 2026 Bhutan NDI · All rights reserved.
+        © {new Date().getFullYear()} Bhutan NDI Studio · All rights reserved.
       </footer>
     </div>
   )
