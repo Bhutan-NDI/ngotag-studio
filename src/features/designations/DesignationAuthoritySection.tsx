@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import Link from 'next/link'
 import Loader from '@/components/Loader'
+import { NdiAccessControl } from './NdiAccessControl'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import React from 'react'
 import { StatusPill } from '@/components/bhutanndi/ui/StatusPill'
@@ -36,8 +37,12 @@ const note =
 /** The authority's standing view of its designation (SCR-DSG-05). */
 function DesignationCard({
   designation,
+  onChange,
+  onStale,
 }: {
   designation: Designation
+  onChange: (next: Designation) => void
+  onStale: () => void
 }): React.JSX.Element {
   const organisation = designation.organisation.name
   const stage = stageOf(designation)
@@ -106,6 +111,14 @@ function DesignationCard({
                 : []),
             ]}
           />
+
+          {active ? (
+            <NdiAccessControl
+              designation={designation}
+              onChange={onChange}
+              onStale={onStale}
+            />
+          ) : null}
         </div>
       </Panel>
     </>
@@ -154,6 +167,12 @@ export function DesignationAuthoritySection(): React.JSX.Element {
   )
   const ended = mine.filter((i) => stageOf(i) === 'WITHDRAWN')
 
+  // Read again too: NDI's access is the same for every designation here.
+  const changed = (next: Designation): void => {
+    state.set((state.data ?? []).map((i) => (i.id === next.id ? next : i)))
+    state.reload()
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {sample ? <MockPreview showSelectors /> : null}
@@ -181,7 +200,12 @@ export function DesignationAuthoritySection(): React.JSX.Element {
       ))}
 
       {standing.map((item) => (
-        <DesignationCard key={item.id} designation={item} />
+        <DesignationCard
+          key={item.id}
+          designation={item}
+          onChange={changed}
+          onStale={state.reload}
+        />
       ))}
 
       {ended.map((item) => (

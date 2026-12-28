@@ -49,6 +49,20 @@ export function usePreviewSuffix(): string {
   return `?org=${organisationId}&role=${role === 'OWNER' ? 'owner' : 'member'}${identity}`
 }
 
+/**
+ * Where "Confirm your identity" brings the official back to: this screen.
+ * A sample's address loses identity=unconfirmed, standing in for the platform
+ * reporting the account confirmed.
+ */
+export function returnAfterConfirming(): string {
+  const params = new URLSearchParams(window.location.search)
+  params.delete('identity')
+  const query = params.toString()
+  return query
+    ? `${window.location.pathname}?${query}`
+    : window.location.pathname
+}
+
 function Selectors(): React.JSX.Element {
   const router = useRouter()
   const params = useSearchParams()

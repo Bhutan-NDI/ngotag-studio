@@ -356,3 +356,29 @@ export async function rerunActivation(
     }),
   )
 }
+
+/** SCR-DSG-05: NDI's access, removed or turned back on by the owner. */
+async function setNdiAccessSample(
+  id: string,
+  ndiAccess: Designation['ndiAccess'],
+): Promise<DesignationResult<Designation>> {
+  await wait(400)
+  const found = mockStore.find(id)
+  if (!found) {
+    return fail('NOT_FOUND')
+  }
+  if (found.status !== 'ACTIVE' || found.ndiAccess === ndiAccess) {
+    return fail('WRONG_STATE')
+  }
+  return ok(
+    mockStore.replace({ ...found, ndiAccess, ndiAccessChangedAt: stamp() }),
+  )
+}
+
+export const removeNdiAccessSample = (
+  id: string,
+): Promise<DesignationResult<Designation>> => setNdiAccessSample(id, 'REMOVED')
+
+export const restoreNdiAccessSample = (
+  id: string,
+): Promise<DesignationResult<Designation>> => setNdiAccessSample(id, 'GRANTED')

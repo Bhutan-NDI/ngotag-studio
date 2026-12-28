@@ -279,6 +279,8 @@ export type DesignationProblem =
   | 'NOT_ALLOWED'
   | 'IDENTITY_NOT_CONFIRMED'
   | 'NDI_NOT_READY'
+  /** NDI's service account hasn't joined yet; trying again finishes it. */
+  | 'NDI_NOT_ACCEPTED'
   /** The platform's own organisation is never designated. */
   | 'PROTECTED_ORGANISATION'
   /** The platform refused what was sent, so nothing changed. */

@@ -41,7 +41,10 @@ export interface AuthorityDesignationView {
   withdrawReason: string | null
   /** The person's own words, where the ending needed any. */
   reason: string | null
-  /** NDI's service account holds its access, or has been offered it. */
+  /**
+   * NDI's service account has its access: once active, it can send what was
+   * adopted; before that, being offered it is enough.
+   */
   ndiAccessGranted: boolean
   viewerIsOwner: boolean
   /** The platform refuses a decision from an account that hasn't confirmed. */
@@ -108,6 +111,9 @@ export function problemOf(failure: ApiFailure): DesignationProblem {
   }
   if (failure.codes.includes('NDI_PRINCIPAL_NOT_CONFIGURED')) {
     return 'NDI_NOT_READY'
+  }
+  if (failure.codes.includes('NDI_ACCESS_NOT_ACCEPTED')) {
+    return 'NDI_NOT_ACCEPTED'
   }
   if (failure.codes.includes('SELF_APPROVAL')) {
     return 'SELF_APPROVAL'

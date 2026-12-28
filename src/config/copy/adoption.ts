@@ -65,12 +65,6 @@ export const adoptionCopy = {
     emptyTitle: 'Nothing is live in your name.',
     emptyMessage:
       'People can’t verify with you until you agree what they’ll be asked.',
-    ndiHeading: 'NDI’s access',
-    /** Only whether NDI's access is on: removing and restoring it come later, together (A3, A4). */
-    ndiPresent:
-      'NDI’s service account can send the request you approved, in your name.',
-    ndiRemoved:
-      'NDI’s service account can no longer send requests in your name. Your designation and what you’ve agreed are unchanged.',
     unavailableTitle: 'Your organisation isn’t designated',
     unavailableMessage:
       'This page shows what an authority has agreed people will be asked. Your organisation has no designation, so there is nothing here.',
