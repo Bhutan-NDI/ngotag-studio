@@ -1,10 +1,14 @@
 import { notFound } from 'next/navigation'
 
 /**
- * The designation and adoption screens (Flow 5) are built on sample data and
- * are off by default. The sidebar hides their links, and the layouts of
- * /platform/designations and /authority call `requireDesignations`, so a typed
- * address doesn't reach any page under them either.
+ * One switch for what isn't live in production yet: designations and adoption
+ * (Flow 5), NDI's invitations to agencies and administrators, and "Confirm your
+ * identity" (Flow 1). It mirrors the platform's DESIGNATIONS_ENABLED, which
+ * turns the same routes off, and is off by default like it.
+ *
+ * The sidebar and account settings hide their links. The layouts of /platform,
+ * /authority, /organisation-invitations and /profile/confirm-identity call
+ * `requireDesignations`, so a typed address doesn't reach a page either.
  */
 export const DESIGNATIONS_ENABLED =
   process.env.NEXT_PUBLIC_DESIGNATIONS_ENABLED === 'true'
