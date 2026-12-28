@@ -70,6 +70,8 @@ export type BlockedAction =
   | 'decide-designation'
   /** A Platform Admin proposing a designation, or deciding on one. */
   | 'manage-designation'
+  /** A Platform Admin running a designation's activation checks. */
+  | 'activate-designation'
 
 const BLOCKED_ACTIONS: ReadonlySet<string> = new Set<BlockedAction>([
   'invite',
@@ -77,6 +79,7 @@ const BLOCKED_ACTIONS: ReadonlySet<string> = new Set<BlockedAction>([
   'accept-invitation',
   'decide-designation',
   'manage-designation',
+  'activate-designation',
 ])
 
 /** The `action` query value, if it is one this screen knows. */

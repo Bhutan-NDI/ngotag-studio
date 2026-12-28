@@ -11,11 +11,12 @@
  * them too.
  */
 
-import type {
-  Designation,
-  DesignationStatus,
-  Person,
-  ScopePair,
+import {
+  type Designation,
+  type DesignationStatus,
+  type Person,
+  type ScopePair,
+  passedChecks,
 } from './designationContract'
 
 import { designationCopy } from '@/config/copy/designations'
@@ -144,8 +145,10 @@ export function toAdminDesignation(
     refused: row.withdrawReason === 'REFUSED',
     declinedByAuthority: declined,
     activatedAt: row.activatedAt,
-    // The platform doesn't send the results of the checks yet.
-    activation: null,
+    // The platform sends the results only when the checks are run. One that is
+    // on passed them all.
+    activation:
+      row.status === 'ACTIVE' ? passedChecks(existing ? 'E' : 'N') : null,
     // An existing organisation grants it by accepting. Whether a new one has
     // is one of the activation checks, so it isn't told apart from them here.
     ndiAccess: row.acceptedBy ? 'GRANTED' : 'REMOVED',
@@ -181,8 +184,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isPlatformId = (id: string): boolean => UUID.test(id)
 
 /**
- * The sample designations, which only the activation screen still needs: the
- * platform has no route for the checks' results yet. Goes with
+ * The sample designations, which show each state of the activation screen: few
+ * of them can be brought about on the platform to look at. Goes with
  * `designationMock.ts`.
  */
 export const isSampleId = (id: string): boolean => id.startsWith('dsg-')

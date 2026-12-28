@@ -196,24 +196,24 @@ function ApprovalNote({
   )
 }
 
-/** The checks: only a sample has results to go to, until the platform sends them. */
+/** The checks, and the way to them. Only a sample's results are known here. */
 function ChecksNote({
   designation,
 }: {
   designation: Designation
 }): React.JSX.Element {
   const active = stageOf(designation) === 'ACTIVE'
+  const sample = isSampleId(designation.id)
   const message = active
     ? copy.designatedNote(shortDate(designation.activatedAt))
-    : copy.checksFailing
-  if (!isSampleId(designation.id)) {
-    return <p className={note}>{message}</p>
-  }
+    : sample
+      ? copy.checksFailing
+      : copy.awaitingChecks
   return (
     <ChecksCallout
       urgent={!active}
       message={message}
-      label={active ? copy.seeChecks : copy.seeFailedChecks}
+      label={active || !sample ? copy.seeChecks : copy.seeFailedChecks}
       href={`${DESIGNATIONS_ROUTE}/${designation.id}/activation`}
     />
   )

@@ -64,10 +64,14 @@ export type NdiAccess = 'GRANTED' | 'REMOVED'
  */
 export type StopReason = 'IDENTITY_CHANGED' | 'ORGANISATION_UNAVAILABLE'
 
-export type CheckId = 'P2' | 'P3' | 'P4' | 'P5' | 'P6'
+/** P8 runs for Kind E only: the official is the only one above member. */
+export type CheckId = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'P8'
 
 /** The flow's error ids for a failed check. */
-export type CheckFailure = 'E1' | 'E2' | 'E3' | 'E4' | 'E5'
+export type CheckFailure = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E16'
+
+/** Who puts a failed check right. */
+export type Resolver = 'NDI' | 'ORGANISATION' | 'OFFICIAL'
 
 export interface ActivationCheck {
   id: CheckId
@@ -82,7 +86,55 @@ export interface ActivationCheck {
   /** E5: the authority already designated for the entity type. */
   incumbent?: string
   incumbentEntityType?: string
+  /** E16: the other accounts with more than member access, and their roles. */
+  accounts?: { name: string; role: string }[]
+  /** The platform's own words, where the specification has no sentence for it. */
+  message?: string
+  /** Set when it isn't who usually resolves this failure. */
+  resolvedBy?: Resolver
 }
+
+/** Every check passed; Kind E also runs P8, the official as the only owner. */
+export const passedChecks = (kind: DesignationKind): ActivationCheck[] =>
+  (kind === 'E'
+    ? (['P2', 'P3', 'P4', 'P5', 'P6', 'P8'] as const)
+    : (['P2', 'P3', 'P4', 'P5', 'P6'] as const)
+  ).map((id) => ({ id, result: 'PASS' as const }))
+
+/**
+ * What can stop a designation after its checks pass (FLOW-ORG-02 steps 4 to
+ * 5). E17 to E21 are the listing on NDI's public list of trusted organisations.
+ */
+export type HeldBackProblem =
+  | 'E17'
+  | 'E18'
+  | 'E19'
+  | 'E21'
+  /** Step 4: NDI's service account couldn't take up the access it was given. */
+  | 'NDI_ACCESS'
+  /** E20: it was listed, wasn't switched on, and has been taken off again. */
+  | 'TAKEN_OFF'
+  /** E20, unfinished: it wasn't switched on and is still on the list. */
+  | 'STILL_LISTED'
+
+export interface HeldBack {
+  problem: HeldBackProblem
+  /** The platform's reason. */
+  reason?: string
+}
+
+/** Whether what stopped it is about the public list, rather than NDI's access. */
+export const isListingProblem = ({ problem }: HeldBack): boolean =>
+  problem !== 'NDI_ACCESS'
+
+/**
+ * Whether "Re-run checks" is offered. E18 must not be switched on until
+ * another organisation's listing is put right. The specification has the
+ * platform retry E17 by itself; it doesn't yet (ngotag-platform #235), so an
+ * administrator can.
+ */
+export const mayRerun = (heldBack?: HeldBack | null): boolean =>
+  heldBack?.problem !== 'E18'
 
 export interface Designation {
   id: string
@@ -131,6 +183,10 @@ export interface Designation {
   activatedAt: string | null
   /** The last activation attempt, once there has been one. */
   activation: ActivationCheck[] | null
+  /** When they were last run from this page. The platform doesn't keep it. */
+  checkedAt?: string
+  /** Set when the checks passed but a later step failed; nothing is on. */
+  heldBack?: HeldBack | null
   ndiAccess: NdiAccess
   ndiAccessChangedAt: string | null
   stop: StopReason | null
@@ -284,6 +340,10 @@ export type DesignationProblem =
   /** The platform refused what was sent, so nothing changed. */
   | 'INVALID'
   | 'UNREACHABLE'
+  /** Another submission is already running the checks. */
+  | 'ALREADY_RUNNING'
+  /** The answer to a submission was lost, so how it ended isn't known. */
+  | 'UNKNOWN_OUTCOME'
 
 export type DesignationResult<T> =
   | { ok: true; value: T }

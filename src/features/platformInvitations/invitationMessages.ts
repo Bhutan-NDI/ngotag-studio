@@ -15,7 +15,12 @@ import { invitationCopy } from '@/config/copy/invitations'
 export const CONFIRM_IDENTITY_ROUTE = '/profile/confirm-identity'
 
 /** Which blocked action an E15 interrupted, for its wording and safety line. */
-export type IdentityAction = 'create' | 'approve' | 'accept' | 'designate'
+export type IdentityAction =
+  | 'create'
+  | 'approve'
+  | 'accept'
+  | 'designate'
+  | 'activate'
 
 /** The names #54 accepts for the action the person was about to take. */
 const CONFIRM_IDENTITY_ACTION: Record<IdentityAction, string> = {
@@ -23,6 +28,7 @@ const CONFIRM_IDENTITY_ACTION: Record<IdentityAction, string> = {
   approve: 'approve-invitation',
   accept: 'accept-invitation',
   designate: 'manage-designation',
+  activate: 'activate-designation',
 }
 
 /**
@@ -62,6 +68,11 @@ export function identityPrompt(action: IdentityAction): {
       return {
         message: blockedActionLine['manage-designation'],
         safety: safetyLine['manage-designation'],
+      }
+    case 'activate':
+      return {
+        message: blockedActionLine['activate-designation'],
+        safety: safetyLine['activate-designation'],
       }
     default:
       return { message: identity.toAccept, safety: identity.safeAcceptance }

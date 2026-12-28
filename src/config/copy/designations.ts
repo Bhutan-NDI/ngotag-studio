@@ -55,6 +55,10 @@ export const designationCopy = {
     WITHDRAWN: 'withdrawn',
   } satisfies Record<DesignationStage, string>,
   stopped: 'stopped',
+  /** Every check passed, but NDI's public list hasn't taken it (E17–E21). */
+  notListed: 'not on the trusted list yet',
+  /** Accepted, and why it isn't on yet isn't a failed check, or isn't known. */
+  notSwitchedOn: 'not switched on yet',
   /** The authority's own view of an accepted designation, before it is on. */
   waitingForYou: 'Waiting for you',
   notLive: 'Not live',
@@ -309,6 +313,9 @@ export const designationCopy = {
     notOn: (organisation: string): string =>
       `It hasn’t been switched on. If it shouldn’t go ahead, withdraw it with a reason. ${organisation} is told.`,
     checksFailing: 'Accepted, but not every activation check passes yet.',
+    /** The platform doesn't say how the checks went. */
+    awaitingChecks:
+      'Accepted, but not switched on yet. It switches on when every activation check passes.',
     seeChecks: 'See the checks',
     seeFailedChecks: 'See which checks failed',
     designatedNote: (date: string): string =>
@@ -416,11 +423,13 @@ export const designationCopy = {
     grantedOthersFailing:
       'Access granted. Another check still fails, so nothing has been switched on.',
     checks: {
+      P1: 'Approved by two administrators',
       P2: 'Accepted by the organisation, and NDI’s access granted',
       P3: 'Organisation set up — agent and wallet',
       P4: 'Issuing identity is did:ethr on the national network',
       P5: 'Entitlements: schema creation, issuance, verification',
       P6: 'No other foundational issuer for these entity types',
+      P8: 'Only the official has more than member access',
     },
     /** E1 */
     e1: (organisation: string): string =>
@@ -437,6 +446,40 @@ export const designationCopy = {
     /** E4 */
     e4: (organisation: string, missing: string): string =>
       `${organisation} is missing: ${missing}. NDI grants these.`,
+    /** E16 */
+    e16: (organisation: string, accounts: string, official: string): string =>
+      `Other accounts in ${organisation} have more than member access: ${accounts}. Only ${official} can have more than member access before this is switched on.`,
+    resolvedByOfficial: (official: string): string =>
+      `Resolved by ${official}, in the members list`,
+    /** After the checks: NDI's public list (FLOW-ORG-02 step 4a). NDI only. */
+    registryKicker: 'NDI’s public list of trusted organisations',
+    checksPassedHeldBack:
+      'Every check passed, but nothing has been switched on yet.',
+    /**
+     * E17. The specification adds "We’re trying again"; the platform doesn't
+     * yet, so this says how to. Put it back when it does.
+     */
+    e17: (authority: string): string =>
+      `We couldn’t add ${authority} to NDI’s public list of trusted organisations yet. Nothing is switched on until it works. Re-run the checks to try again.`,
+    /** E18 */
+    e18: 'This organisation’s issuing identity is already on NDI’s public list under another organisation. Don’t switch this on until that is put right.',
+    /** E19 */
+    e19: (authority: string, reason: string): string =>
+      `NDI’s public list of trusted organisations refused to add ${authority}: ${reason}. Nothing is switched on. Put this right, then switch it on again.`,
+    /** E21 */
+    e21: (authority: string): string =>
+      `NDI’s public list of trusted organisations has ${authority}, but no longer trusts its issuing identity. Nothing is switched on until that is put right.`,
+    /** E20, before the listing could be undone. */
+    stillListed: (authority: string): string =>
+      `${authority} wasn’t switched on, but it couldn’t be taken off NDI’s public list of trusted organisations yet.`,
+    /** FLOW-ORG-02 step 4. */
+    accessKicker: 'NDI’s access',
+    ndiAccess: (organisation: string): string =>
+      `NDI’s service account couldn’t take up its access to ${organisation} yet. Nothing is switched on. Re-run the checks to try again.`,
+    platformSaid: (reason: string): string => `The platform said: ${reason}`,
+    noIdentity: 'not set',
+    unknownNetwork: 'unknown',
+    anotherAuthority: 'Another authority',
     /** E5 */
     e5: (authority: string, entityType: string): string =>
       `${authority} is already the foundational issuer for ${entityType}. Only one authority can be, so this can’t be switched on.`,
@@ -444,8 +487,17 @@ export const designationCopy = {
     success: (organisation: string): string =>
       `${organisation} is designated. Nothing is live yet — they need to agree what people will be asked, for each kind of business.`,
     notChecked: 'These checks have not been run yet.',
-    /** The platform has no route for the results yet. */
-    resultsNotShown: 'The results of the checks aren’t shown here yet.',
+    /** On the platform: it answers with the results only when they are run. */
+    runTitle: 'Run the checks to see where this stands.',
+    runMessage:
+      'The results of an earlier run aren’t kept here. If every check passes, this designation is switched on.',
+    run: 'Run the checks',
+    alreadyRunning:
+      'These checks are already being run for this designation. Try again in a moment.',
+    unknownOutcome:
+      'We lost touch with the platform, so we don’t know how the checks ended. Reload to see whether this is switched on.',
+    copyForNdi: 'Copy details',
+    copyFailed: 'Your browser didn’t allow copying. Select the text instead.',
     notCheckedMessage:
       'They run once the organisation has accepted the designation.',
   },

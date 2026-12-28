@@ -141,6 +141,9 @@ export const blockedActionLine: Record<BlockedAction, string> = {
   // NOT IN SPEC: the administrator's side, worded as the invitations' line.
   'manage-designation':
     'To propose or approve a designation, first confirm your identity.',
+  // NOT IN SPEC: as above, for SCR-DSG-04.
+  'activate-designation':
+    'To run the activation checks, first confirm your identity.',
 }
 
 /**
@@ -155,6 +158,7 @@ export const safetyLine: Record<BlockedAction, string> = {
     'Nothing has been accepted. Your invitation is still waiting.',
   'decide-designation': 'Nothing has been accepted or declined.',
   'manage-designation': 'Nothing has been proposed or approved.',
+  'activate-designation': 'Nothing has been switched on.',
 }
 
 /** Where the No wallet state sends people to get the app. */

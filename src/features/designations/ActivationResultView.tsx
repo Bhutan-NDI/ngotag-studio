@@ -1,11 +1,12 @@
 'use client'
 
+import { CheckRow, HeldBackNote, detailsText } from './ActivationParts'
 import {
-  type ActivationCheck,
   type Designation,
   type DesignationResult,
   allChecksPassed,
   entityTypesText,
+  mayRerun,
   shortDate,
   stageOf,
 } from './designationContract'
@@ -16,118 +17,111 @@ import {
   messageFor,
 } from './DesignationParts'
 import React, { useState } from 'react'
-import {
-  grantEntitlements,
-  rerunActivation,
-  withdrawDesignation,
-} from './designationApi'
+import { useAdminDecisions, useDesignation } from './useDesignations'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { DESIGNATIONS_ROUTE } from './DesignationsListView'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
-import { Icon } from '@/components/bhutanndi/ui/icons'
+import { IdentityRequired } from '@/features/platformInvitations/IdentityRequired'
 import { MockPreview } from './MockPreview'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { designationCopy } from '@/config/copy/designations'
+import { grantEntitlements } from './designationApi'
 import { isSampleId } from './platformDesignation'
-import { useDesignation } from './useDesignations'
+import { usePlatformAccount } from '@/features/platformInvitations/usePlatformAccount'
 import { useRouter } from 'next/navigation'
 
 const copy = designationCopy.activation
 
-/** The platform's own words, because an engineer acts on them (UXD-19). */
-function failureText(check: ActivationCheck, designation: Designation): string {
-  const organisation = designation.organisation.name
-  switch (check.failure) {
-    case 'E1':
-      return copy.e1(organisation)
-    case 'E2':
-      return copy.e2(organisation)
-    case 'E3':
-      return check.unseeded
-        ? copy.e3Unseeded(check.observed ?? '')
-        : copy.e3(organisation, check.observed ?? '')
-    case 'E4':
-      return copy.e4(organisation, (check.missing ?? []).join(', '))
-    case 'E5':
-      return copy.e5(check.incumbent ?? '', check.incumbentEntityType ?? '')
-    default:
-      return ''
+type Busy = 'run' | 'grant' | 'withdraw' | null
+
+const failedChecks = ({ activation }: Designation): number =>
+  (activation ?? []).filter((check) => check.result === 'FAIL').length
+
+/** Something stands between it and being switched on, as last checked. */
+const isStopped = (designation: Designation): boolean =>
+  failedChecks(designation) > 0 || Boolean(designation.heldBack)
+
+/** Where the last run left it, in one line. */
+function statusLineOf(designation: Designation): string {
+  const failed = failedChecks(designation)
+  if (failed > 0) {
+    return failed === 1 ? copy.oneFailed : copy.manyFailed(failed)
   }
+  if (!allChecksPassed(designation.activation)) {
+    return ''
+  }
+  // Passing every check isn't enough while a later step has failed.
+  return designation.heldBack
+    ? copy.checksPassedHeldBack
+    : copy.success(designation.organisation.name)
 }
 
-/** NDI grants entitlements and withdraws a clashing designation; the organisation does the rest. */
-const resolvedByNdi = (check: ActivationCheck): boolean =>
-  check.failure === 'E4' || check.failure === 'E5'
-
-const resultLabel = (check: ActivationCheck): string => {
-  if (check.result === 'PASS') {
-    return copy.pass
-  }
-  return check.result === 'FAIL' ? copy.fail : copy.notRun
-}
-
-const errorStyle = { color: 'var(--bhutanndi-text-danger)' }
-
-function CheckRow({
-  check,
+/** The results of the last run, or what running the checks will do. */
+function Results({
   designation,
-  busy,
+  granting,
   onGrant,
 }: {
-  check: ActivationCheck
   designation: Designation
-  busy: boolean
-  onGrant: () => void
+  granting: boolean
+  onGrant?: () => void
 }): React.JSX.Element {
-  const failed = check.result === 'FAIL'
-  return (
-    <li
-      className="border-bhutanndi-grid flex flex-col gap-2 rounded-xl border px-4 py-3.5"
-      style={failed ? { borderColor: 'var(--bhutanndi-text-danger)' } : {}}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-bhutanndi-strong flex items-center gap-2.5 text-[14px] font-medium">
-          {/* An icon and a word, never colour alone (SC 1.4.1). */}
-          <span style={failed ? errorStyle : {}}>
-            <Icon name={failed ? 'close' : 'check'} size={16} strokeWidth={2} />
-          </span>
-          {copy.checks[check.id]}
-        </span>
-        <span
-          className="border-bhutanndi-grid rounded-full border px-2.5 py-0.5 text-[12px] font-semibold"
-          style={failed ? errorStyle : {}}
-        >
-          {resultLabel(check)}
-        </span>
+  const { activation: checks, heldBack } = designation
+  if (!checks) {
+    // The platform ran them when the organisation accepted, but keeps no
+    // results to read back; a sample that has none was never checked.
+    const canRun =
+      stageOf(designation) === 'AWAITING_ACTIVATION' &&
+      !isSampleId(designation.id)
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="text-bhutanndi-strong m-0 text-[15px] font-semibold">
+          {canRun ? copy.runTitle : copy.notChecked}
+        </p>
+        <p className="text-bhutanndi-muted m-0 text-[14px] leading-[1.6]">
+          {canRun ? copy.runMessage : copy.notCheckedMessage}
+        </p>
       </div>
-      {failed ? (
-        <div className="flex flex-col gap-2 pl-[26px]">
-          <p className="text-bhutanndi-faint m-0 text-[12.5px]">
-            {check.failure === 'E4' && check.missing
-              ? `${copy.observed}: ${check.missing.join(', ')} · `
-              : check.observed
-                ? `${copy.observed}: ${check.observed} · `
-                : ''}
-            {resolvedByNdi(check)
-              ? copy.resolvedByNdi
-              : copy.resolvedByAuthority}
-          </p>
-          <p className="text-bhutanndi-body m-0 text-[13.5px] leading-[1.6]">
-            {failureText(check, designation)}
-          </p>
-          {check.failure === 'E4' ? (
-            <div>
-              <HairlineButton type="button" disabled={busy} onClick={onGrant}>
-                {busy ? copy.granting : copy.grant}
-              </HairlineButton>
-            </div>
-          ) : null}
-        </div>
+    )
+  }
+  const statusLine = statusLineOf(designation)
+  return (
+    <>
+      {statusLine ? (
+        <p
+          role="status"
+          className="text-bhutanndi-strong m-0 text-[14.5px] font-semibold"
+        >
+          {statusLine}
+        </p>
       ) : null}
-    </li>
+      <ol className="m-0 flex list-none flex-col gap-3 p-0">
+        {checks.map((check) => (
+          <CheckRow
+            key={check.id}
+            check={check}
+            designation={designation}
+            busy={granting}
+            onGrant={onGrant}
+          />
+        ))}
+      </ol>
+      {heldBack ? (
+        <HeldBackNote heldBack={heldBack} designation={designation} />
+      ) : null}
+      <p className="text-bhutanndi-faint m-0 text-[12.5px]">
+        {copy.lastRun(
+          shortDate(
+            designation.checkedAt ??
+              designation.activatedAt ??
+              designation.acceptedAt,
+          ),
+        )}
+      </p>
+    </>
   )
 }
 
@@ -139,36 +133,45 @@ function ChecksBody({
   onChange: (next: Designation) => void
 }): React.JSX.Element {
   const router = useRouter()
-  const [busy, setBusy] = useState<'rerun' | 'grant' | 'withdraw' | null>(null)
+  const account = usePlatformAccount()
+  const decisions = useAdminDecisions(designation.id)
+  const [busy, setBusy] = useState<Busy>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
 
-  // Only a sample has results: the platform has no route for them yet.
   const sample = isSampleId(designation.id)
-  const checks = designation.activation
-  const stage = stageOf(designation)
+  const waiting = stageOf(designation) === 'AWAITING_ACTIVATION'
   const organisation = designation.organisation.name
-  const passed = allChecksPassed(checks)
-  const failing = (checks ?? []).filter((check) => check.result === 'FAIL')
   const reviewHref = `${DESIGNATIONS_ROUTE}/${designation.id}`
+  // Until the account is known, it isn't asked to do what it may not be able to.
+  const accountKnown = sample || account !== undefined
+  const needsIdentity =
+    waiting && !sample && account?.isIdentityConfirmed === false
+  // A new organisation's designation ends with its invitation, not here.
+  const mayWithdraw = waiting && (sample || designation.kind === 'E')
 
   const run = async (
-    kind: 'rerun' | 'grant' | 'withdraw',
+    kind: Exclude<Busy, null>,
     call: () => Promise<DesignationResult<Designation>>,
   ): Promise<void> => {
     setBusy(kind)
     setNotice(null)
+    setCopied(false)
     const result = await call()
     setBusy(null)
     if (!result.ok) {
-      setNotice(messageFor(result.problem))
+      setNotice(messageFor(result.problem, 'admin'))
       return
     }
-    if (kind === 'rerun' && !allChecksPassed(result.value.activation)) {
+    if (
+      kind === 'run' &&
+      isStopped(designation) &&
+      detailsText(designation) === detailsText(result.value)
+    ) {
       setNotice(copy.stillFailing)
     }
-    if (kind === 'grant' && !allChecksPassed(result.value.activation)) {
+    if (kind === 'grant' && isStopped(result.value)) {
       setNotice(copy.grantedOthersFailing)
     }
     if (kind === 'withdraw') {
@@ -177,26 +180,20 @@ function ChecksBody({
     onChange(result.value)
   }
 
+  const grant = (): void =>
+    void run('grant', () => grantEntitlements(designation.id))
+
   const copyDetails = async (): Promise<void> => {
-    const lines = failing.map(
-      (check) => `${copy.checks[check.id]}: ${failureText(check, designation)}`,
-    )
     try {
-      await navigator.clipboard.writeText([organisation, ...lines].join('\n'))
+      await navigator.clipboard.writeText(detailsText(designation))
       setCopied(true)
     } catch {
-      setNotice(designationCopy.common.unreachable)
+      setNotice(copy.copyFailed)
     }
   }
 
-  let statusLine = ''
-  if (passed) {
-    statusLine = copy.success(organisation)
-  } else if (failing.length === 1) {
-    statusLine = copy.oneFailed
-  } else if (failing.length > 1) {
-    statusLine = copy.manyFailed(failing.length)
-  }
+  const runLabel = designation.activation ? copy.rerun : copy.run
+  const copyLabel = failedChecks(designation) > 0 ? copy.copy : copy.copyForNdi
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -224,49 +221,13 @@ function ChecksBody({
 
       <Panel>
         <div className="relative z-[4] flex flex-col gap-5">
-          {!sample ? (
-            <p className="text-bhutanndi-body m-0 text-[14px]">
-              {copy.resultsNotShown}
-            </p>
-          ) : !checks ? (
-            <div className="flex flex-col gap-1">
-              <p className="text-bhutanndi-strong m-0 text-[15px] font-semibold">
-                {copy.notChecked}
-              </p>
-              <p className="text-bhutanndi-muted m-0 text-[14px]">
-                {copy.notCheckedMessage}
-              </p>
-            </div>
-          ) : (
-            <>
-              {statusLine ? (
-                <p
-                  role="status"
-                  className="text-bhutanndi-strong m-0 text-[14.5px] font-semibold"
-                >
-                  {statusLine}
-                </p>
-              ) : null}
-              <ol className="m-0 flex list-none flex-col gap-3 p-0">
-                {checks.map((check) => (
-                  <CheckRow
-                    key={check.id}
-                    check={check}
-                    designation={designation}
-                    busy={busy === 'grant'}
-                    onGrant={() =>
-                      void run('grant', () => grantEntitlements(designation.id))
-                    }
-                  />
-                ))}
-              </ol>
-              <p className="text-bhutanndi-faint m-0 text-[12.5px]">
-                {copy.lastRun(
-                  shortDate(designation.activatedAt ?? designation.acceptedAt),
-                )}
-              </p>
-            </>
-          )}
+          <Results
+            designation={designation}
+            granting={busy === 'grant'}
+            onGrant={sample ? grant : undefined}
+          />
+
+          {needsIdentity ? <IdentityRequired action="activate" /> : null}
 
           {withdrawing ? (
             <ReasonPanel
@@ -278,13 +239,13 @@ function ChecksBody({
               onCancel={() => setWithdrawing(false)}
               onSubmit={(reason) =>
                 void run('withdraw', () =>
-                  withdrawDesignation(designation.id, reason),
+                  decisions.withdraw(designation.id, reason),
                 )
               }
             />
           ) : (
             <div className="flex flex-wrap items-center gap-2.5">
-              {passed ? (
+              {designation.status === 'ACTIVE' ? (
                 <GradientButton
                   type="button"
                   onClick={() => router.push(DESIGNATIONS_ROUTE)}
@@ -292,23 +253,26 @@ function ChecksBody({
                   {copy.continue}
                 </GradientButton>
               ) : null}
-              {stage === 'AWAITING_ACTIVATION' && sample ? (
+              {waiting &&
+              accountKnown &&
+              !needsIdentity &&
+              mayRerun(designation.heldBack) ? (
                 <GradientButton
                   type="button"
                   disabled={busy !== null}
                   onClick={() =>
-                    void run('rerun', () => rerunActivation(designation.id))
+                    void run('run', () => decisions.activate(designation))
                   }
                 >
-                  {busy === 'rerun' ? copy.rerunning : copy.rerun}
+                  {busy === 'run' ? copy.rerunning : runLabel}
                 </GradientButton>
               ) : null}
-              {failing.length > 0 ? (
+              {isStopped(designation) ? (
                 <HairlineButton
                   type="button"
                   onClick={() => void copyDetails()}
                 >
-                  {copied ? copy.copied : copy.copy}
+                  {copied ? copy.copied : copyLabel}
                 </HairlineButton>
               ) : null}
               <HairlineButton
@@ -317,7 +281,7 @@ function ChecksBody({
               >
                 {copy.view}
               </HairlineButton>
-              {stage === 'AWAITING_ACTIVATION' && sample ? (
+              {mayWithdraw ? (
                 <HairlineButton
                   type="button"
                   disabled={busy !== null}

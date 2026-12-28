@@ -22,6 +22,7 @@ import {
   askAboutDesignation,
   getDesignation,
   refuseDesignation,
+  rerunActivation,
   withdrawDesignation,
 } from './designationApi'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -111,6 +112,7 @@ const SAMPLE_DECISIONS: AdminDecisions = {
   // No sample has a question for the viewer to answer.
   reply: getDesignation,
   withdraw: withdrawDesignation,
+  activate: ({ id }) => rerunActivation(id),
 }
 
 /** What can be done to a designation, against the source it was read from. */
