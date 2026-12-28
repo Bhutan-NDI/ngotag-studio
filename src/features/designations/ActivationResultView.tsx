@@ -31,6 +31,7 @@ import { MockPreview } from './MockPreview'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { designationCopy } from '@/config/copy/designations'
+import { isSampleId } from './platformDesignation'
 import { useDesignation } from './useDesignations'
 import { useRouter } from 'next/navigation'
 
@@ -143,6 +144,8 @@ function ChecksBody({
   const [copied, setCopied] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
 
+  // Only a sample has results: the platform has no route for them yet.
+  const sample = isSampleId(designation.id)
   const checks = designation.activation
   const stage = stageOf(designation)
   const organisation = designation.organisation.name
@@ -209,7 +212,7 @@ function ChecksBody({
       <p className="text-bhutanndi-muted m-0 max-w-[70ch] text-[14px] leading-[1.6]">
         {copy.intro(organisation, entityTypesText(designation.scope))}
       </p>
-      <MockPreview />
+      {sample ? <MockPreview /> : null}
 
       {notice ? (
         <AuthAlert
@@ -221,7 +224,11 @@ function ChecksBody({
 
       <Panel>
         <div className="relative z-[4] flex flex-col gap-5">
-          {!checks ? (
+          {!sample ? (
+            <p className="text-bhutanndi-body m-0 text-[14px]">
+              {copy.resultsNotShown}
+            </p>
+          ) : !checks ? (
             <div className="flex flex-col gap-1">
               <p className="text-bhutanndi-strong m-0 text-[15px] font-semibold">
                 {copy.notChecked}
@@ -285,7 +292,7 @@ function ChecksBody({
                   {copy.continue}
                 </GradientButton>
               ) : null}
-              {stage === 'AWAITING_ACTIVATION' ? (
+              {stage === 'AWAITING_ACTIVATION' && sample ? (
                 <GradientButton
                   type="button"
                   disabled={busy !== null}
@@ -310,7 +317,7 @@ function ChecksBody({
               >
                 {copy.view}
               </HairlineButton>
-              {stage === 'AWAITING_ACTIVATION' ? (
+              {stage === 'AWAITING_ACTIVATION' && sample ? (
                 <HairlineButton
                   type="button"
                   disabled={busy !== null}

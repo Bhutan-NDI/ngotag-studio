@@ -1,38 +1,45 @@
 'use client'
 
 import {
+  type DesignationProblem,
+  type ScopeOption,
+  type ScopePair,
+  entityTypeLabel,
+  scopeLine,
+  singularChoice,
+} from './designationContract'
+import {
   FIELD_BLOCK_CLASS,
   FIELD_CLASS,
   LABEL_CLASS,
 } from '@/components/bhutanndi/ui/formStyles'
-import React, { useEffect, useState } from 'react'
-import {
-  type ScopeOption,
-  type ScopePair,
-  scopeLine,
-  singularChoice,
-} from './designationContract'
+import React, { useCallback, useEffect, useState } from 'react'
 import { Select, type SelectOption } from '@/components/bhutanndi/ui/Select'
 import {
-  getDesignation,
-  listOrganisations,
-  listScopeOptions,
-  proposeDesignation,
-} from './designationApi'
+  listMyOrganisations,
+  listPlatformDesignations,
+  proposePlatformDesignation,
+  readPlatformDesignation,
+} from './platformDesignationApi'
 
 import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { DESIGNATIONS_ROUTE } from './DesignationsListView'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
-import { MockPreview } from './MockPreview'
+import { IdentityRequired } from '@/features/platformInvitations/IdentityRequired'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
 import { designationCopy } from '@/config/copy/designations'
+import { messageFor } from './DesignationParts'
 import { proposeErrors } from './proposeValidation'
+import { scopeOptionsFrom } from './scopeOptions'
+import { usePlatformAccount } from '@/features/platformInvitations/usePlatformAccount'
 import { useRouter } from 'next/navigation'
 
 const copy = designationCopy.propose
 const DRAFT_KEY = 'designation-draft'
+/** The platform refuses a longer name or email. */
+const MAX_OFFICIAL = 500
 
 interface Draft {
   organisationId: string
@@ -46,6 +53,23 @@ interface Draft {
 const keyOf = (pair: ScopePair): string =>
   `${pair.entityType}|${pair.credentialType}`
 
+/**
+ * Without an answer the proposal may have been recorded, and proposing again
+ * would make a second one. Any other refusal means nothing was.
+ */
+function failureText(problem: DesignationProblem): string {
+  switch (problem) {
+    case 'UNREACHABLE':
+      return copy.uncertain
+    case 'INVALID':
+    case 'NOT_FOUND':
+    case 'WRONG_STATE':
+      return copy.failed
+    default:
+      return messageFor(problem, 'admin')
+  }
+}
+
 const errorStyle = { color: 'var(--bhutanndi-text-danger)' }
 
 /**
@@ -56,8 +80,15 @@ const errorStyle = { color: 'var(--bhutanndi-text-danger)' }
  */
 export function ProposeDesignationView(): React.JSX.Element {
   const router = useRouter()
-  const [organisations, setOrganisations] = useState<SelectOption[]>([])
-  const [options, setOptions] = useState<ScopeOption[]>([])
+  const account = usePlatformAccount()
+  // null until the platform has answered; it may also not answer.
+  const [organisations, setOrganisations] = useState<SelectOption[] | null>(
+    null,
+  )
+  const [organisationsFailed, setOrganisationsFailed] = useState(false)
+  const [options, setOptions] = useState<ScopeOption[]>(() =>
+    scopeOptionsFrom([]),
+  )
   const [organisationId, setOrganisationId] = useState('')
   const [officialName, setOfficialName] = useState('')
   const [officialEmail, setOfficialEmail] = useState('')
@@ -66,21 +97,30 @@ export function ProposeDesignationView(): React.JSX.Element {
   const [legalReference, setLegalReference] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [sent, setSent] = useState<string | null>(null)
 
-  useEffect(() => {
-    void listOrganisations().then((result) => {
+  const loadOrganisations = useCallback((): void => {
+    setOrganisationsFailed(false)
+    void listMyOrganisations().then((result) => {
       if (result.ok) {
         setOrganisations(
           result.value.map((org) => ({ value: org.id, label: org.name })),
         )
+      } else {
+        setOrganisationsFailed(true)
       }
     })
-    void listScopeOptions().then((result) => {
+  }, [])
+
+  useEffect(() => {
+    loadOrganisations()
+    // Who already holds an entity type. Without an answer every one can be
+    // chosen; the activation checks still stop a second authority (P6).
+    void listPlatformDesignations(null, 'ACTIVE').then((result) => {
       if (result.ok) {
-        setOptions(result.value)
+        setOptions(scopeOptionsFrom(result.value))
       }
     })
     // Pick up where a saved draft left off.
@@ -102,7 +142,7 @@ export function ProposeDesignationView(): React.JSX.Element {
     // that ended. The official declined, so a new one has to be named.
     const from = new URLSearchParams(window.location.search).get('from')
     if (from) {
-      void getDesignation(from).then((result) => {
+      void readPlatformDesignation(from, null).then((result) => {
         if (!result.ok) {
           return
         }
@@ -115,11 +155,18 @@ export function ProposeDesignationView(): React.JSX.Element {
         setLegalReference(previous.legalReference)
       })
     }
-  }, [])
+  }, [loadOrganisations])
 
-  const organisationName =
-    organisations.find((org) => org.value === organisationId)?.label ?? ''
-  const scope = options.filter((option) => chosen.includes(keyOf(option)))
+  // A saved draft can name an organisation this account isn't offered.
+  const organisation = organisations?.find(
+    (org) => org.value === organisationId,
+  )
+  const organisationName = organisation?.label ?? ''
+  const scope = options.filter(
+    (option) => !option.heldBy && chosen.includes(keyOf(option)),
+  )
+  const needsIdentity =
+    account?.isRootAccount !== true && account?.isIdentityConfirmed === false
 
   const toggle = (option: ScopeOption): void => {
     const key = keyOf(option)
@@ -134,11 +181,12 @@ export function ProposeDesignationView(): React.JSX.Element {
 
   const validate = (): boolean => {
     const next = proposeErrors({
-      organisationId,
+      organisationId: organisation?.value ?? '',
       officialName,
       officialEmail,
       scopeCount: scope.length,
       legalBasis,
+      legalReference,
     })
     setErrors(next)
     return Object.keys(next).length === 0
@@ -163,13 +211,13 @@ export function ProposeDesignationView(): React.JSX.Element {
 
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault()
-    setFailed(false)
+    setFailed(null)
     setSaved(false)
     if (!validate()) {
       return
     }
     setBusy(true)
-    const result = await proposeDesignation({
+    const result = await proposePlatformDesignation({
       organisationId,
       official: { name: officialName.trim(), email: officialEmail.trim() },
       scope: scope.map(({ entityType, credentialType }) => ({
@@ -180,9 +228,9 @@ export function ProposeDesignationView(): React.JSX.Element {
       legalReference: legalReference.trim(),
     })
     setBusy(false)
-    // Nothing was proposed and what was entered is kept (SC 3.3.7).
+    // What was entered is kept (SC 3.3.7).
     if (!result.ok) {
-      setFailed(true)
+      setFailed(failureText(result.problem))
       return
     }
     // Storage may be blocked. The proposal is already sent, so this must not
@@ -192,7 +240,7 @@ export function ProposeDesignationView(): React.JSX.Element {
     } catch {
       // Nothing was kept, so nothing needs clearing.
     }
-    setSent(result.value.organisation.name)
+    setSent(organisationName)
   }
 
   const fieldError = (name: string): React.JSX.Element | null => {
@@ -248,8 +296,6 @@ export function ProposeDesignationView(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-6 p-6">
       <PageHeader crumbs={crumbs} title={copy.title} />
-      <MockPreview />
-
       <Panel>
         <form
           onSubmit={(e) => void submit(e)}
@@ -259,8 +305,8 @@ export function ProposeDesignationView(): React.JSX.Element {
           {failed ? (
             <AuthAlert
               variant="danger"
-              message={copy.failed}
-              onDismiss={() => setFailed(false)}
+              message={failed}
+              onDismiss={() => setFailed(null)}
             />
           ) : null}
           {saved ? (
@@ -275,8 +321,8 @@ export function ProposeDesignationView(): React.JSX.Element {
             <span className={LABEL_CLASS}>{copy.organisationLabel}</span>
             <Select
               label={copy.organisationLabel}
-              value={organisationId}
-              options={organisations}
+              value={organisation?.value ?? ''}
+              options={organisations ?? []}
               placeholder={copy.organisationPlaceholder}
               onChange={(value) => {
                 // The official was agreed with the organisation first chosen;
@@ -291,8 +337,28 @@ export function ProposeDesignationView(): React.JSX.Element {
               className="w-full"
             />
             <span className="text-bhutanndi-faint text-[12.5px]">
-              {copy.organisationHelp}
+              {copy.organisationHelp} {copy.organisationOnlyYours}
             </span>
+            {organisationsFailed ? (
+              <span className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                <span role="alert" style={errorStyle}>
+                  {copy.organisationsFailed}
+                </span>
+                <button
+                  type="button"
+                  onClick={loadOrganisations}
+                  className="ndi-plainlink cursor-pointer underline"
+                >
+                  {designationCopy.common.retry}
+                </button>
+              </span>
+            ) : organisations === null || organisations.length === 0 ? (
+              <span className="text-bhutanndi-muted text-[12.5px]">
+                {organisations === null
+                  ? copy.organisationsLoading
+                  : copy.organisationsNone}
+              </span>
+            ) : null}
             {fieldError('organisation')}
           </div>
 
@@ -315,6 +381,7 @@ export function ProposeDesignationView(): React.JSX.Element {
                   id="designation-official-name"
                   type="text"
                   autoComplete="off"
+                  maxLength={MAX_OFFICIAL}
                   value={officialName}
                   onChange={(e) => {
                     setOfficialName(e.target.value)
@@ -336,6 +403,7 @@ export function ProposeDesignationView(): React.JSX.Element {
                   id="designation-official-email"
                   type="email"
                   autoComplete="off"
+                  maxLength={MAX_OFFICIAL}
                   value={officialEmail}
                   onChange={(e) => {
                     setOfficialEmail(e.target.value)
@@ -383,7 +451,7 @@ export function ProposeDesignationView(): React.JSX.Element {
                       <span className="text-bhutanndi-faint pl-1 text-[12.5px]">
                         {copy.heldBy(
                           option.heldBy,
-                          option.entityType.toLowerCase(),
+                          entityTypeLabel(option.entityType).toLowerCase(),
                         )}
                       </span>
                     ) : null}
@@ -432,8 +500,10 @@ export function ProposeDesignationView(): React.JSX.Element {
             <p className="text-bhutanndi-body m-0">{copy.secondApproval}</p>
           </div>
 
+          {needsIdentity ? <IdentityRequired action="designate" /> : null}
+
           <div className="flex flex-wrap items-center gap-2.5">
-            <GradientButton type="submit" disabled={busy}>
+            <GradientButton type="submit" disabled={busy || needsIdentity}>
               {busy ? copy.submitting : copy.submit}
             </GradientButton>
             <HairlineButton type="button" disabled={busy} onClick={saveDraft}>

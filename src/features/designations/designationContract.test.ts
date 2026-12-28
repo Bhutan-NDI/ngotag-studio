@@ -154,6 +154,20 @@ describe('wording helpers', () => {
     expect(singularOf('Farm businesses')).toBe('farm business')
   })
 
+  it('writes the platform’s identifiers in words', () => {
+    const coded = [
+      {
+        entityType: 'PRIVATE_LIMITED_COMPANY',
+        credentialType: 'CompanyRegistration',
+      },
+    ]
+    expect(scopeText(coded)).toBe(
+      'Private limited companies — Company registration',
+    )
+    expect(entityTypesText(coded)).toBe('private limited companies')
+    expect(singularChoice(coded)).toBe('a private limited company')
+  })
+
   it('writes the scope as the prototype does', () => {
     expect(entityTypesText(scope)).toBe('sole proprietorships and partnerships')
     expect(singularChoice(scope)).toBe('a sole proprietorship or a partnership')
