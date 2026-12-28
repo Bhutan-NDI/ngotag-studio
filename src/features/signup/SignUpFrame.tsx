@@ -14,7 +14,6 @@ import { Icon } from '@/components/bhutanndi/ui/icons'
 import { isBhutanndiTheme } from '@/lib/active-theme'
 import { signUpCopy } from '@/config/copy/onboarding'
 
-const appTitle = process.env.NEXT_PUBLIC_APP_TITLE?.trim() || 'Studio'
 const TOTAL_STEPS = 2
 
 interface SignUpFrameProps {
@@ -52,7 +51,7 @@ export function SignUpFrame({
               <>
                 {signUpCopy.rail.emailTitleLead}{' '}
                 <span className="ndi-wave-text">
-                  {appTitle} {signUpCopy.rail.emailTitleEmphasis}
+                  {signUpCopy.rail.emailTitleEmphasis}
                 </span>
               </>
             ),

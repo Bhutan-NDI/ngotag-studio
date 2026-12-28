@@ -8,8 +8,6 @@ import Footer from '@/components/Footer'
 import React, { type ReactNode } from 'react'
 import { ModeToggle } from '@/components/layout/ThemeToggle/theme-toggle'
 
-const appTitle = process.env.NEXT_PUBLIC_APP_TITLE?.trim() || 'Studio'
-
 interface BhutanndiAuthShellProps {
   children: ReactNode
   /** The left rail's headline; one emphasised phrase, per the design system. */
@@ -63,7 +61,7 @@ export function BhutanndiAuthShell({
           {/* Left rail — hidden on phones, where the form is the whole job. */}
           <section className="hidden min-[901px]:block">
             <div className="mb-8 max-w-[440px]">{scene}</div>
-            <Eyebrow>— {appTitle}</Eyebrow>
+            <Eyebrow>— Bhutan NDI Studio</Eyebrow>
             <h1 className="text-bhutanndi-strong font-display mt-4 max-w-[460px] text-[clamp(30px,3.4vw,42px)] leading-[1.08] font-semibold tracking-[-0.03em] [text-wrap:balance]">
               {title}
             </h1>

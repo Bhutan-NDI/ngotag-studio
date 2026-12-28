@@ -14,8 +14,6 @@ export const metadata: Metadata = {
   description: 'Authentication forms built using the components.',
 }
 
-const appTitle = process.env.NEXT_PUBLIC_APP_TITLE?.trim() || 'Studio'
-
 export default function SignInPage(): React.JSX.Element {
   if (isBhutanndiTheme()) {
     return (
@@ -26,7 +24,7 @@ export default function SignInPage(): React.JSX.Element {
             Your identity, <span className="ndi-wave-text">verified once</span>
           </>
         }
-        lead={`${appTitle} is where organizations issue and verify digital credentials.`}
+        lead="Bhutan NDI Studio is where organisations issue and verify digital credentials."
       >
         <UserAuthForm />
       </BhutanndiAuthShell>
