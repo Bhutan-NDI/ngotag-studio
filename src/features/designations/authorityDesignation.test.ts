@@ -62,6 +62,16 @@ describe('toDesignation', () => {
     expect(designation.legalBasis).toBe('Sample Act, section 4')
   })
 
+  it('stays designated when NDI’s access is removed', () => {
+    const active = { ...view, status: 'ACTIVE' as const }
+    const removed = toDesignation({ ...active, ndiAccessGranted: false })
+    expect(stageOf(removed)).toBe('ACTIVE')
+    expect(removed.ndiAccess).toBe('REMOVED')
+    expect(toDesignation({ ...active, ndiAccessGranted: true }).ndiAccess).toBe(
+      'GRANTED',
+    )
+  })
+
   it('takes whether the viewer can decide from the platform', () => {
     expect(
       toDesignation({
@@ -126,6 +136,9 @@ describe('problemOf', () => {
     )
     expect(problemOf(http(503, 'NDI_PRINCIPAL_NOT_CONFIGURED'))).toBe(
       'NDI_NOT_READY',
+    )
+    expect(problemOf(http(503, 'NDI_ACCESS_NOT_ACCEPTED'))).toBe(
+      'NDI_NOT_ACCEPTED',
     )
     expect(problemOf(http(403, 'NOT_AN_OWNER'))).toBe('NOT_ALLOWED')
     expect(problemOf(http(403, 'SELF_APPROVAL'))).toBe('SELF_APPROVAL')

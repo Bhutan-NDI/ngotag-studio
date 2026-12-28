@@ -68,6 +68,8 @@ export type BlockedAction =
   | 'accept-invitation'
   /** An authority's owner accepting or declining a designation. */
   | 'decide-designation'
+  /** An authority's owner turning NDI's access back on. */
+  | 'restore-ndi-access'
   /** A Platform Admin proposing a designation, or deciding on one. */
   | 'manage-designation'
   /** A Platform Admin running a designation's activation checks. */
@@ -78,6 +80,7 @@ const BLOCKED_ACTIONS: ReadonlySet<string> = new Set<BlockedAction>([
   'approve-invitation',
   'accept-invitation',
   'decide-designation',
+  'restore-ndi-access',
   'manage-designation',
   'activate-designation',
 ])

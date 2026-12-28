@@ -230,15 +230,6 @@ describe('authorityRole', () => {
 })
 
 describe('adoption copy', () => {
-  it('promises no way to turn NDI’s access back on until A4 is built', () => {
-    for (const text of [
-      adoptionCopy.console.ndiPresent,
-      adoptionCopy.console.ndiRemoved,
-    ]) {
-      expect(text).not.toMatch(/back on|turn it|ask NDI|remove it/i)
-    }
-  })
-
   it('restates the choice in the stop confirmation title', () => {
     expect(
       adoptionCopy.stop.confirmTitle('STOP_ENTITY_TYPE', 'sole proprietorship'),

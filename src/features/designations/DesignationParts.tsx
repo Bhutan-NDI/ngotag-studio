@@ -162,6 +162,8 @@ export function messageFor(
       return common.protectedOrganisation
     case 'INVALID':
       return common.invalid
+    case 'NDI_NOT_ACCEPTED':
+      return common.ndiNotAccepted
     case 'NDI_NOT_READY':
       return common.ndiNotReady
     case 'ALREADY_RUNNING':
