@@ -14,12 +14,16 @@ import {
   declineAuthorityDesignation,
   listAuthorityDesignations,
   readAuthorityDesignation,
+  removeNdiAccess,
+  restoreNdiAccess,
 } from './authorityDesignationApi'
 import {
   acceptDesignation,
   declineDesignation,
   getDesignation,
   listDesignations,
+  removeNdiAccessSample,
+  restoreNdiAccessSample,
 } from './designationApi'
 
 import { useAppSelector } from '@/lib/hooks'
@@ -71,20 +75,29 @@ export function useAuthorityDesignationList(): Loaded<Designation[]> {
   return useRead(read, ready)
 }
 
-/** Accept and decline, against the same source the designation was read from. */
+/** What the authority can do, against the same source the designation was read from. */
 export function useAuthorityDecisions(): {
   accept: (id: string) => Promise<DesignationResult<Designation>>
   decline: (
     id: string,
     reason: string,
   ) => Promise<DesignationResult<Designation>>
+  removeNdiAccess: (id: string) => Promise<DesignationResult<Designation>>
+  restoreNdiAccess: (id: string) => Promise<DesignationResult<Designation>>
 } {
   const { sample, orgId } = useSource()
   if (sample) {
-    return { accept: acceptDesignation, decline: declineDesignation }
+    return {
+      accept: acceptDesignation,
+      decline: declineDesignation,
+      removeNdiAccess: removeNdiAccessSample,
+      restoreNdiAccess: restoreNdiAccessSample,
+    }
   }
   return {
     accept: (id) => acceptAuthorityDesignation(orgId, id),
     decline: (id, reason) => declineAuthorityDesignation(orgId, id, reason),
+    removeNdiAccess: (id) => removeNdiAccess(orgId, id),
+    restoreNdiAccess: (id) => restoreNdiAccess(orgId, id),
   }
 }

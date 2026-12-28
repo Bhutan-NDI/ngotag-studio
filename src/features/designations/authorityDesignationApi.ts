@@ -67,6 +67,34 @@ export const acceptAuthorityDesignation = (
     toDesignation,
   )
 
+/** FLOW-ORG-03 A3: NDI's service account leaves the organisation at once. */
+export const removeNdiAccess = (
+  orgId: string,
+  id: string,
+): Promise<DesignationResult<Designation>> =>
+  answer(
+    axiosPost({
+      url: path(orgId, id, 'remove-ndi-access'),
+      payload: {},
+      config: getHeaderConfigs(),
+    }),
+    toDesignation,
+  )
+
+/** FLOW-ORG-03 A4. After NDI_NOT_ACCEPTED, sending it again finishes it. */
+export const restoreNdiAccess = (
+  orgId: string,
+  id: string,
+): Promise<DesignationResult<Designation>> =>
+  answer(
+    axiosPost({
+      url: path(orgId, id, 'restore-ndi-access'),
+      payload: {},
+      config: getHeaderConfigs(),
+    }),
+    toDesignation,
+  )
+
 /** Ends it with the officer's reason, and NDI is told. */
 export const declineAuthorityDesignation = (
   orgId: string,

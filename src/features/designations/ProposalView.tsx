@@ -14,7 +14,12 @@ import {
   messageFor,
   provenanceItems,
 } from './DesignationParts'
-import { MockPreview, useMockPreview, usePreviewSuffix } from './MockPreview'
+import {
+  MockPreview,
+  returnAfterConfirming,
+  useMockPreview,
+  usePreviewSuffix,
+} from './MockPreview'
 import React, { useState } from 'react'
 import {
   useAuthorityDecisions,
@@ -55,20 +60,6 @@ function Heading({
       {children}
     </h2>
   )
-}
-
-/**
- * Where "Confirm your identity" brings the official back to: this screen.
- * A sample's address loses identity=unconfirmed, standing in for the platform
- * reporting the account confirmed.
- */
-function returnAfterConfirming(): string {
-  const params = new URLSearchParams(window.location.search)
-  params.delete('identity')
-  const query = params.toString()
-  return query
-    ? `${window.location.pathname}?${query}`
-    : window.location.pathname
 }
 
 /**

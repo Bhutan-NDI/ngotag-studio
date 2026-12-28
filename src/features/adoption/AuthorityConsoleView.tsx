@@ -20,7 +20,6 @@ import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { EmptyState } from '@/components/bhutanndi/ui/EmptyState'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { Icon } from '@/components/bhutanndi/ui/icons'
-import { LABEL_CLASS } from '@/components/bhutanndi/ui/formStyles'
 import Loader from '@/components/Loader'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
 import { Panel } from '@/components/bhutanndi/ui/Panel'
@@ -167,10 +166,9 @@ function SectionHeading({ children }: { children: string }): React.JSX.Element {
 /**
  * SCR-ADO-03 — "Live in your name", laid out as the prototype's "Your
  * authority" page: every entity type in the designation, what is adopted and
- * since when, and NDI's access. Stopping starts from "Stop something"
- * (SCR-ADO-04); removing and restoring NDI's access (A3, A4) and the
- * designation itself
- * belong to the SCR-DSG-05 region of this page and aren't built here.
+ * since when. Stopping starts from "Stop something" (SCR-ADO-04). NDI's access
+ * and the designation itself are the SCR-DSG-05 region of this page
+ * (`DesignationAuthoritySection`).
  */
 export function AuthorityConsoleView({
   designationShown = false,
@@ -269,22 +267,6 @@ export function AuthorityConsoleView({
             </Panel>
             <p className="text-bhutanndi-muted m-0 text-[13.5px] leading-[1.6]">
               {NOTHING_UNVERIFIED}
-            </p>
-          </section>
-
-          <section className="border-bhutanndi-grid bg-bhutanndi-raised flex flex-col gap-3 rounded-[12px] border p-4 min-[641px]:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className={LABEL_CLASS}>{copy.ndiHeading}</span>
-              <StatusPill
-                status={
-                  consoleData.ndiAccess === 'PRESENT' ? 'active' : 'paused'
-                }
-              />
-            </div>
-            <p className="text-bhutanndi-body m-0 text-[14px] leading-[1.6]">
-              {consoleData.ndiAccess === 'PRESENT'
-                ? copy.ndiPresent
-                : copy.ndiRemoved}
             </p>
           </section>
         </>

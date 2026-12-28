@@ -108,6 +108,9 @@ export const designationCopy = {
     protectedOrganisation:
       'This is the platform’s own organisation, so it can’t be designated.',
     invalid: 'The platform didn’t accept this. Nothing has changed.',
+    /** The owner's part is recorded; trying again finishes it. */
+    ndiNotAccepted:
+      'NDI’s service account hasn’t taken up its access yet, so it still can’t send in your name. Try again in a moment, or contact NDI if this continues.',
     /** The platform has no NDI service account to give the access to yet. */
     ndiNotReady:
       'NDI hasn’t finished setting up its side, so this can’t be recorded yet. Nothing has changed. Contact NDI.',
@@ -466,7 +469,6 @@ export const designationCopy = {
     pendingMessage: (organisation: string, entityTypes: string): string =>
       `NDI has proposed that ${organisation} act as the authority that confirms ${entityTypes}.`,
     pendingOpen: 'Review it',
-    cancel: 'Cancel',
     /** Must survive review unchanged (UX-EW-02 §3.2, matches SCR-ADO-04). */
     stoppedStatement:
       'New verifications have stopped until this is put right. Businesses already verified are not affected.',
@@ -476,8 +478,6 @@ export const designationCopy = {
     stoppedUnavailable: (organisation: string): string =>
       `${organisation} is no longer available, so requests in its name are refused. Its designation is unchanged.`,
     stoppedAction: 'Put the previous issuing identity back, or contact NDI.',
-    notOwner: (owner: string): string =>
-      `Only the owner of your organisation can change this. That is ${owner}.`,
     none: 'Your organisation has no designation.',
     noneMessage:
       'When NDI proposes one, it appears here for you to read and decide on.',
@@ -489,6 +489,51 @@ export const designationCopy = {
       `Your organisation declined this: ${reason}`,
     withdrawnNothing:
       'Nothing is live in your name. Businesses already verified are not affected.',
+  },
+
+  /** SCR-DSG-05 — removing NDI's access, and turning it back on (FLOW-ORG-03 A3, A4). */
+  ndiAccess: {
+    heading: 'NDI’s access',
+    present:
+      'NDI’s service account can send the request you approved, in your name. Remove it and that stops immediately.',
+    removed:
+      'NDI’s service account can no longer send in your name. Your designation and what you’ve agreed are unchanged, and you can turn it back on.',
+    /** For anyone who can't turn it back on themselves. */
+    removedReadOnly:
+      'NDI’s service account can no longer send in your name. Your designation and what you’ve agreed are unchanged.',
+    membersList: 'Your members list',
+    cancel: 'Cancel',
+    remove: {
+      open: 'Remove NDI’s access',
+      title: 'Remove NDI’s access?',
+      lead: 'NDI’s service account will no longer be able to send requests in your name, from this moment. What you’ve agreed stays agreed, and you can turn it back on.',
+      consequences: [
+        'Businesses can’t verify with you while it’s removed.',
+        'Businesses already verified are not affected.',
+      ],
+      confirm: 'Remove NDI’s access',
+      working: 'Removing…',
+      done: 'NDI’s service account can no longer send requests in your name. What you’ve agreed stays agreed.',
+    },
+    restore: {
+      open: 'Turn NDI’s access back on',
+      title: 'Turn NDI’s access back on?',
+      lead: 'You add NDI’s service account to your organisation again, as when you accepted. It can again send the request you approved, in your name, for each kind of business that’s live.',
+      consequences: [
+        'Nothing is adopted again. What you agreed is unchanged.',
+        'You can remove it again at any time.',
+      ],
+      confirm: 'Turn it back on',
+      working: 'Turning it back on…',
+      done: 'NDI’s service account can send requests in your name again.',
+    },
+    notOwner: 'Only the owner of your organisation can change this.',
+    identityNeeded:
+      'To turn NDI’s access back on, first confirm your identity.',
+    confirmIdentity: 'Confirm your identity',
+    /** Someone else changed it, here or in the members list. */
+    alreadyChanged:
+      'NDI’s access has changed since you opened this page. Check where it stands now, then try again if you need to.',
   },
 } as const
 
