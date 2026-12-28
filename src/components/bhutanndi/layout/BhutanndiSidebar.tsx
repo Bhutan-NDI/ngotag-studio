@@ -66,21 +66,16 @@ const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
   { label: 'Developer settings', href: '/developers-setting', icon: 'key' },
 ]
 
-// Platform admins only: agency and administrator invitations (FLOW-ONB-02).
-// Absent for everyone else, not disabled (UX-EW-01 SCR-INV-01).
+// Platform admins only: agency and administrator invitations (FLOW-ONB-02) and
+// designations. Absent for everyone else, not disabled (UX-EW-01 SCR-INV-01),
+// and for everyone while the build has them off (DESIGNATIONS_ENABLED).
 const PLATFORM_ADMIN_LINKS: { label: string; href: string; icon: IconName }[] =
   [
-    // Designation screens run on dummy data until the platform has the
-    // endpoints, so the link is off unless the build turns it on.
-    ...(DESIGNATIONS_ENABLED
-      ? [
-          {
-            label: 'Designations',
-            href: '/platform/designations',
-            icon: 'certificate' as IconName,
-          },
-        ]
-      : []),
+    {
+      label: 'Designations',
+      href: '/platform/designations',
+      icon: 'certificate',
+    },
     { label: 'Invitations', href: '/platform/invitations', icon: 'send' },
     { label: 'Approvals', href: '/platform/approvals', icon: 'shieldCheck' },
   ]
@@ -146,6 +141,7 @@ export function BhutanndiSidebar({
   // MobileVerifierRouteGuard keeps the other pages closed.
   // A platform admin always sees all of Studio and the mobile verifier.
   const isPlatformAdmin = useIsPlatformAdmin() === true
+  const showsAdminLinks = isPlatformAdmin && DESIGNATIONS_ENABLED
   // SCR-INV-02 is never offered to the root account (FLOW-ONB-02 E13).
   // Until the account is known it can't be told apart from root, so the link
   // waits for it rather than flashing up for the root account.
@@ -479,7 +475,7 @@ export function BhutanndiSidebar({
                   />
                   {item.title}
                 </Link>
-                {item.url === '/organizations' && isPlatformAdmin ? (
+                {item.url === '/organizations' && showsAdminLinks ? (
                   <AdminNavGroup
                     links={platformAdminLinks}
                     standalone={PLATFORM_ADMINS_LINK}
