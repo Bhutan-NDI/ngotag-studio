@@ -7,6 +7,9 @@ const nextConfig = {
     ],
   },
   reactStrictMode: false,
+  // Load crypto-js through Node instead of bundling it. Next loads every bundled
+  // module once at startup, in no set order, and crypto-js needs its own order.
+  serverExternalPackages: ['crypto-js'],
   transpilePackages: ['geist'],
 }
 
