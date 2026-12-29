@@ -40,6 +40,9 @@ export const SET_PASSWORD_LINK_TOKEN_PARAM = 'setPasswordToken'
 /** The platform's wording for a token it will not accept (400 on sign-up). */
 const TOKEN_NOT_VALID_MESSAGE = /isn.t valid|start again/i
 
+/** The platform's wording when a link went to the address a moment ago (409). */
+const LINK_ALREADY_SENT_MESSAGE = /already been sent/i
+
 /** A failed request, as the screens need to see it. */
 export type ApiFailure =
   | { kind: 'network' }
@@ -108,6 +111,35 @@ export function classifySignUpFailure(failure: ApiFailure): SignUpOutcome {
   // because the token is consumed only once the account exists (step 7).
   if (isTemporary(failure.statusCode)) {
     return 'unavailable'
+  }
+  return 'failed'
+}
+
+/**
+ * Where a person goes whose address is verified but who has no password yet,
+ * from the answer to POST /auth/verification-mail.
+ *
+ * - `checkEmail`: a set-password link is on its way, or was just sent.
+ * - `password`: a platform that sends no such link: 409 "User already exists",
+ *   or an answer without `setPasswordLinkSent`. The password page follows, as
+ *   it did before.
+ * - `failed`: anything else; the form shows the failure.
+ */
+export type VerifiedAddressStep = 'checkEmail' | 'password' | 'failed'
+
+export function nextStepForVerifiedAddress(
+  answer:
+    | { ok: true; value: { setPasswordLinkSent: boolean } }
+    | { ok: false; failure: ApiFailure },
+): VerifiedAddressStep {
+  if (answer.ok) {
+    return answer.value.setPasswordLinkSent ? 'checkEmail' : 'password'
+  }
+  const { failure } = answer
+  if (failure.kind === 'http' && failure.statusCode === 409) {
+    return LINK_ALREADY_SENT_MESSAGE.test(failure.message ?? '')
+      ? 'checkEmail'
+      : 'password'
   }
   return 'failed'
 }
