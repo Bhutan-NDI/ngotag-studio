@@ -2,6 +2,10 @@
 
 import * as Yup from 'yup'
 
+import {
+  type ApiFailure,
+  nextStepForVerifiedAddress,
+} from '@/features/signup/signupContract'
 import { Formik, Form as FormikForm } from 'formik'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -16,7 +20,6 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation'
 
 import { AlertComponent } from '@/components/AlertComponent'
-import type { ApiFailure } from '@/features/signup/signupContract'
 import { BhutanndiSignupEmailCard } from '@/components/bhutanndi/auth/BhutanndiSignupEmailCard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -101,35 +104,57 @@ export default function EmailVerificationForm({
     router.push(`/sign-up/check-email${originQuery(origin)}`)
   }
 
-  /**
-   * The address is already confirmed, so only the password is missing. Until
-   * the platform issues set-password tokens (FLOW-ONB-01 S7) this continues
-   * as before; once it does, the set-password page has no token to submit and
-   * the platform's refusal routes the person to start again.
-   */
-  const goToSetPasswordWithoutToken = (emailValue: string): void => {
-    // "Change it" keeps the token of the address that was just left; typing
-    // that same address again must not throw it away.
-    const kept = signUpSession.readSetPassword()
-    const token =
-      kept?.token && kept.email?.toLowerCase() === emailValue.toLowerCase()
-        ? kept.token
-        : null
-    signUpSession.writeSetPassword({
-      email: emailValue,
-      token,
-      ...origin,
-    })
-    router.push(`/sign-up/password${originQuery(origin)}`)
-  }
-
-  const sendLink = async (emailValue: string): Promise<void> => {
-    const result = await sendVerificationEmail({
+  const requestLink = (
+    emailValue: string,
+  ): ReturnType<typeof sendVerificationEmail> =>
+    sendVerificationEmail({
       email: emailValue,
       clientAlias: origin.clientAlias || process.env.NEXT_PUBLIC_PLATFORM_NAME,
       redirectTo: origin.redirectTo,
       invitationId: origin.invitationId,
     })
+
+  // "Change it" keeps the token of the address that was just left; typing that
+  // same address again must not throw it away.
+  const keptTokenFor = (emailValue: string): string | null => {
+    const kept = signUpSession.readSetPassword()
+    return kept?.token && kept.email?.toLowerCase() === emailValue.toLowerCase()
+      ? kept.token
+      : null
+  }
+
+  const goToSetPassword = (emailValue: string): void => {
+    signUpSession.writeSetPassword({
+      email: emailValue,
+      token: keptTokenFor(emailValue),
+      ...origin,
+    })
+    router.push(`/sign-up/password${originQuery(origin)}`)
+  }
+
+  /**
+   * The address is already confirmed, so only the password is missing. Without
+   * a token to finish with, the platform is asked to email a set-password link;
+   * one that doesn't send them yet carries on to the password page as before.
+   */
+  const continueVerifiedAddress = async (emailValue: string): Promise<void> => {
+    if (keptTokenFor(emailValue)) {
+      goToSetPassword(emailValue)
+      return
+    }
+    const answer = await requestLink(emailValue)
+    const step = nextStepForVerifiedAddress(answer)
+    if (step === 'checkEmail') {
+      goToCheckEmail(emailValue)
+    } else if (step === 'password') {
+      goToSetPassword(emailValue)
+    } else if (!answer.ok) {
+      showFailure(answer.failure)
+    }
+  }
+
+  const sendLink = async (emailValue: string): Promise<void> => {
+    const result = await requestLink(emailValue)
     if (!result.ok) {
       showFailure(result.failure)
       return
@@ -137,7 +162,7 @@ export default function EmailVerificationForm({
     if (result.value.isEmailVerified && !result.value.setPasswordLinkSent) {
       // The platform before set-password tokens: an invitee whose address the
       // invitation already confirmed carries on without one.
-      goToSetPasswordWithoutToken(emailValue)
+      goToSetPassword(emailValue)
       return
     }
     // A verification link, or for an invitee a set-password link, is on its way.
@@ -166,7 +191,7 @@ export default function EmailVerificationForm({
         return
       }
       if (isEmailVerified) {
-        goToSetPasswordWithoutToken(emailValue)
+        await continueVerifiedAddress(emailValue)
         return
       }
       if (userId) {
@@ -176,13 +201,7 @@ export default function EmailVerificationForm({
         // is the platform closing sign-up to an uninvited address: asking
         // again is how Studio finds out, so an old record is not told a link
         // is on its way when none will come. Anything else is as before.
-        const again = await sendVerificationEmail({
-          email: emailValue,
-          clientAlias:
-            origin.clientAlias || process.env.NEXT_PUBLIC_PLATFORM_NAME,
-          redirectTo: origin.redirectTo,
-          invitationId: origin.invitationId,
-        })
+        const again = await requestLink(emailValue)
         if (
           !again.ok &&
           onSignUpDisabled &&

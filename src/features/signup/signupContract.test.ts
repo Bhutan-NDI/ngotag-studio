@@ -1,8 +1,10 @@
 import {
   type ApiFailure,
+  type VerifiedAddressStep,
   classifyNewLinkFailure,
   classifySignUpFailure,
   classifyVerifyFailure,
+  nextStepForVerifiedAddress,
   readSetPasswordToken,
   toApiFailure,
 } from './signupContract'
@@ -129,5 +131,33 @@ describe('toApiFailure', () => {
     expect(failure).toMatchObject({
       codes: ['Bad Request', 'Gone'],
     })
+  })
+})
+
+describe('nextStepForVerifiedAddress', () => {
+  const sent = (setPasswordLinkSent: boolean): VerifiedAddressStep =>
+    nextStepForVerifiedAddress({ ok: true, value: { setPasswordLinkSent } })
+  const failed = (failure: ApiFailure): VerifiedAddressStep =>
+    nextStepForVerifiedAddress({ ok: false, failure })
+
+  it('points to the inbox when a set-password link is on its way', () => {
+    expect(sent(true)).toBe('checkEmail')
+  })
+
+  it('points to the inbox when a link was sent a moment ago', () => {
+    const message =
+      'The verification link has already been sent to your email address'
+    expect(failed(http(409, message))).toBe('checkEmail')
+  })
+
+  it('goes on to the password page with a platform that sends no such link', () => {
+    expect(sent(false)).toBe('password')
+    expect(failed(http(409, 'User already exists'))).toBe('password')
+  })
+
+  it('shows any other failure', () => {
+    expect(failed({ kind: 'network' })).toBe('failed')
+    expect(failed(http(403, 'Sign-up is by invitation'))).toBe('failed')
+    expect(failed(http(500))).toBe('failed')
   })
 })
