@@ -2,6 +2,7 @@
 /* eslint-disable sort-imports */
 
 import { Icon, type IconName } from '@/components/bhutanndi/ui/icons'
+import { DESIGNATIONS_ENABLED } from '@/features/designations/designationsFlag'
 import { NavItem } from '../../../../types'
 import { Organization } from '@/features/dashboard/type/organization'
 import { currentPageNumber, itemPerPage } from '@/config/CommonConstant'
@@ -63,7 +64,8 @@ const ACCOUNT_LINKS: { label: string; href: string; icon: IconName }[] = [
 ]
 
 // Platform admins only: agency and administrator invitations (FLOW-ONB-02).
-// Absent for everyone else, not disabled (UX-EW-01 SCR-INV-01).
+// Absent for everyone else, not disabled (UX-EW-01 SCR-INV-01), and for
+// everyone while the build has them off (DESIGNATIONS_ENABLED).
 const PLATFORM_ADMIN_LINKS: { label: string; href: string; icon: IconName }[] =
   [
     {
@@ -132,6 +134,7 @@ export function BhutanndiSidebar({
   // MobileVerifierRouteGuard keeps the other pages closed.
   // A platform admin always sees all of Studio and the mobile verifier.
   const isPlatformAdmin = useIsPlatformAdmin() === true
+  const showsAdminLinks = isPlatformAdmin && DESIGNATIONS_ENABLED
   // SCR-INV-02 is never offered to the root account (FLOW-ONB-02 E13).
   // Until the account is known it can't be told apart from root, so the link
   // waits for it rather than flashing up for the root account.
@@ -219,13 +222,13 @@ export function BhutanndiSidebar({
     if (canSeeAllMigrations) {
       hrefs.push(ALL_MIGRATIONS_LINK.href)
     }
-    if (isPlatformAdmin) {
+    if (showsAdminLinks) {
       for (const link of platformAdminLinks) {
         hrefs.push(link.href)
       }
     }
     return hrefs
-  }, [visibleNavItem, canSeeAllMigrations, isPlatformAdmin, platformAdminLinks])
+  }, [visibleNavItem, canSeeAllMigrations, showsAdminLinks, platformAdminLinks])
 
   const activeHref = useMemo(() => {
     let best: string | null = null
@@ -485,11 +488,11 @@ export function BhutanndiSidebar({
           ))}
         </nav>
 
-        {(canSeeAllMigrations || isPlatformAdmin) && (
+        {(canSeeAllMigrations || showsAdminLinks) && (
           <>
             <div className="border-bhutanndi-subtle my-4 h-px border-t" />
             <nav aria-label="Platform" className="flex flex-col gap-0.5">
-              {isPlatformAdmin
+              {showsAdminLinks
                 ? platformAdminLinks.map((link) => (
                     <Link
                       key={link.href}

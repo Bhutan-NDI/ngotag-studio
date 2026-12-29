@@ -12,6 +12,7 @@ import {
   mockProfileFlags,
 } from '@/features/identity/mockIdentityConfirmation'
 
+import { DESIGNATIONS_ENABLED } from '@/features/designations/designationsFlag'
 import { Icon } from '@/components/bhutanndi/ui/icons'
 import Link from 'next/link'
 import { confirmIdentityText as t } from '@/features/identity/strings'
@@ -19,7 +20,8 @@ import { confirmIdentityText as t } from '@/features/identity/strings'
 /**
  * The account-settings entry to SCR-ONB-06. Offered only while a personal
  * account is unanchored; absent once it is, and for role accounts such as the
- * NDI root account (SCR-ONB-06 Disabled). Shows no name, CID or anchor.
+ * NDI root account (SCR-ONB-06 Disabled). Shows no name, CID or anchor. Absent
+ * for everyone while the build has the page off.
  */
 export function IdentityStatusLine({
   flags,
@@ -36,7 +38,10 @@ export function IdentityStatusLine({
     }
   }, [])
 
-  if (!showsSettingsEntry(isIdentityConfirmationMocked ? mockFlags : flags)) {
+  if (
+    !DESIGNATIONS_ENABLED ||
+    !showsSettingsEntry(isIdentityConfirmationMocked ? mockFlags : flags)
+  ) {
     return null
   }
   return (
