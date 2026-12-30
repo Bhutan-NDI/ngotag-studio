@@ -84,16 +84,20 @@ export function ConfirmAppointmentView({ relationId }: { relationId: string }) {
     else setStage(res.error === "E7" ? "could_not_confirm" : res.error === "E4" ? "expired" : "not_waiting");
   };
 
-  const start = (outcome: "proved" | "declined" | "someone_else") => {
+  type Outcome = "proved" | "declined" | "someone_else";
+  const settle = (outcome: Outcome) => {
+    if (outcome === "declined") setStage("declined");
+    else answer(outcome === "proved" ? harness.persona : "karma");
+  };
+  /* What the wallet will answer, so skipping the wait gives that answer and
+     not always a yes. */
+  const pending = useRef<Outcome>("proved");
+  const start = (outcome: Outcome) => {
+    pending.current = outcome;
     setSkippable(false);
     setStage("wallet");
     timers.current.push(setTimeout(() => setSkippable(true), SKIP_AFTER_MS));
-    timers.current.push(
-      setTimeout(() => {
-        if (outcome === "declined") setStage("declined");
-        else answer(outcome === "proved" ? harness.persona : "karma");
-      }, WALLET_HANDOFF_MS),
-    );
+    timers.current.push(setTimeout(() => settle(outcome), WALLET_HANDOFF_MS));
   };
 
   const shown: Stage =
@@ -210,7 +214,7 @@ export function ConfirmAppointmentView({ relationId }: { relationId: string }) {
                 skippable && shown === "wallet"
                   ? () => {
                       timers.current.forEach(clearTimeout);
-                      answer(harness.persona);
+                      settle(pending.current);
                     }
                   : undefined
               }
