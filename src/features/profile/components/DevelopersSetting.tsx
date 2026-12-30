@@ -14,9 +14,10 @@ import Loader from '@/components/Loader'
 import { PlatformRoles } from '@/features/common/enum'
 import { Roles } from '@/common/enums'
 import { apiStatusCodes } from '@/config/CommonConstant'
-import { getOrganizations } from '@/app/api/organization'
+import { getAllOrganizations } from '@/app/api/organization'
 import { getUserProfile } from '@/app/api/Auth'
 import { isBhutanndiTheme } from '@/lib/active-theme'
+import { rolesInOrganization } from '@/lib/allOrganizations'
 import { useAppSelector } from '@/lib/hooks'
 
 interface OrgRole {
@@ -30,12 +31,6 @@ interface UserOrgRole {
     name: string
   } | null
   orgRole: OrgRole
-}
-
-interface Organization {
-  id: string
-  name: string
-  userOrgRoles: UserOrgRole[]
 }
 
 const ClientCredentials = (): React.JSX.Element => {
@@ -57,33 +52,12 @@ const ClientCredentials = (): React.JSX.Element => {
   // so they're tracked separately from the per-org userRoles above.
   const [isPlatformAdmin, setIsPlatformAdmin] = useState<boolean>(false)
 
-  const [currentPage] = useState(1)
-  const [pageSize] = useState(10)
-  const [searchTerm] = useState('')
-
   const fetchOrganizations = async (): Promise<void> => {
     setLoading(true)
     try {
-      const response = await getOrganizations(
-        currentPage,
-        pageSize,
-        searchTerm,
-        '',
-      )
-      if (typeof response !== 'string' && response?.data?.data?.organizations) {
-        const { organizations } = response.data.data
-
-        const currentOrg = organizations.find(
-          (org: Organization) => org.id === orgId,
-        )
-        const roles =
-          currentOrg?.userOrgRoles?.map(
-            (role: UserOrgRole) => role.orgRole.name,
-          ) ?? []
-        setUserRoles(roles)
-      } else {
-        setUserRoles([])
-      }
+      // Every page, not the first 10: an owner of their 11th organisation
+      // on would otherwise get no role here and no Generate button.
+      setUserRoles(rolesInOrganization(await getAllOrganizations(), orgId))
     } catch (err) {
       console.error('Error fetching organizations:', err)
     } finally {
@@ -93,7 +67,7 @@ const ClientCredentials = (): React.JSX.Element => {
 
   useEffect(() => {
     fetchOrganizations()
-  }, [currentPage, pageSize, searchTerm])
+  }, [orgId])
 
   useEffect(() => {
     if (success) {
