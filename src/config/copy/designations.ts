@@ -13,6 +13,7 @@
  */
 
 import type { DesignationStage } from '@/features/designations/designationContract'
+import { activationCopy } from './designationActivation'
 
 export const designationCopy = {
   mock: {
@@ -55,6 +56,10 @@ export const designationCopy = {
     WITHDRAWN: 'withdrawn',
   } satisfies Record<DesignationStage, string>,
   stopped: 'stopped',
+  /** Every check passed, but NDI's public list hasn't taken it (E17–E21). */
+  notListed: 'not on the trusted list yet',
+  /** Accepted, and why it isn't on yet isn't a failed check, or isn't known. */
+  notSwitchedOn: 'not switched on yet',
   /** The authority's own view of an accepted designation, before it is on. */
   waitingForYou: 'Waiting for you',
   notLive: 'Not live',
@@ -312,6 +317,9 @@ export const designationCopy = {
     notOn: (organisation: string): string =>
       `It hasn’t been switched on. If it shouldn’t go ahead, withdraw it with a reason. ${organisation} is told.`,
     checksFailing: 'Accepted, but not every activation check passes yet.',
+    /** The platform doesn't say how the checks went. */
+    awaitingChecks:
+      'Accepted, but not switched on yet. It switches on when every activation check passes.',
     seeChecks: 'See the checks',
     seeFailedChecks: 'See which checks failed',
     designatedNote: (date: string): string =>
@@ -388,70 +396,7 @@ export const designationCopy = {
   },
 
   /** SCR-DSG-04 — the one screen where the platform’s own words are used. */
-  activation: {
-    crumb: 'Activation',
-    title: 'Activation result',
-    intro: (organisation: string, entityTypes: string): string =>
-      `${organisation} · ${entityTypes}. Before it switches on, NDI checks the organisation can actually do this. Each check says who resolves it if it fails.`,
-    pass: 'Passed',
-    fail: 'Failed',
-    notRun: 'Not run',
-    oneFailed: 'One check failed. Nothing has been switched on.',
-    manyFailed: (count: number): string =>
-      `${count} checks failed. Nothing has been switched on.`,
-    resolvedByNdi: 'Resolved by NDI',
-    resolvedByAuthority: 'Resolved by the organisation',
-    observed: 'Observed',
-    grant: 'Grant them',
-    granting: 'Granting…',
-    lastRun: (date: string): string => `Last run ${date}.`,
-    rerun: 'Re-run checks',
-    rerunning: 'Running the checks…',
-    copy: 'Copy details for the authority',
-    copied: 'Copied.',
-    view: 'View the designation',
-    continue: 'Continue',
-    withdraw: 'Withdraw this designation',
-    withdrawHelp: 'Your reason is shown to the organisation.',
-    withdrawSubmit: 'Withdraw this designation',
-    cancel: 'Cancel',
-    stillFailing: 'Still failing. Nothing has changed.',
-    grantedOthersFailing:
-      'Access granted. Another check still fails, so nothing has been switched on.',
-    checks: {
-      P2: 'Accepted by the organisation, and NDI’s access granted',
-      P3: 'Organisation set up — agent and wallet',
-      P4: 'Issuing identity is did:ethr on the national network',
-      P5: 'Entitlements: schema creation, issuance, verification',
-      P6: 'No other foundational issuer for these entity types',
-    },
-    /** E1 */
-    e1: (organisation: string): string =>
-      `This designation is waiting for ${organisation} to accept it.`,
-    /** E2 */
-    e2: (organisation: string): string =>
-      `${organisation} hasn’t finished setting up. They need to complete that before this can be switched on.`,
-    /** E3 — the only place the method is named. */
-    e3: (organisation: string, observed: string): string =>
-      `This organisation’s issuing identity is ${observed}. A foundational issuer has to use did:ethr on the national network. ${organisation} adds this themselves — NDI can’t do it for them.`,
-    /** E3, unseeded network. */
-    e3Unseeded: (namespace: string): string =>
-      `This organisation’s issuing identity is on a network we can’t resolve (${namespace}). Don’t activate — this will fail later, at issuance, looking like something else.`,
-    /** E4 */
-    e4: (organisation: string, missing: string): string =>
-      `${organisation} is missing: ${missing}. NDI grants these.`,
-    /** E5 */
-    e5: (authority: string, entityType: string): string =>
-      `${authority} is already the foundational issuer for ${entityType}. Only one authority can be, so this can’t be switched on.`,
-    /** Success */
-    success: (organisation: string): string =>
-      `${organisation} is designated. Nothing is live yet — they need to agree what people will be asked, for each kind of business.`,
-    notChecked: 'These checks have not been run yet.',
-    /** The platform has no route for the results yet. */
-    resultsNotShown: 'The results of the checks aren’t shown here yet.',
-    notCheckedMessage:
-      'They run once the organisation has accepted the designation.',
-  },
+  activation: activationCopy,
 
   /** SCR-DSG-05 — a region of the authority console. */
   status: {

@@ -13,6 +13,7 @@ import {
   MOCK_SELF_ID,
   type ScopePair,
 } from './designationContract'
+import { ACTIVATION_SAMPLES } from './designationMockActivation'
 
 const OTHER_ADMIN = { id: 'mock-admin-other', name: 'Tashi Dorji' }
 const THIRD_ADMIN = { id: 'mock-admin-third', name: 'Pema Choden' }
@@ -84,6 +85,8 @@ function make(
 }
 
 const seed = (): Designation[] => [
+  // SCR-DSG-04's v0.9 states: P8 (E16) and the Trust Registry outcomes.
+  ...ACTIVATION_SAMPLES.map((sample) => make(sample)),
   // Awaiting approval, proposed by someone else: Approve and Refuse are live.
   make({
     id: 'dsg-moice',
@@ -385,7 +388,6 @@ const seed = (): Designation[] => [
   }),
 ]
 
-// v2: the samples gained the ownership handover (E14, E15) and E20.
 const SAMPLE_ORGANISATION_IDS = new Set(
   seed().map((item) => item.organisation.id),
 )
@@ -394,7 +396,9 @@ const SAMPLE_ORGANISATION_IDS = new Set(
 export const isSampleOrganisation = (id: string | null): boolean =>
   id !== null && SAMPLE_ORGANISATION_IDS.has(id)
 
-const STORAGE_KEY = 'designation-mock-store-v2'
+// Bumped when samples are added, so an open tab picks them up: v2 for the
+// ownership handover (E14, E15) and E20, v3 for P8 (E16) and E17–E21.
+const STORAGE_KEY = 'designation-mock-store-v3'
 
 /**
  * The store lives for the browser tab, not just the page: the sidebar loads
@@ -465,6 +469,6 @@ export const mockStore = {
 export const MOCK_PASSES_ON_ACCEPT = new Set(['dsg-cottage'])
 
 /** A re-run passes once NDI has granted what was missing: dummy behaviour. */
-export const MOCK_PASSES_ON_RERUN = new Set(['dsg-health'])
+export const MOCK_PASSES_ON_RERUN = new Set(['dsg-health', 'dsg-housing'])
 
 export { make as makeDesignation }

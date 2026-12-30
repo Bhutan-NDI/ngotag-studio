@@ -9,6 +9,8 @@ import {
   resendHandoverEmail,
 } from './platformDesignationApi'
 
+import type { Designation } from './designationContract'
+
 vi.mock('@/services/apiRequests', () => ({
   axiosGet: vi.fn(),
   axiosPost: vi.fn(),
@@ -217,6 +219,45 @@ describe('changing', () => {
     expect(await platformDecisions('me').approve(ID)).toEqual({
       ok: false,
       problem: 'SELF_APPROVAL',
+    })
+  })
+})
+
+describe('running the activation checks', () => {
+  const pending = async (): Promise<Designation> => {
+    serve({ '/platform/designations/': row(ID), '/orgs': organisations })
+    const read = await readPlatformDesignation(ID, 'me')
+    if (!read.ok) {
+      throw new Error(read.problem)
+    }
+    return read.value
+  }
+
+  it('submits it, and keeps the names already found', async () => {
+    const designation = await pending()
+    post.mockResolvedValue(
+      answer({ outcome: 'RETRY', step: 'LISTING', reason: 'not connected' }),
+    )
+    const result = await platformDecisions('me').activate(designation)
+    expect(post.mock.calls[0][0].url).toBe(
+      `/platform/designations/${ID}/activate`,
+    )
+    expect(result.ok && result.value.organisation.name).toBe('Sample Authority')
+    expect(result.ok && result.value.heldBack?.problem).toBe('E17')
+  })
+
+  it.each([
+    [refusal(403, 'IDENTITY_NOT_CONFIRMED'), 'IDENTITY_NOT_CONFIRMED'],
+    [refusal(409, 'WRONG_STATE'), 'WRONG_STATE'],
+    // It may have switched on before the answer was lost.
+    [refusal(504), 'UNKNOWN_OUTCOME'],
+    [new Error('Network Error'), 'UNKNOWN_OUTCOME'],
+  ])('%s is %s', async (error, problem) => {
+    const designation = await pending()
+    post.mockRejectedValue(error)
+    expect(await platformDecisions('me').activate(designation)).toEqual({
+      ok: false,
+      problem,
     })
   })
 })

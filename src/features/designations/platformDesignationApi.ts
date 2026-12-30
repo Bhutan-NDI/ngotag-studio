@@ -1,3 +1,4 @@
+import { type ActivationAnswer, applyActivation } from './activationOutcome'
 import type { Designation, DesignationResult } from './designationContract'
 import {
   type Names,
@@ -219,6 +220,14 @@ export interface AdminDecisions {
     id: string,
     reason: string,
   ) => Promise<DesignationResult<Designation>>
+  /**
+   * SCR-DSG-04: runs the checks and, if every one passes, switches it on. The
+   * platform keeps no results to read later, so the answer is put on the
+   * designation it was given.
+   */
+  activate: (
+    designation: Designation,
+  ) => Promise<DesignationResult<Designation>>
 }
 
 export const platformDecisions = (viewerId: string | null): AdminDecisions => {
@@ -234,6 +243,22 @@ export const platformDecisions = (viewerId: string | null): AdminDecisions => {
     ask: (id, question) => change(id, 'information-request', { question }),
     reply: (id, answer) => change(id, 'information-response', { answer }),
     withdraw: (id, reason) => change(id, 'withdraw', { reason }),
+    activate: async (designation): Promise<DesignationResult<Designation>> => {
+      const answer = await post<ActivationAnswer>(
+        path(designation.id, 'activate'),
+      )
+      if (answer.ok) {
+        return applyActivation(
+          designation,
+          answer.value,
+          new Date().toISOString(),
+        )
+      }
+      // It may have run, and even switched on, before the answer was lost.
+      return answer.problem === 'UNREACHABLE'
+        ? { ok: false, problem: 'UNKNOWN_OUTCOME' }
+        : answer
+    },
   }
 }
 

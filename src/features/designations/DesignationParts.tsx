@@ -8,6 +8,7 @@ import {
   MOCK_SELF_ID,
   type Person,
   type ScopePair,
+  isListingProblem,
   scopeLine,
   shortDate,
   stageOf,
@@ -36,26 +37,35 @@ const { common } = designationCopy
 const MAX_REASON = 2000
 
 /** Where a designation stands, as a word. A stopped one says so. */
+function standingOf(designation: Designation): string {
+  const { activation, heldBack, ownershipUnknown, stop } = designation
+  const stage = stageOf(designation)
+  if (stage === 'ACTIVE' && stop) {
+    return designationCopy.stopped
+  }
+  if (stage === 'AWAITING_ACTIVATION') {
+    if (heldBack && isListingProblem(heldBack)) {
+      return designationCopy.notListed
+    }
+    // Without results, it isn't known that a check fails.
+    return heldBack || !activation
+      ? designationCopy.notSwitchedOn
+      : stageLabel(stage)
+  }
+  // Which of the two it waits for isn't known.
+  return stageLabel(
+    stage === 'AWAITING_OWNERSHIP' && ownershipUnknown
+      ? 'AWAITING_AUTHORITY'
+      : stage,
+  )
+}
+
 export function StageBadge({
   designation,
 }: {
   designation: Designation
 }): React.JSX.Element {
-  const stage = stageOf(designation)
-  return (
-    <StatusPill
-      status={
-        stage === 'ACTIVE' && designation.stop
-          ? designationCopy.stopped
-          : stageLabel(
-              // Which of the two it waits for isn't known.
-              stage === 'AWAITING_OWNERSHIP' && designation.ownershipUnknown
-                ? 'AWAITING_AUTHORITY'
-                : stage,
-            )
-      }
-    />
-  )
+  return <StatusPill status={standingOf(designation)} />
 }
 
 /**
@@ -156,6 +166,10 @@ export function messageFor(
       return common.ndiNotAccepted
     case 'NDI_NOT_READY':
       return common.ndiNotReady
+    case 'ALREADY_RUNNING':
+      return designationCopy.activation.alreadyRunning
+    case 'UNKNOWN_OUTCOME':
+      return designationCopy.activation.unknownOutcome
     default:
       return common.unreachable
   }
