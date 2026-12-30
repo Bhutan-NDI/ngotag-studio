@@ -139,8 +139,9 @@ export function MyAuthorityView() {
       >
         {/* Waiting on the appointee: nothing below is in force until they
             accept, so the way to do it is the first thing on the page —
-            however they got here. */}
-        {relation.state === "PENDING_ACCEPTANCE" ? (
+            however they got here. Not for a representative's own authority,
+            which is accepted on SCR-DEL-01 (ResponsibilityGate). */}
+        {relation.state === "PENDING_ACCEPTANCE" && !relation.isRootAuthority ? (
           <Panel>
             <div className="relative z-[4] flex flex-wrap items-center gap-4">
               <div className="flex min-w-0 flex-1 flex-col gap-1">

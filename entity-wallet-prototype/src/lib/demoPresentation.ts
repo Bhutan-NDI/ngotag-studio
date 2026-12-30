@@ -694,8 +694,10 @@ export function waitingFor(s: WaitingState, personId: string): WaitingItem[] {
   const orgName = (id?: string) => s.organizations.find((o) => o.id === (id ?? PELDEN))?.name ?? "the organisation";
   const items: WaitingItem[] = [];
 
-  /* An appointment to accept or decline (SCR-DEL-03). */
-  for (const r of s.relations.filter((x) => x.personId === personId && x.state === "PENDING_ACCEPTANCE")) {
+  /* An appointment to accept or decline (SCR-DEL-03). A representative's own
+     authority waits in the same state, but it is answered on SCR-DEL-01, which
+     ResponsibilityGate already offers them on every screen. */
+  for (const r of s.relations.filter((x) => x.personId === personId && x.state === "PENDING_ACCEPTANCE" && !x.isRootAuthority)) {
     items.push({
       key: r.id,
       label: `Accept or decline the appointment to act for ${orgName(r.orgId)}`,

@@ -75,7 +75,11 @@ export function IdentityScan({
     setStage(outcome);
     if (outcome === "proved") onProved(verifiedName);
   };
+  /* What the wallet will answer, so skipping the wait gives that answer and
+     not always a yes. */
+  const pending = useRef<"proved" | "declined">("proved");
   const start = (outcome: "proved" | "declined") => {
+    pending.current = outcome;
     setSkippable(false);
     setStage("wallet");
     timers.current.push(setTimeout(() => setSkippable(true), SKIP_AFTER_MS));
@@ -166,7 +170,7 @@ export function IdentityScan({
           statusDetail={shown === "declined" ? "You declined in the NDI wallet app. Nothing was shared." : undefined}
           onSimulateScan={() => start("proved")}
           onCancel={onCancel}
-          onSkip={skippable && shown === "wallet" ? () => finish("proved") : undefined}
+          onSkip={skippable && shown === "wallet" ? () => finish(pending.current) : undefined}
         />
       ) : null}
 

@@ -132,16 +132,20 @@ export function ProveIdentityView() {
 
   const prove = () => recordIdentityProof(answerer.name, answerer.id);
 
-  const start = (outcome: "proved" | "mismatch" | "declined") => {
+  type Outcome = "proved" | "mismatch" | "declined";
+  const settle = (outcome: Outcome) => {
+    setStage(outcome);
+    if (outcome === "proved") prove();
+  };
+  /* What the wallet will answer, so skipping the wait gives that answer and
+     not always a yes. */
+  const pending = useRef<Outcome>("proved");
+  const start = (outcome: Outcome) => {
+    pending.current = outcome;
     setSkippable(false);
     setStage("wallet");
     timers.current.push(setTimeout(() => setSkippable(true), SKIP_AFTER_MS));
-    timers.current.push(
-      setTimeout(() => {
-        setStage(outcome);
-        if (outcome === "proved") prove();
-      }, WALLET_HANDOFF_MS),
-    );
+    timers.current.push(setTimeout(() => settle(outcome), WALLET_HANDOFF_MS));
   };
 
   const forced: Stage | "same_device" | null =
@@ -412,8 +416,7 @@ export function ProveIdentityView() {
               skippable && shown === "wallet"
                 ? () => {
                     timers.current.forEach(clearTimeout);
-                    setStage("proved");
-                    prove();
+                    settle(pending.current);
                   }
                 : undefined
             }
