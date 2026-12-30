@@ -105,6 +105,9 @@ export const activationCopy = {
   run: 'Run the checks',
   alreadyRunning:
     'These checks are already being run for this designation. Try again in a moment.',
+  /** UX-EW-02 SCR-DSG-04, "Checks cannot run". */
+  checksUnread:
+    'The checks couldn’t finish. Nothing has changed, and the designation stays pending. Try again in a moment.',
   unknownOutcome:
     'We lost touch with the platform, so we don’t know how the checks ended. Reload to see whether this is switched on.',
   copyForNdi: 'Copy details',

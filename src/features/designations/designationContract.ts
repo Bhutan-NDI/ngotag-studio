@@ -346,6 +346,8 @@ export type DesignationProblem =
   | 'UNREACHABLE'
   /** Another submission is already running the checks. */
   | 'ALREADY_RUNNING'
+  /** Something the checks read was out of reach, so they gave no result. */
+  | 'CHECKS_UNREAD'
   /** The answer to a submission was lost, so how it ended isn't known. */
   | 'UNKNOWN_OUTCOME'
 

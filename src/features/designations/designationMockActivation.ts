@@ -45,6 +45,8 @@ function accepted(
   }
 }
 
+const UNREAD_KEY = 'courier'
+
 export const ACTIVATION_SAMPLES: Sample[] = [
   // P8 fails: other accounts still hold more than member access (E16).
   // Passes on re-run, as if the official had changed their roles.
@@ -125,4 +127,19 @@ export const ACTIVATION_SAMPLES: Sample[] = [
     activation: allPassed(),
     heldBack: { problem: 'E21' },
   },
+  // Not on the list yet, and a re-run can't read the accounts' roles.
+  {
+    ...accepted(
+      UNREAD_KEY,
+      'Courier Licensing Office (sample)',
+      'Kinga Tshomo',
+      'Courier companies',
+      'Courier Licence',
+    ),
+    activation: allPassed(),
+    heldBack: { problem: 'E17' },
+  },
 ]
+
+/** Its re-run gives no result, as when the sign-in service is out of reach. */
+export const UNREAD_ON_RERUN = `dsg-${UNREAD_KEY}`

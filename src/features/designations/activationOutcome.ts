@@ -182,6 +182,10 @@ export function applyActivation(
   if (answer.outcome === 'RETRY' && answer.step === 'ACTIVATION') {
     return { ok: false, problem: 'ALREADY_RUNNING' }
   }
+  // Nothing failed: a check couldn't read what it checks (ngotag-platform #237).
+  if (answer.outcome === 'RETRY' && answer.step === 'CHECKS') {
+    return { ok: false, problem: 'CHECKS_UNREAD' }
+  }
   if (answer.outcome === 'REFUSED' && answer.step === 'CHECKS') {
     return {
       ok: true,

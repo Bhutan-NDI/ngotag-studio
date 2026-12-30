@@ -31,6 +31,13 @@ describe('SCR-DSG-04, v0.9', () => {
     expect(result.ok && result.value.heldBack).toBeNull()
   })
 
+  it('changes nothing when a re-run can’t read what it checks', async () => {
+    const before = await getDesignation('dsg-courier')
+    const result = await rerunActivation('dsg-courier')
+    expect(!result.ok && result.problem).toBe('CHECKS_UNREAD')
+    expect(await getDesignation('dsg-courier')).toEqual(before)
+  })
+
   it('runs P8 for Kind E when the official accepts', async () => {
     const result = await acceptDesignation('dsg-cottage')
     expect(

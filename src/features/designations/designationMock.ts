@@ -399,8 +399,8 @@ export const isSampleOrganisation = (id: string | null): boolean =>
 
 // Bumped when samples are added, so an open tab picks them up: v2 for the
 // ownership handover (E14, E15) and E20, v3 for P8 (E16) and E17–E21,
-// v4 for the link to the incumbent (E5).
-const STORAGE_KEY = 'designation-mock-store-v4'
+// v4 for the link to the incumbent (E5), v5 for checks that can't be read.
+const STORAGE_KEY = 'designation-mock-store-v5'
 
 /**
  * The store lives for the browser tab, not just the page: the sidebar loads

@@ -224,6 +224,13 @@ describe('stopped after the checks', () => {
     })
   })
 
+  it('gives no result when a check could not be read', () => {
+    expect(run({ outcome: 'RETRY', step: 'CHECKS', reason: 'r' })).toEqual({
+      ok: false,
+      problem: 'CHECKS_UNREAD',
+    })
+  })
+
   it('gives the platform’s reason once in the copied details', () => {
     const details = (answer: ActivationAnswer): string =>
       detailsText(after(answer))
