@@ -27,6 +27,7 @@ import {
   MOCK_PASSES_ON_RERUN,
   mockStore,
 } from './designationMock'
+import { UNREAD_ON_RERUN } from './designationMockActivation'
 
 const wait = (ms = 250): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
@@ -342,6 +343,9 @@ export async function rerunActivation(
   }
   if (stageOf(found) !== 'AWAITING_ACTIVATION') {
     return fail('WRONG_STATE')
+  }
+  if (id === UNREAD_ON_RERUN) {
+    return fail('CHECKS_UNREAD')
   }
   if (!MOCK_PASSES_ON_RERUN.has(id)) {
     return ok(found)

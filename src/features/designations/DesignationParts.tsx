@@ -168,6 +168,8 @@ export function messageFor(
       return common.ndiNotReady
     case 'ALREADY_RUNNING':
       return designationCopy.activation.alreadyRunning
+    case 'CHECKS_UNREAD':
+      return designationCopy.activation.checksUnread
     case 'UNKNOWN_OUTCOME':
       return designationCopy.activation.unknownOutcome
     default:
