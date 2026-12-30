@@ -19,9 +19,7 @@ import {
 } from '@/components/ui/tooltip'
 import {
   apiStatusCodes,
-  currentPageNumber,
   ethereumFaucet,
-  itemPerPage,
   polygonFaucet,
 } from '@/config/CommonConstant'
 import {
@@ -32,7 +30,10 @@ import {
   getDids,
   updatePrimaryDid,
 } from '@/app/api/Agent'
-import { getOrganizationById, getOrganizations } from '@/app/api/organization'
+import {
+  getAllOrganizations,
+  getOrganizationById,
+} from '@/app/api/organization'
 import { useEffect, useState } from 'react'
 import { ErrorMessage, Field, Form, Formik, FormikHelpers } from 'formik'
 import { useForm } from 'react-hook-form'
@@ -53,6 +54,7 @@ import { dateConversion } from '@/utils/DateConversion'
 import { ethers } from 'ethers'
 import { formatDidWebError } from './formatDidWebError'
 import { nanoid } from 'nanoid'
+import { rolesInOrganization } from '@/lib/allOrganizations'
 import { useRouter } from 'next/navigation'
 import { useMigrationPaused } from '@/features/walletMigration/components/PausedBanner'
 
@@ -77,25 +79,6 @@ interface IPolygonKeys {
   privateKey: string
   publicKeyBase58: string
   address: string
-}
-
-interface OrgRole {
-  name: string
-}
-
-interface UserOrgRole {
-  orgId: string | null
-  organisation: {
-    id: string
-    name: string
-  } | null
-  orgRole: OrgRole
-}
-
-interface Organization {
-  id: string
-  name: string
-  userOrgRoles: UserOrgRole[]
 }
 
 // Original combined form values for the Polygon Formik dialog
@@ -272,9 +255,6 @@ const DIDListComponent = ({ orgId }: { orgId: string }): React.JSX.Element => {
     did: '',
   })
 
-  const [currentPage] = useState(currentPageNumber)
-  const [pageSize] = useState(itemPerPage)
-  const [searchTerm] = useState('')
   const [userRoles, setUserRoles] = useState<string[]>([])
   const [didListLoading, setDidListLoading] = useState<boolean>(true)
 
@@ -386,25 +366,10 @@ const DIDListComponent = ({ orgId }: { orgId: string }): React.JSX.Element => {
 
   const fetchOrganizations = async (): Promise<void> => {
     try {
-      const response = await getOrganizations(
-        currentPage,
-        pageSize,
-        searchTerm,
-        '',
-      )
-      if (typeof response !== 'string' && response?.data?.data?.organizations) {
-        const { organizations } = response.data.data
-        const currentOrg = organizations.find(
-          (org: Organization) => org.id === orgId,
-        )
-        const roles =
-          currentOrg?.userOrgRoles?.map(
-            (role: UserOrgRole) => role.orgRole.name,
-          ) || []
-        setUserRoles(roles)
-      } else {
-        setUserRoles([])
-      }
+      // Every page, not the first 10: in the 11th organisation on, no role
+      // was found, so the DID button wasn't disabled for members, issuers and
+      // verifiers.
+      setUserRoles(rolesInOrganization(await getAllOrganizations(), orgId))
     } catch (err) {
       console.error('Error fetching organizations:', err)
     }
@@ -474,7 +439,7 @@ const DIDListComponent = ({ orgId }: { orgId: string }): React.JSX.Element => {
 
   useEffect(() => {
     fetchOrganizations()
-  }, [currentPage, pageSize, searchTerm])
+  }, [orgId])
 
   useEffect(() => {
     getData()

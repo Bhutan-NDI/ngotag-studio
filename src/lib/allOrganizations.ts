@@ -59,3 +59,29 @@ export const collectAllOrganizations = async (
     data: { ...first.data, data: { ...firstData, organizations } },
   }
 }
+
+interface OrganizationWithRoles {
+  id?: string
+  userOrgRoles?: { orgRole?: { name?: string } | null }[] | null
+}
+
+/**
+ * The user's role names in one organisation, from a getAllOrganizations()
+ * response. Empty when the organisation isn't in the list or the call failed.
+ * Read the full list, not one page: the 11th organisation on is not on the
+ * first page, and its owner would otherwise be treated as having no role.
+ */
+export const rolesInOrganization = (
+  response: AxiosResponse | string,
+  orgId: string,
+): string[] => {
+  if (typeof response === 'string' || !orgId) {
+    return []
+  }
+  const organizations: OrganizationWithRoles[] =
+    response?.data?.data?.organizations ?? []
+  const current = organizations.find((org) => org.id === orgId)
+  return (current?.userOrgRoles ?? [])
+    .map((role) => role.orgRole?.name)
+    .filter((name): name is string => Boolean(name))
+}

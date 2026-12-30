@@ -1,6 +1,7 @@
 import {
   ORGANIZATIONS_MAX_PAGE_SIZE,
   collectAllOrganizations,
+  rolesInOrganization,
 } from './allOrganizations'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -75,5 +76,35 @@ describe('collectAllOrganizations', () => {
 
     expect(await collectAllOrganizations(fetchPage)).toBe(empty)
     expect(fetchPage).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('rolesInOrganization', () => {
+  const withRoles = (
+    id: string,
+    roles: string[],
+  ): { id: string; userOrgRoles: { orgRole: { name: string } }[] } => ({
+    id,
+    userOrgRoles: roles.map((name) => ({ orgRole: { name } })),
+  })
+
+  it('finds the role in the 11th organisation and later', async () => {
+    const all = [
+      ...orgs(1, 10).map((o) => withRoles(o.id, ['member'])),
+      withRoles('org-11', ['owner']),
+    ]
+    const fetchPage = vi.fn(async (pageNumber: number) => {
+      const start = (pageNumber - 1) * 10
+      return page(all.slice(start, start + 10), 2)
+    })
+    const response = await collectAllOrganizations(fetchPage)
+    expect(rolesInOrganization(response, 'org-11')).toEqual(['owner'])
+  })
+
+  it('is empty for an organisation not in the list, or a failed call', () => {
+    const response = page([withRoles('org-1', ['owner'])], 1)
+    expect(rolesInOrganization(response, 'org-2')).toEqual([])
+    expect(rolesInOrganization('Something went wrong', 'org-1')).toEqual([])
+    expect(rolesInOrganization(response, '')).toEqual([])
   })
 })
