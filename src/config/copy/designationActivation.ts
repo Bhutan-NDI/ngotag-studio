@@ -65,12 +65,9 @@ export const activationCopy = {
   registryKicker: 'NDI’s public list of trusted organisations',
   checksPassedHeldBack:
     'Every check passed, but nothing has been switched on yet.',
-  /**
-   * E17. The specification adds "We’re trying again"; the platform doesn't
-   * yet, so this says how to. Put it back when it does.
-   */
+  /** E17. The platform retries it by itself (ngotag-platform #237). */
   e17: (authority: string): string =>
-    `We couldn’t add ${authority} to NDI’s public list of trusted organisations yet. Nothing is switched on until it works. Re-run the checks to try again.`,
+    `We couldn’t add ${authority} to NDI’s public list of trusted organisations yet. We’re trying again; nothing is switched on until it works.`,
   /** E18 */
   e18: 'This organisation’s issuing identity is already on NDI’s public list under another organisation. Don’t switch this on until that is put right.',
   /** E19 */

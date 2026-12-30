@@ -127,7 +127,7 @@ export const ACTIVATION_SAMPLES: Sample[] = [
     activation: allPassed(),
     heldBack: { problem: 'E21' },
   },
-  // Not on the list yet, and a re-run can't read the accounts' roles.
+  // P5 failed (E4), and a re-run can't read what it checks.
   {
     ...accepted(
       UNREAD_KEY,
@@ -136,8 +136,14 @@ export const ACTIVATION_SAMPLES: Sample[] = [
       'Courier companies',
       'Courier Licence',
     ),
-    activation: allPassed(),
-    heldBack: { problem: 'E17' },
+    activation: [
+      pass('P2'),
+      pass('P3'),
+      pass('P4'),
+      { id: 'P5', result: 'FAIL', failure: 'E4', missing: ['verification'] },
+      pass('P6'),
+      pass('P8'),
+    ],
   },
 ]
 

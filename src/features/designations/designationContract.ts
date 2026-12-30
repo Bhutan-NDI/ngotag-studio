@@ -131,12 +131,11 @@ export const isListingProblem = ({ problem }: HeldBack): boolean =>
 
 /**
  * Whether "Re-run checks" is offered. E18 must not be switched on until
- * another organisation's listing is put right. The specification has the
- * platform retry E17 by itself; it doesn't yet (ngotag-platform #235), so an
- * administrator can.
+ * another organisation's listing is put right, and the platform retries E17 by
+ * itself.
  */
 export const mayRerun = (heldBack?: HeldBack | null): boolean =>
-  heldBack?.problem !== 'E18'
+  heldBack?.problem !== 'E17' && heldBack?.problem !== 'E18'
 
 export interface Designation {
   id: string
