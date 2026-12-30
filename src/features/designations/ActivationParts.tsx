@@ -10,8 +10,10 @@ import {
   isListingProblem,
 } from './designationContract'
 
+import { DESIGNATIONS_ROUTE } from './DesignationsListView'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
 import { Icon } from '@/components/bhutanndi/ui/icons'
+import Link from 'next/link'
 import React from 'react'
 import { designationCopy } from '@/config/copy/designations'
 
@@ -53,6 +55,25 @@ export function failureText(
     default:
       return ''
   }
+}
+
+/** Where a failed check is looked into: who has yet to accept, or who holds the entity type. */
+export function failureLink(
+  check: ActivationCheck,
+  designation: Designation,
+): { label: string; href: string } | null {
+  if (check.failure === 'E1') {
+    return {
+      label: copy.viewAcceptance,
+      href: `${DESIGNATIONS_ROUTE}/${designation.id}`,
+    }
+  }
+  return check.failure === 'E5' && check.incumbentId
+    ? {
+        label: copy.viewIncumbent,
+        href: `${DESIGNATIONS_ROUTE}/${check.incumbentId}`,
+      }
+    : null
 }
 
 /** NDI grants entitlements and withdraws a clashing designation; the organisation does the rest. */
@@ -153,6 +174,7 @@ export function CheckRow({
 }): React.JSX.Element {
   const failed = check.result === 'FAIL'
   const { label, icon } = RESULT[check.result]
+  const link = failed ? failureLink(check, designation) : null
   return (
     <li
       className="border-bhutanndi-grid flex flex-col gap-2 rounded-xl border px-4 py-3.5"
@@ -187,6 +209,14 @@ export function CheckRow({
           <p className="text-bhutanndi-body m-0 text-[13.5px] leading-[1.6] break-words">
             {failureText(check, designation)}
           </p>
+          {link ? (
+            <Link
+              href={link.href}
+              className="ndi-plainlink text-bhutanndi-accent self-start text-[12.5px] font-medium"
+            >
+              {link.label}
+            </Link>
+          ) : null}
           {check.failure === 'E4' && onGrant ? (
             <div>
               <HairlineButton type="button" disabled={busy} onClick={onGrant}>

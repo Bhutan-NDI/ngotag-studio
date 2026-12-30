@@ -17,9 +17,11 @@ export const activationCopy = {
   granting: 'Granting…',
   lastRun: (date: string): string => `Last run ${date}.`,
   rerun: 'Re-run checks',
-  rerunning: 'Running the checks…',
+  /** On the button, while the panel says `runningChecks`. */
+  running: 'Running…',
+  runningChecks: 'Running the checks…',
   copy: 'Copy details for the authority',
-  copied: 'Copied.',
+  copied: 'Copied',
   view: 'View the designation',
   continue: 'Continue',
   withdraw: 'Withdraw this designation',
@@ -41,6 +43,7 @@ export const activationCopy = {
   /** E1 */
   e1: (organisation: string): string =>
     `This designation is waiting for ${organisation} to accept it.`,
+  viewAcceptance: 'View the acceptance status',
   /** E2 */
   e2: (organisation: string): string =>
     `${organisation} hasn’t finished setting up. They need to complete that before this can be switched on.`,
@@ -90,10 +93,11 @@ export const activationCopy = {
   /** E5 */
   e5: (authority: string, entityType: string): string =>
     `${authority} is already the foundational issuer for ${entityType}. Only one authority can be, so this can’t be switched on.`,
+  viewIncumbent: 'View the incumbent',
   /** Success */
   success: (organisation: string): string =>
     `${organisation} is designated. Nothing is live yet — they need to agree what people will be asked, for each kind of business.`,
-  notChecked: 'These checks have not been run yet.',
+  notChecked: 'The checks haven’t run yet.',
   /** On the platform: it answers with the results only when they are run. */
   runTitle: 'Run the checks to see where this stands.',
   runMessage:
@@ -105,6 +109,5 @@ export const activationCopy = {
     'We lost touch with the platform, so we don’t know how the checks ended. Reload to see whether this is switched on.',
   copyForNdi: 'Copy details',
   copyFailed: 'Your browser didn’t allow copying. Select the text instead.',
-  notCheckedMessage:
-    'They run once the organisation has accepted the designation.',
+  notCheckedMessage: 'They run when the organisation accepts.',
 } as const

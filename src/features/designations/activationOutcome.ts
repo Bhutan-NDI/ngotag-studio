@@ -100,6 +100,7 @@ function detailOf({
               text(incumbent.organisationName) ??
               designationCopy.activation.anotherAuthority,
             incumbentEntityType: entityTypeLabel(entityType).toLowerCase(),
+            incumbentId: text(incumbent.designationId),
           }
         : said('NDI')
     }
