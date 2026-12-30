@@ -23,6 +23,7 @@ import { AuthAlert } from '@/components/bhutanndi/ui/AuthAlert'
 import { DESIGNATIONS_ROUTE } from './DesignationsListView'
 import { GradientButton } from '@/components/bhutanndi/ui/GradientButton'
 import { HairlineButton } from '@/components/bhutanndi/ui/HairlineButton'
+import { Icon } from '@/components/bhutanndi/ui/icons'
 import { IdentityRequired } from '@/features/platformInvitations/IdentityRequired'
 import { MockPreview } from './MockPreview'
 import { PageHeader } from '@/components/bhutanndi/ui/PageHeader'
@@ -62,14 +63,23 @@ function statusLineOf(designation: Designation): string {
 /** The results of the last run, or what running the checks will do. */
 function Results({
   designation,
+  running,
   granting,
   onGrant,
 }: {
   designation: Designation
+  running: boolean
   granting: boolean
   onGrant?: () => void
 }): React.JSX.Element {
   const { activation: checks, heldBack } = designation
+  if (running) {
+    return (
+      <p role="status" className="text-bhutanndi-body m-0 text-[14px]">
+        {copy.runningChecks}
+      </p>
+    )
+  }
   if (!checks) {
     // The platform ran them when the organisation accepted, but keeps no
     // results to read back; a sample that has none was never checked.
@@ -223,6 +233,7 @@ function ChecksBody({
         <div className="relative z-[4] flex flex-col gap-5">
           <Results
             designation={designation}
+            running={busy === 'run'}
             granting={busy === 'grant'}
             onGrant={sample ? grant : undefined}
           />
@@ -244,7 +255,7 @@ function ChecksBody({
               }
             />
           ) : (
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="border-bhutanndi-subtle flex flex-wrap items-center gap-2.5 border-t pt-4">
               {designation.status === 'ACTIVE' ? (
                 <GradientButton
                   type="button"
@@ -264,7 +275,8 @@ function ChecksBody({
                     void run('run', () => decisions.activate(designation))
                   }
                 >
-                  {busy === 'run' ? copy.rerunning : runLabel}
+                  <Icon name="refresh" size={15} strokeWidth={2.2} />
+                  {busy === 'run' ? copy.running : runLabel}
                 </GradientButton>
               ) : null}
               {isStopped(designation) ? (

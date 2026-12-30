@@ -5,7 +5,7 @@ import {
 } from './activationOutcome'
 import type { Designation, DesignationResult } from './designationContract'
 import { describe, expect, it } from 'vitest'
-import { detailsText, failureText } from './ActivationParts'
+import { detailsText, failureLink, failureText } from './ActivationParts'
 import { makeDesignation } from './designationMock'
 
 const AT = '2026-12-28T09:00:00.000Z'
@@ -135,6 +135,7 @@ describe('a failed check', () => {
       message: 'x',
       observed: {
         incumbent: {
+          designationId: 'other-id',
           organisationName: null,
           entityType: 'PRIVATE_LIMITED_COMPANY',
         },
@@ -143,6 +144,30 @@ describe('a failed check', () => {
     expect(firstText(next)).toContain(
       'Another authority is already the foundational issuer for private limited companies.',
     )
+    expect(failureLink(next.activation![0], next)).toEqual({
+      label: 'View the incumbent',
+      href: '/platform/designations/other-id',
+    })
+  })
+
+  it('has no link to an incumbent the platform doesn’t identify (E5)', () => {
+    const next = refusedBy({
+      check: 'P6',
+      code: 'E5',
+      message: 'x',
+      observed: { incumbent: { entityType: 'PRIVATE_LIMITED_COMPANY' } },
+    })
+    expect(failureLink(next.activation![0], next)).toBeNull()
+  })
+
+  it('links to who has yet to accept (E1), and from no other failure', () => {
+    const waiting = refusedBy({ check: 'P2', code: 'E1', message: 'x' })
+    expect(failureLink(waiting.activation![0], waiting)).toEqual({
+      label: 'View the acceptance status',
+      href: `/platform/designations/${accepted.id}`,
+    })
+    const setUp = refusedBy({ check: 'P3', code: 'E2', message: 'x' })
+    expect(failureLink(setUp.activation![0], setUp)).toBeNull()
   })
 
   it.each([

@@ -86,6 +86,8 @@ export interface ActivationCheck {
   /** E5: the authority already designated for the entity type. */
   incumbent?: string
   incumbentEntityType?: string
+  /** E5: that authority's designation, to open from here. */
+  incumbentId?: string
   /** E16: the other accounts with more than member access, and their roles. */
   accounts?: { name: string; role: string }[]
   /** The platform's own words, where the specification has no sentence for it. */

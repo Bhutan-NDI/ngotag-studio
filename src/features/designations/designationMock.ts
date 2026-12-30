@@ -382,6 +382,7 @@ const seed = (): Designation[] => [
         failure: 'E5',
         incumbent: 'Corporate Regulatory Authority',
         incumbentEntityType: 'Companies',
+        incumbentId: 'dsg-cra',
       },
     ],
     proposedAt: '2026-12-04T09:00:00.000Z',
@@ -397,8 +398,9 @@ export const isSampleOrganisation = (id: string | null): boolean =>
   id !== null && SAMPLE_ORGANISATION_IDS.has(id)
 
 // Bumped when samples are added, so an open tab picks them up: v2 for the
-// ownership handover (E14, E15) and E20, v3 for P8 (E16) and E17–E21.
-const STORAGE_KEY = 'designation-mock-store-v3'
+// ownership handover (E14, E15) and E20, v3 for P8 (E16) and E17–E21,
+// v4 for the link to the incumbent (E5).
+const STORAGE_KEY = 'designation-mock-store-v4'
 
 /**
  * The store lives for the browser tab, not just the page: the sidebar loads
