@@ -59,9 +59,9 @@ describe('SCR-DSG-04, v0.9', () => {
 })
 
 describe('mayRerun', () => {
-  it('is refused only while the identity is listed under someone else', () => {
+  it('is not offered while the platform retries, or for an identity listed under someone else', () => {
     expect(mayRerun(null)).toBe(true)
-    expect(mayRerun({ problem: 'E17' })).toBe(true)
+    expect(mayRerun({ problem: 'E17' })).toBe(false)
     expect(mayRerun({ problem: 'E18' })).toBe(false)
     expect(mayRerun({ problem: 'E19', reason: 'x' })).toBe(true)
     expect(mayRerun({ problem: 'E21' })).toBe(true)
