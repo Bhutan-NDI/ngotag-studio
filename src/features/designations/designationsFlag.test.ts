@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 describe('designationsFlag', () => {
-  it.each([undefined, '', 'false', 'TRUE', '1'])(
+  it.each([undefined, '', ' ', 'false', 'yes', '1'])(
     'is off, and its pages are 404s, when the setting is %j',
     async (setting) => {
       const flag = await flagWith(setting)
@@ -29,10 +29,13 @@ describe('designationsFlag', () => {
     },
   )
 
-  it('is on only when the setting is "true"', async () => {
-    const flag = await flagWith('true')
-    expect(flag.DESIGNATIONS_ENABLED).toBe(true)
-    flag.requireDesignations()
-    expect(notFound).not.toHaveBeenCalled()
-  })
+  it.each(['true', 'True', 'TRUE', ' true '])(
+    'is on when the setting is %j',
+    async (setting) => {
+      const flag = await flagWith(setting)
+      expect(flag.DESIGNATIONS_ENABLED).toBe(true)
+      flag.requireDesignations()
+      expect(notFound).not.toHaveBeenCalled()
+    },
+  )
 })
