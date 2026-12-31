@@ -14,7 +14,9 @@ import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel, SideText } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { Icon } from "@/components/ui/icons";
@@ -86,10 +88,10 @@ export function AdminApprovalsView() {
   if (isRoot) {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[900px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           <PageHeader crumbs={[{ label: "NDI administration" }, { label: "Approvals" }]} title="Approvals" />
           <Panel>
-            <p role="status" className="relative z-[4] m-0 max-w-[62ch] text-[14px] leading-[1.6] text-body">
+            <p role="status" className="relative z-[4] m-0 text-[14px] leading-[1.6] text-body">
               The root account doesn&rsquo;t approve anything. Every approval is made by a second named
               platform administrator.
             </p>
@@ -101,14 +103,19 @@ export function AdminApprovalsView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[900px] flex-col gap-5">
-        <PageHeader crumbs={[{ label: "NDI administration" }, { label: "Approvals" }]} title="Approvals" />
-        <p className="max-w-[68ch] text-[13.5px] leading-[1.65] text-muted">
-          Designations and new administrators another administrator has proposed. Each one needs a
-          second person, so that no single account can bring {bicma ? "an authority" : "a root of trust"} onto the platform or make
-          someone an administrator.
-        </p>
-
+      <DetailLayout
+        split="list"
+        header={<PageHeader crumbs={[{ label: "NDI administration" }, { label: "Approvals" }]} title="Approvals" />}
+        side={
+          <SidePanel title="Why this needs a second person">
+            <SideText>
+              Another administrator has proposed these designations and new administrators. Each one needs a
+              second person, so that no single account can bring {bicma ? "an authority" : "a root of trust"} onto the platform or make
+              someone an administrator.
+            </SideText>
+          </SidePanel>
+        }
+      >
         {done ? (
           <p role="status" className="flex items-center gap-2 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-accent" style={{ background: "var(--ndi-mint-08)" }}>
             <Icon name="check" size={14} strokeWidth={2.4} />
@@ -282,7 +289,7 @@ export function AdminApprovalsView() {
             setConfirming(null);
           }}
         />
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

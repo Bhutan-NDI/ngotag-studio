@@ -10,7 +10,9 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Dialog } from "@/components/ui/Dialog";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { WalletHandoff } from "@/components/ui/WalletHandoff";
 import { Icon } from "@/components/ui/icons";
@@ -171,11 +173,11 @@ export function AcceptAccreditationView({ id }: { id: string }) {
   const header = <PageHeader crumbs={[{ label: name }, { label: "Verify or issue", href: "/verify-or-issue" }, { label: "Approval" }]} title="What you're being approved for" />;
   const outcome = (text: React.ReactNode, action?: React.ReactNode) => (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+      <div className="flex w-full flex-col gap-5">
         {header}
         <Panel>
           <div className="relative z-[4] flex flex-col gap-3" role="status">
-            <p className="m-0 max-w-[62ch] text-[14px] leading-[1.6] text-body">{text}</p>
+            <p className="m-0 text-[14px] leading-[1.6] text-body">{text}</p>
             <div className="flex flex-wrap gap-2.5">{action}</div>
           </div>
         </Panel>
@@ -234,8 +236,33 @@ export function AcceptAccreditationView({ id }: { id: string }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
-        {header}
+      <DetailLayout
+        header={header}
+        side={
+          <SidePanel title="What accepting means">
+            <p className="m-0 text-[14px] leading-[1.6] text-body">
+              Accepting adds {short} to NDI&rsquo;s public list of trusted organisations. Anyone can see that it is
+              on the list. Your name is recorded as the person who accepted.
+            </p>
+            {did && face !== "setting_up" ? (
+              <p className="m-0 text-[13px] leading-[1.6] text-muted">
+                It will be listed under your organisation&rsquo;s public identity,{" "}
+                <span className="break-all font-mono text-[12px] text-body">{did}</span>.
+              </p>
+            ) : null}
+            <p className="m-0 text-[13px] leading-[1.6] text-muted">
+              NDI hosts your organisation&rsquo;s keys, as it does for every organisation on the platform.
+            </p>
+            <p className="m-0 text-[13px] leading-[1.6] text-muted">
+              Purpose: {a.purpose}. {a.capability === "issuer" && a.legalBasis ? `Legal basis: ${legalBasisText(a)}. ` : ""}
+              {a.agreementRef ? `Agreement ${a.agreementRef}. ` : ""}Proposed by {a.proposedBy ? personById(a.proposedBy).name : "NDI"}
+              {a.proposedAt ? ` on ${formatDate(a.proposedAt)}` : ""}
+              {a.decidedBy ? ` and approved by ${personById(a.decidedBy).name}` : ""}
+              {a.decidedAt ? ` on ${formatDate(a.decidedAt)}` : ""}, at NDI.
+            </p>
+          </SidePanel>
+        }
+      >
         {refusal ? (
           <p role="alert" className="m-0 rounded-[12px] border px-4 py-3 text-[13.5px] leading-[1.6] text-body" style={{ borderColor: "var(--ndi-warning)" }}>
             {refusal}
@@ -244,7 +271,7 @@ export function AcceptAccreditationView({ id }: { id: string }) {
 
         <Panel>
           <div className="relative z-[4] flex flex-col gap-4">
-            <p className="m-0 max-w-[64ch] text-[14.5px] leading-[1.65] text-body">
+            <p className="m-0 text-[14.5px] leading-[1.65] text-body">
               {a.capability === "verifier" ? (
                 <>
                   NDI is approving {short} to ask people to share information from their NDI wallet, for:{" "}
@@ -265,7 +292,7 @@ export function AcceptAccreditationView({ id }: { id: string }) {
               )}
             </p>
             {recognition ? (
-              <p className="m-0 max-w-[64ch] text-[13.5px] leading-[1.6] text-body">
+              <p className="m-0 text-[13.5px] leading-[1.6] text-body">
                 {bicma
                   ? "You're already doing this. Accepting changes nothing about how it runs today, and keeps it running once approvals are enforced."
                   : `You're already doing this. Accepting keeps it running after ${formatDate(ENFORCEMENT_DATE)}, when organisations that haven't been approved stop.`}
@@ -285,35 +312,10 @@ export function AcceptAccreditationView({ id }: { id: string }) {
           </div>
         </Panel>
 
-        <Panel>
-          <div className="relative z-[4] flex flex-col gap-3">
-            <p className="m-0 max-w-[64ch] text-[14px] leading-[1.6] text-body">
-              Accepting adds {short} to NDI&rsquo;s public list of trusted organisations. Anyone can see that it is
-              on the list. Your name is recorded as the person who accepted.
-            </p>
-            {did && face !== "setting_up" ? (
-              <p className="m-0 text-[13px] leading-[1.6] text-muted">
-                It will be listed under your organisation&rsquo;s public identity,{" "}
-                <span className="break-all font-mono text-[12px] text-body">{did}</span>.
-              </p>
-            ) : null}
-            <p className="m-0 text-[13px] leading-[1.6] text-muted">
-              NDI hosts your organisation&rsquo;s keys, as it does for every organisation on the platform.
-            </p>
-            <p className="m-0 text-[13px] leading-[1.6] text-muted">
-              Purpose: {a.purpose}. {a.capability === "issuer" && a.legalBasis ? `Legal basis: ${legalBasisText(a)}. ` : ""}
-              {a.agreementRef ? `Agreement ${a.agreementRef}. ` : ""}Proposed by {a.proposedBy ? personById(a.proposedBy).name : "NDI"}
-              {a.proposedAt ? ` on ${formatDate(a.proposedAt)}` : ""}
-              {a.decidedBy ? ` and approved by ${personById(a.decidedBy).name}` : ""}
-              {a.decidedAt ? ` on ${formatDate(a.decidedAt)}` : ""}, at NDI.
-            </p>
-          </div>
-        </Panel>
-
         {face === "setting_up" ? (
           <Panel>
             <div className="relative z-[4] flex flex-col gap-3" role="status">
-              <p className="m-0 max-w-[64ch] text-[14px] leading-[1.6] text-body">
+              <p className="m-0 text-[14px] leading-[1.6] text-body">
                 {did
                   ? `Your organisation's public identity uses ${did.split(":").slice(0, 2).join(":")}. New approvals use did:ethr. Set it up here — it takes a moment.`
                   : "Your organisation doesn't have a public identity yet. New approvals use did:ethr. Set it up here — it takes a moment."}
@@ -443,7 +445,7 @@ export function AcceptAccreditationView({ id }: { id: string }) {
             setStep("declined");
           }}
         />
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

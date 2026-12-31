@@ -199,7 +199,7 @@ export function BicmaDashboard({ name }: { name: string }) {
               <h2 className="m-0 font-display text-[16px] font-semibold text-strong">Approval to verify</h2>
               <StatusPill status={ok ? "active" : bank && bank.state !== "PROPOSED" ? "pending" : "not_set_up"} label={ok ? "Approved" : bank && bank.state !== "PROPOSED" ? "On its way" : "Not yet"} />
             </div>
-            <p className="m-0 max-w-[66ch] text-[13.5px] leading-[1.6] text-body">
+            <p className="m-0 text-[13.5px] leading-[1.6] text-body">
               {ok
                 ? "You are on NDI's public list of trusted organisations."
                 : "Your requests go through as before. NDI is approving the organisations that already verify, starting with you."}

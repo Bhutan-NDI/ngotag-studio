@@ -12,6 +12,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -105,7 +106,7 @@ export function AuthorityConsoleView() {
   if (face === "error") {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel>
             <div className="relative z-[4] flex flex-col gap-3">
@@ -125,7 +126,7 @@ export function AuthorityConsoleView() {
   if (!d) {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel padded={false}>
             <EmptyState icon="shieldCheck" title="Nothing is live in your name." message="Your organisation isn't designated to confirm any kind of business." />
@@ -143,9 +144,72 @@ export function AuthorityConsoleView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
-        {header}
-
+      <DetailLayout
+        header={header}
+        side={
+          d.state === "ACTIVE" || d.state === "SUSPENDED" ? (
+            <>
+              <section aria-labelledby="auth-access" className="flex flex-col gap-3">
+                <h2 id="auth-access" className="m-0 font-display text-[16px] font-semibold text-strong">
+                  NDI&rsquo;s access
+                </h2>
+                <Panel>
+                  <div className="relative z-[4] flex flex-col gap-3">
+                      <p className="m-0 text-[13.5px] leading-[1.6] text-body">
+                        {d.ndiAccess === "ACTIVE"
+                          ? "NDI's service account can send the request you approved, in your name. Remove it and that stops immediately."
+                          : "NDI's service account can no longer send in your name. Your designation and what you've agreed are unchanged, and you can turn it back on."}
+                      </p>
+                      {d.ndiAccess === "REMOVED" && d.ndiAccessChangedAt ? (
+                        <p className="m-0 text-[12.5px] text-faint">
+                          Removed {formatDate(d.ndiAccessChangedAt)}
+                          {d.ndiAccessChangedBy ? ` by ${personById(d.ndiAccessChangedBy).name}` : ""}.
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap items-center gap-3">
+                        {/* Turning it back on needs the designation ACTIVE (A4). */}
+                        <HairlineButton
+                          onClick={() => setConfirmAccess(d.ndiAccess === "ACTIVE" ? "remove" : "restore")}
+                          disabled={!canAct || (d.ndiAccess !== "ACTIVE" && d.state !== "ACTIVE")}
+                        >
+                          {d.ndiAccess === "ACTIVE" ? "Remove NDI's access" : "Turn NDI's access back on"}
+                        </HairlineButton>
+                        <Link className="ndi-plainlink text-[12.5px] font-medium text-accent" href="/members">
+                          Your members list
+                        </Link>
+                      </div>
+                  </div>
+                </Panel>
+              </section>
+              {/* The members list SCR-DSG-03 promised NDI's service account would appear in. */}
+              <section aria-labelledby="auth-members" className="flex flex-col gap-3">
+                <h2 id="auth-members" className="m-0 font-display text-[16px] font-semibold text-strong">
+                  Members
+                </h2>
+                <Panel padded={false}>
+                  <ul className="relative z-[4] m-0 list-none p-0">
+                    {(org?.memberIds ?? []).map((pid, i) => (
+                      <li key={pid} className={`flex items-center justify-between gap-3 px-5 py-3 ${i > 0 ? "border-t border-subtle" : ""}`}>
+                        <span className="text-[13.5px] text-body">{personById(pid).name}</span>
+                        <StatusPill status="active" label={roleIn(org, personById(pid)) ?? "Member"} />
+                      </li>
+                    ))}
+                    <li className="flex items-center justify-between gap-3 border-t border-subtle px-5 py-3">
+                      <span className="flex flex-col gap-0.5">
+                        <span className="text-[13.5px] text-body">NDI service account</span>
+                        <span className="text-[12.5px] text-faint">Sends only the request you approved, in your name</span>
+                      </span>
+                      {/* Plain words, not the platform's role name (§2.4 bans "verifier"). */}
+                      <StatusPill status={d.ndiAccess === "ACTIVE" ? "active" : "withdrawn"} label={d.ndiAccess === "ACTIVE" ? "Can send your request" : "Removed"} />
+                    </li>
+                  </ul>
+                </Panel>
+              </section>
+            </>
+          ) : undefined
+        }
+        width="full"
+      >
         {notice ? (
           <p role="status" className="m-0 flex items-center gap-2 rounded-[12px] border border-grid px-4 py-3 text-[13.5px] text-body">
             <Icon name="check" size={14} strokeWidth={2.4} style={{ color: "var(--ndi-success)" }} />
@@ -173,7 +237,7 @@ export function AuthorityConsoleView() {
           <Panel>
             <div className="relative z-[4] flex flex-col gap-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <p className="m-0 max-w-[62ch] text-[14px] leading-[1.6] text-body">
+                <p className="m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.6] text-body">
                   {org?.name ?? d.orgName} is the authority that confirms {kindsInWords(d.entityTypes)} on the
                   platform.
                 </p>
@@ -247,35 +311,6 @@ export function AuthorityConsoleView() {
                     : []),
                 ]}
               />
-
-              {d.state === "ACTIVE" || d.state === "SUSPENDED" ? (
-                <div className="flex flex-col gap-2 rounded-[12px] border border-grid px-4 py-3" style={{ background: "rgb(var(--tint) / 0.04)" }}>
-                  <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">NDI&rsquo;s access</p>
-                  <p className="m-0 text-[13.5px] leading-[1.6] text-body">
-                    {d.ndiAccess === "ACTIVE"
-                      ? "NDI's service account can send the request you approved, in your name. Remove it and that stops immediately."
-                      : "NDI's service account can no longer send in your name. Your designation and what you've agreed are unchanged, and you can turn it back on."}
-                  </p>
-                  {d.ndiAccess === "REMOVED" && d.ndiAccessChangedAt ? (
-                    <p className="m-0 text-[12.5px] text-faint">
-                      Removed {formatDate(d.ndiAccessChangedAt)}
-                      {d.ndiAccessChangedBy ? ` by ${personById(d.ndiAccessChangedBy).name}` : ""}.
-                    </p>
-                  ) : null}
-                  <div className="flex flex-wrap items-center gap-3">
-                    {/* Turning it back on needs the designation ACTIVE (A4). */}
-                    <HairlineButton
-                      onClick={() => setConfirmAccess(d.ndiAccess === "ACTIVE" ? "remove" : "restore")}
-                      disabled={!canAct || (d.ndiAccess !== "ACTIVE" && d.state !== "ACTIVE")}
-                    >
-                      {d.ndiAccess === "ACTIVE" ? "Remove NDI's access" : "Turn NDI's access back on"}
-                    </HairlineButton>
-                    <Link className="ndi-plainlink text-[12.5px] font-medium text-accent" href="/members">
-                      Your members list
-                    </Link>
-                  </div>
-                </div>
-              ) : null}
             </div>
           </Panel>
         </section>
@@ -287,7 +322,7 @@ export function AuthorityConsoleView() {
               {bicma ? "Adopted in your name" : "Live in your name"}
             </h2>
             {face === "empty" || !anyLive ? (
-              <p className="m-0 max-w-[66ch] text-[13.5px] leading-[1.6] text-body">
+              <p className="m-0 text-[13.5px] leading-[1.6] text-body">
                 {face === "suspended"
                   ? "Your designation is suspended, so nothing is live at the moment. Businesses already verified are not affected."
                   : bicma
@@ -353,33 +388,6 @@ export function AuthorityConsoleView() {
           </section>
         ) : null}
 
-        {/* The members list SCR-DSG-03 promised NDI's service account would appear in. */}
-        {d.state === "ACTIVE" || d.state === "SUSPENDED" ? (
-          <section aria-labelledby="auth-members" className="flex flex-col gap-3">
-            <h2 id="auth-members" className="m-0 font-display text-[16px] font-semibold text-strong">
-              Members
-            </h2>
-            <Panel padded={false}>
-              <ul className="relative z-[4] m-0 list-none p-0">
-                {(org?.memberIds ?? []).map((pid, i) => (
-                  <li key={pid} className={`flex items-center justify-between gap-3 px-5 py-3 ${i > 0 ? "border-t border-subtle" : ""}`}>
-                    <span className="text-[13.5px] text-body">{personById(pid).name}</span>
-                    <StatusPill status="active" label={roleIn(org, personById(pid)) ?? "Member"} />
-                  </li>
-                ))}
-                <li className="flex items-center justify-between gap-3 border-t border-subtle px-5 py-3">
-                  <span className="flex flex-col gap-0.5">
-                    <span className="text-[13.5px] text-body">NDI service account</span>
-                    <span className="text-[12.5px] text-faint">Sends only the request you approved, in your name</span>
-                  </span>
-                  {/* Plain words, not the platform's role name (§2.4 bans "verifier"). */}
-                  <StatusPill status={d.ndiAccess === "ACTIVE" ? "active" : "withdrawn"} label={d.ndiAccess === "ACTIVE" ? "Can send your request" : "Removed"} />
-                </li>
-              </ul>
-            </Panel>
-          </section>
-        ) : null}
-
         {/* E10 can only happen after activation, by a member changing the
             primary DID — which nothing else in the prototype does. */}
         {!bicma && forced === "live" && d.state === "ACTIVE" && d.publishingDid ? (
@@ -433,7 +441,7 @@ export function AuthorityConsoleView() {
             if (r.ok) setNotice("NDI's service account can send requests in your name again.");
           }}
         />
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

@@ -5,7 +5,9 @@ import { useState } from "react";
 
 import { AppShell } from "@/components/layout/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel, SideText } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SimulatedAction, SimulatedStep } from "@/components/ui/SimulatedStep";
@@ -52,8 +54,49 @@ export function RequestsLogView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-5">
-        <PageHeader crumbs={[{ label: "NDI administration" }, { label: "Requests log" }]} title="Requests log" />
+      <DetailLayout
+        split="list"
+        width="full"
+        header={<PageHeader crumbs={[{ label: "NDI administration" }, { label: "Requests log" }]} title="Requests log" />}
+        side={
+          isPlatformAdmin(currentPerson) ? (
+            <>
+              <SidePanel title="How to read this log">
+                <SideText>
+                  Every request an organisation sends is recorded here and goes through. Nothing is refused in the first release. A
+                  request from an organisation with no approval is marked, so you can approve it before approvals are enforced.
+                </SideText>
+                <SideText>
+                  &ldquo;Approved&rdquo; means the organisation holds an approval to verify. What it asked for is not compared with the
+                  list in its approval in the first release.
+                </SideText>
+              </SidePanel>
+              <SimulatedStep
+                standsFor="a customer walking into Partner Bank"
+                action={
+                  <SimulatedAction
+                    onClick={() =>
+                      sendObservedRequest(
+                        BANK_ORG,
+                        "Identity check for a new customer",
+                        bankApproved
+                          ? ["Full name", "Citizenship ID number"]
+                          : ["Full name", "Citizenship ID number", "Date of birth", "Permanent address"],
+                      )
+                    }
+                  >
+                    Send a request from Partner Bank
+                  </SimulatedAction>
+                }
+              >
+                {bankApproved
+                  ? "Partner Bank is approved, so its next request is logged as approved."
+                  : "Partner Bank has no approval yet, so its next request is logged and marked."}
+              </SimulatedStep>
+            </>
+          ) : undefined
+        }
+      >
         {!isPlatformAdmin(currentPerson) ? (
           <Panel>
             <p role="status" className="relative z-[4] m-0 text-[14px] text-body">
@@ -62,11 +105,6 @@ export function RequestsLogView() {
           </Panel>
         ) : (
           <>
-            <p className="m-0 max-w-[70ch] text-[13.5px] leading-[1.65] text-muted">
-              Every request an organisation sends is recorded here and goes through. Nothing is refused in the first release. A
-              request from an organisation with no approval is marked, so you can approve it before approvals are enforced.
-            </p>
-
             <div className="flex flex-wrap items-center justify-between gap-3">
               <SegmentedControl
                 label="Which requests to show"
@@ -113,36 +151,9 @@ export function RequestsLogView() {
                 </ul>
               )}
             </Panel>
-            <p className="m-0 max-w-[70ch] text-[12.5px] leading-[1.55] text-faint">
-              &ldquo;Approved&rdquo; means the organisation holds an approval to verify. What it asked for is not compared with the
-              list in its approval in the first release.
-            </p>
-
-            <SimulatedStep
-              standsFor="a customer walking into Partner Bank"
-              action={
-                <SimulatedAction
-                  onClick={() =>
-                    sendObservedRequest(
-                      BANK_ORG,
-                      "Identity check for a new customer",
-                      bankApproved
-                        ? ["Full name", "Citizenship ID number"]
-                        : ["Full name", "Citizenship ID number", "Date of birth", "Permanent address"],
-                    )
-                  }
-                >
-                  Send a request from Partner Bank
-                </SimulatedAction>
-              }
-            >
-              {bankApproved
-                ? "Partner Bank is approved, so its next request is logged as approved."
-                : "Partner Bank has no approval yet, so its next request is logged and marked."}
-            </SimulatedStep>
           </>
         )}
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

@@ -13,7 +13,9 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { FIELD_BLOCK_CLASS, FIELD_CLASS, LABEL_CLASS } from "@/components/ui/formStyles";
 import { Icon } from "@/components/ui/icons";
@@ -124,7 +126,7 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
   if (face === "empty") {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel padded={false}>
             <EmptyState icon="fileText" title="There's nothing to review yet." message="NDI is preparing it with you." />
@@ -136,8 +138,47 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
-        {header}
+      <DetailLayout
+        header={header}
+        side={
+          <SidePanel title={licence ? `The credential: ${draft.credential}` : `What the ${draft.credential} will contain`}>
+            {licence ? (
+              <>
+                <div className="w-full max-w-[340px]">
+                  <CredentialCard type={draft.credential} issuer={org?.name ?? BICMA_NAME} foundational />
+                </div>
+                <p className={LABEL_CLASS}>What it holds</p>
+                <div className="@container">
+                  <ul className="m-0 grid list-none gap-x-6 gap-y-2 p-0 text-[13.5px] text-body @min-[380px]:grid-cols-2">
+                    {draft.contents.map((c) => (
+                      <li key={c}>
+                        {c}
+                        {c === "Owner's name" ? <span className="text-[12px] text-faint"> (optional)</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <ul className="m-0 flex list-none flex-col gap-2 border-t border-subtle p-0 pt-3 text-[13.5px] leading-[1.6] text-body">
+                  {[
+                    "Every field can be shared on its own. The licensee chooses, and whoever asks sees only those.",
+                    "It ends on the licence's own Valid till date. A renewed licence gets a new credential.",
+                    "You can suspend or revoke it, and anyone checking it sees that straight away.",
+                    "The owner's citizenship ID number is checked against your records and never put in it.",
+                  ].map((t) => (
+                    <li key={t} className="flex items-start gap-2.5">
+                      <Icon name="check" size={14} strokeWidth={2.4} className="mt-[5px] flex-none text-accent" />
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+                <SampleNote />
+              </>
+            ) : (
+              <p className="m-0 text-[13.5px] leading-[1.6] text-body">{draft.contents.join(" · ")}</p>
+            )}
+          </SidePanel>
+        }
+      >
         {offline ? (
           <p role="status" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
             You&rsquo;re offline, so this is read-only. You can still print it.
@@ -189,7 +230,7 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
 
         <Panel>
           <div className="relative z-[4] flex flex-col gap-5">
-            <p className="m-0 max-w-[66ch] text-[15px] leading-[1.65] text-body">
+            <p className="m-0 text-[15px] leading-[1.65] text-body">
               This is what a person will see in their NDI wallet when they ask to verify {aKind(kind)} with you.
             </p>
 
@@ -198,7 +239,7 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
                 Version {live!.version}, {licence ? "adopted" : "live since"} {formatDate(live!.adoptedAt)}{licence ? " by" : ", adopted by"} {personById(live!.adoptedBy).name}.
               </p>
             ) : (
-              <p className="m-0 max-w-[66ch] text-[13.5px] leading-[1.6] text-muted">
+              <p className="m-0 text-[13.5px] leading-[1.6] text-muted">
                 {licence
                   ? "Each item is listed with why it's needed. NDI prepared this and agreed it with your office beforehand; nothing here is decided until you adopt it."
                   : "Each item is listed with why it's needed to answer your question. If something here isn't needed, say so — this doesn't have to be agreed today."}
@@ -215,48 +256,8 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
               <p className="m-0 text-[13.5px] leading-[1.6] text-body">&ldquo;{draft.purpose}&rdquo;</p>
             </div>
 
-            {licence ? (
-              <section aria-labelledby="ado-credential" className="flex flex-col gap-3">
-                <h2 id="ado-credential" className="m-0 font-display text-[16px] font-semibold text-strong">
-                  The credential: {draft.credential}
-                </h2>
-                <div className="grid gap-5 min-[761px]:grid-cols-[minmax(0,300px)_minmax(0,1fr)] min-[761px]:items-start">
-                  <CredentialCard type={draft.credential} issuer={org?.name ?? BICMA_NAME} foundational />
-                  <div className="flex flex-col gap-2">
-                    <ul className="m-0 flex list-none flex-col p-0">
-                      {draft.contents.map((c, i) => (
-                        <li key={c} className={`flex items-center justify-between gap-3 py-2 text-[13.5px] text-body ${i > 0 ? "border-t border-subtle" : ""}`}>
-                          {c}
-                          {c === "Owner's name" ? <span className="text-[12px] text-faint">Optional</span> : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-                <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[13.5px] leading-[1.6] text-body">
-                  {[
-                    "Every field can be shared on its own. The licensee chooses, and whoever asks sees only those.",
-                    "It ends on the licence's own Valid till date. A renewed licence gets a new credential.",
-                    "You can suspend or revoke it, and anyone checking it sees that straight away.",
-                    "The owner's citizenship ID number is checked against your records and never put in it.",
-                  ].map((t) => (
-                    <li key={t} className="flex items-start gap-2.5">
-                      <Icon name="check" size={14} strokeWidth={2.4} className="mt-[5px] flex-none text-accent" />
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-                <SampleNote />
-              </section>
-            ) : (
-            <div className="flex flex-col gap-1.5">
-              <p className={LABEL_CLASS}>What the {draft.credential} will contain</p>
-              <p className="m-0 text-[13.5px] leading-[1.6] text-body">{draft.contents.join(" · ")}</p>
-            </div>
-            )}
-
             {viewingLive ? null : (
-              <p className="m-0 max-w-[66ch] text-[13px] leading-[1.6] text-muted">
+              <p className="m-0 text-[13px] leading-[1.6] text-muted">
                 NDI may have drafted this. You are the one adopting it, and your name is on it.
               </p>
             )}
@@ -335,7 +336,7 @@ export function WhatPeopleAreAskedView({ kind }: { kind: OrgKind }) {
             </div>
           </div>
         </Panel>
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

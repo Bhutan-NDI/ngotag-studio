@@ -59,7 +59,7 @@ export function LicenceRequestsView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[900px] flex-col gap-5">
+      <div className="flex w-full flex-col gap-5">
         <PageHeader crumbs={[{ label: org?.name ?? "Wallet" }, { label: "Requests to share" }]} title="Requests to share" actions={<Release2Tag />} />
         {failed ? (
           <p role="alert" className="m-0 rounded-[12px] border px-4 py-3 text-[13.5px] text-body" style={{ borderColor: "var(--ndi-warning)" }}>
@@ -101,7 +101,7 @@ export function LicenceRequestsView() {
               <div className="relative z-[4] flex flex-col gap-5">
                 <div className="flex flex-col gap-1">
                   <h2 className="m-0 font-display text-[18px] font-semibold text-strong">{r.verifierName} wants to check your licence</h2>
-                  <p className="m-0 max-w-[62ch] text-[13.5px] leading-[1.6] text-muted">Its reason: {r.purpose}.</p>
+                  <p className="m-0 text-[13.5px] leading-[1.6] text-muted">Its reason: {r.purpose}.</p>
                 </div>
                 {!held ? (
                   <p role="status" className="m-0 text-[13.5px] text-body">

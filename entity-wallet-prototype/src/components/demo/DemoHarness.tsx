@@ -963,7 +963,7 @@ export function DemoHarness() {
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="ndi-hairline-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3 font-display text-[12px] font-medium"
+          className="ndi-hairline-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-grid bg-[var(--chrome-fill-strong)] px-3 font-display text-[12px] font-medium backdrop-blur-[20px]"
         >
           {open ? "Hide" : "Demo controls"}
           <Icon

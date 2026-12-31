@@ -8,7 +8,9 @@ import { useScreenState } from "@/components/demo/screenState";
 import { AppShell } from "@/components/layout/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GradientButton } from "@/components/ui/GradientButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel, SideText } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { Icon } from "@/components/ui/icons";
@@ -100,24 +102,32 @@ export function DesignationsAdminView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
-        <PageHeader
-          crumbs={[{ label: "NDI administration" }, { label: "Designations" }]}
-          title="Designations"
-          actions={
-            isNamedAdmin(currentPerson) ? (
-              <GradientButton onClick={() => router.push(bicma ? "/admin/invitations/new" : "/admin/designations/new")} disabled={offline}>
-                <Icon name="plus" size={15} strokeWidth={2.2} />
-                {bicma ? "Propose a foundational issuer" : "Propose a designation"}
-              </GradientButton>
-            ) : undefined
-          }
-        />
-        <p className="max-w-[70ch] text-[13.5px] leading-[1.65] text-muted">
-          Which authority confirms which kind of {bicma ? "licence" : "business"}. {bicma ? "Its credentials are what everyone else relies on" : "A designation makes an organisation the root of trust for those businesses"}, so it takes two administrators, the organisation&rsquo;s
-          own acceptance, and checks before it switches on — and even then nothing is live until the
-          authority agrees what people will be asked.
-        </p>
+      <DetailLayout
+        split="list"
+        header={
+          <PageHeader
+            crumbs={[{ label: "NDI administration" }, { label: "Designations" }]}
+            title="Designations"
+            actions={
+              isNamedAdmin(currentPerson) ? (
+                <GradientButton onClick={() => router.push(bicma ? "/admin/invitations/new" : "/admin/designations/new")} disabled={offline}>
+                  <Icon name="plus" size={15} strokeWidth={2.2} />
+                  {bicma ? "Propose a foundational issuer" : "Propose a designation"}
+                </GradientButton>
+              ) : undefined
+            }
+          />
+        }
+        side={
+          <SidePanel title="How a designation works">
+            <SideText>
+              This page shows which authority confirms which kind of {bicma ? "licence" : "business"}. {bicma ? "Its credentials are what everyone else relies on" : "A designation makes an organisation the root of trust for those businesses"}, so it takes two administrators, the organisation&rsquo;s
+              own acceptance, and checks before it switches on — and even then nothing is live until the
+              authority agrees what people will be asked.
+            </SideText>
+          </SidePanel>
+        }
+      >
         {isRoot ? (
           <p role="status" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
             The root account doesn&rsquo;t propose or approve designations. NDI&rsquo;s platform
@@ -197,7 +207,7 @@ export function DesignationsAdminView() {
             ),
           )
         ) : null}
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

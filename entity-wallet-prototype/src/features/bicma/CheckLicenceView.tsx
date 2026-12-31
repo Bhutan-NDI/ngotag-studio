@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { SimulatedAction, SimulatedStep } from "@/components/ui/SimulatedStep";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -60,8 +62,31 @@ export function CheckLicenceView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[900px] flex-col gap-5">
-        <PageHeader crumbs={[{ label: "Partner Bank" }, { label: "Check a licence" }]} title="Check a licence" actions={<Release2Tag />} />
+      <DetailLayout
+        width="full"
+        header={<PageHeader crumbs={[{ label: "Partner Bank" }, { label: "Check a licence" }]} title="Check a licence" actions={<Release2Tag />} />}
+        side={
+          activeOrgId !== BANK_ORG ? undefined : latest?.state === "SHARED" ? (
+            <SidePanel title="What the customer shared">
+              <Facts rows={latest.shared.map((a) => ({ term: a.name, value: fieldValue(a.value) }))} />
+              <p className="m-0 text-[12.5px] leading-[1.55] text-faint">
+                The licence holds other fields too. The customer wasn&rsquo;t asked for them, so they aren&rsquo;t here.
+              </p>
+            </SidePanel>
+          ) : (
+            <SidePanel title="What you ask for">
+              <ul className="m-0 flex list-none flex-col p-0">
+                {BANK_LICENCE_ITEMS.map((item, i) => (
+                  <li key={item} className={`py-2.5 text-[13.5px] text-body ${i > 0 ? "border-t border-subtle" : ""}`}>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <SampleNote />
+            </SidePanel>
+          )
+        }
+      >
         {activeOrgId !== BANK_ORG ? (
           <Panel>
             <p role="status" className="relative z-[4] m-0 text-[14px] text-body">
@@ -76,18 +101,16 @@ export function CheckLicenceView() {
                   The customer declined the last request. Nothing was shared.
                 </p>
               ) : null}
-              <p className="m-0 max-w-[62ch] text-[14px] leading-[1.65] text-body">
-                Ask a business customer to show its BICMA licence from its own Entity Wallet. You see the fields below, and whether
-                the licence is in force today.
+              <p className="m-0 text-[14px] leading-[1.65] text-body">
+                Ask a business customer to show its BICMA licence from its own Entity Wallet. You see only the fields under
+                &ldquo;What you ask for&rdquo;, and whether the licence is in force today.
               </p>
               <Facts
                 rows={[
-                  { term: "You ask for", value: BANK_LICENCE_ITEMS.join(", ") },
                   { term: "Reason they see", value: BANK_PURPOSE },
                   { term: "Your approval", value: approved ? "Approved to verify" : "None yet — the request still goes through, and NDI's log marks it" },
                 ]}
               />
-              <SampleNote />
               <div>
                 <GradientButton onClick={() => requestLicence()}>{latest ? "Ask again" : "Ask for the licence"}</GradientButton>
               </div>
@@ -101,7 +124,7 @@ export function CheckLicenceView() {
                   <h2 className="m-0 font-display text-[17px] font-semibold text-strong">Waiting for the customer</h2>
                   <StatusPill status="received" label="Sent" />
                 </div>
-                <p className="m-0 max-w-[62ch] text-[13.5px] leading-[1.6] text-muted">
+                <p className="m-0 text-[13.5px] leading-[1.6] text-muted">
                   The request is in the customer&rsquo;s wallet. This page shows the answer when they decide.
                 </p>
               </div>
@@ -166,13 +189,6 @@ export function CheckLicenceView() {
                     </li>
                   ))}
                 </ul>
-                <div className="flex flex-col gap-1">
-                  <h3 className="m-0 text-[13.5px] font-semibold text-strong">What the customer shared</h3>
-                  <Facts rows={latest.shared.map((a) => ({ term: a.name, value: fieldValue(a.value) }))} />
-                  <p className="m-0 text-[12.5px] leading-[1.55] text-faint">
-                    The licence holds other fields too. The customer wasn&rsquo;t asked for them, so they aren&rsquo;t here.
-                  </p>
-                </div>
                 <div className="border-t border-subtle pt-4">
                   <HairlineButton onClick={() => requestLicence()}>Check another licence</HairlineButton>
                 </div>
@@ -197,7 +213,7 @@ export function CheckLicenceView() {
             ) : null}
           </>
         )}
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

@@ -26,9 +26,11 @@ import type { ReactNode } from "react";
  *      something you scroll to, which is the right priority on a screen that
  *      can only show one thing at a time.
  *
- * The measure itself does not change: line length is still governed by the
- * `max-w-[62ch]` on the paragraphs. What changes is where the block sits and
- * whether the width beside it is used for something.
+ * With a rail, the two columns fill the page. The shell already stops at
+ * 1600px, so a second, smaller cap here only left a wide monitor half empty.
+ * The columns share the width in proportion, and that is what keeps a line
+ * of text readable, so paragraphs inside them carry no `ch` cap of their
+ * own: a line that stops short of its card reads as a mistake.
  */
 export function DetailLayout({
   header,
@@ -36,16 +38,23 @@ export function DetailLayout({
   children,
   /** The reading column's cap when there is no rail. */
   width = 880,
+  /** `detail` for one thing being read or decided; `list` gives rows more room. */
+  split = "detail",
 }: {
   header?: ReactNode;
   side?: ReactNode;
   children: ReactNode;
-  width?: number;
+  width?: number | "full";
+  split?: "detail" | "list";
 }) {
-  /* With a rail the two together are capped; without one the single column
-     is. Expressed as an inline max-width because the value is a prop — a
-     Tailwind arbitrary value would have to be a literal. */
-  const cap = side ? 1320 : width;
+  /* With a rail the two together fill the page; without one the single
+     column is capped. Expressed as an inline max-width because the value is a
+     prop — a Tailwind arbitrary value would have to be a literal. */
+  const cap = side || width === "full" ? undefined : width;
+  const columns =
+    split === "list"
+      ? "@min-[900px]:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]"
+      : "@min-[900px]:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]";
 
   return (
     <div className="@container mx-auto flex w-full flex-col gap-5" style={{ maxWidth: cap }}>
@@ -55,7 +64,7 @@ export function DetailLayout({
            window's. Keyed to the viewport, the guided demo's side panel left
            a 1366px window with a 260px reading column beside a 380px rail,
            and the wallet scan card on the acceptance screen clipped. */
-        <div className="grid gap-5 @min-[900px]:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] @min-[900px]:items-start">
+        <div className={`grid gap-5 @min-[900px]:items-start ${columns}`}>
           <div className="flex min-w-0 flex-col gap-5">{children}</div>
           {/* Sticky, because the rail is what you glance back at while
               working through the column — and short enough that it never

@@ -10,7 +10,9 @@ import { DetailList } from "@/components/ui/DetailList";
 import { Dialog } from "@/components/ui/Dialog";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { FIELD_BLOCK_CLASS, FIELD_CLASS, LABEL_CLASS } from "@/components/ui/formStyles";
@@ -176,7 +178,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
   if (!acc || face === "not_found") {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header("Accreditation")}
           <Panel>
             <p role="status" className="relative z-[4] m-0 text-[14px] text-body">
@@ -285,9 +287,14 @@ export function ApproveAccreditationView({ id }: { id: string }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[920px] flex-col gap-5">
-        {header(proposedHere ? "Approve an accreditation" : "Accreditation")}
-
+      <DetailLayout
+        header={header(proposedHere ? "Approve an accreditation" : "Accreditation")}
+        side={
+          <SidePanel title="What NDI checks">
+            <Criteria acc={acc} org={org} overlaps={overlaps} />
+          </SidePanel>
+        }
+      >
         <div className="flex flex-wrap items-center gap-2.5">
           <StatusPill status={pill.status} label={pill.label} />
           <span className="text-[13px] text-muted">
@@ -327,7 +334,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
         {after && face !== "success" ? (
           <Panel>
             <div className="relative z-[4] flex flex-col gap-3" role="status">
-              <p className="m-0 max-w-[66ch] text-[14px] leading-[1.6] text-body">{after}</p>
+              <p className="m-0 text-[14px] leading-[1.6] text-body">{after}</p>
               {acc.state === "ACTIVE" && acc.publicIdentity ? (
                 <p className="m-0 text-[13px] text-muted">
                   Public identity: <span className="break-all font-mono text-[12px]">{acc.publicIdentity}</span>
@@ -369,7 +376,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
         {face === "not_accepted" ? (
           <Panel>
             <div className="relative z-[4] flex flex-col gap-3" role="status">
-              <p className="m-0 max-w-[66ch] text-[14px] leading-[1.6] text-body">
+              <p className="m-0 text-[14px] leading-[1.6] text-body">
                 {acc.door === "NEW" && !acc.orgId
                   ? `Invitation sent to ${acc.officerEmail}. Waiting for them to register ${acc.orgName} and accept.`
                   : `Waiting for ${acc.orgName} to accept.`}{" "}
@@ -397,7 +404,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
                 : `${acc.orgName} — approval to ${verb}`}
             </p>
             {isRequest && proposedHere ? (
-              <p className="m-0 max-w-[66ch] text-[13.5px] leading-[1.6] text-muted">
+              <p className="m-0 text-[13.5px] leading-[1.6] text-muted">
                 You can approve or decline this as the business asked for it. You can&rsquo;t change it — if it
                 asks for too much, decline and say what to remove.
               </p>
@@ -425,7 +432,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
             </div>
             )}
             {acc.observed && !(acc.capability === "verifier" && asksHidden) ? (
-              <p className="m-0 max-w-[66ch] text-[13px] leading-[1.6] text-muted">
+              <p className="m-0 text-[13px] leading-[1.6] text-muted">
                 Seen since {formatDate(acc.observed.since)}:{" "}
                 {acc.capability === "verifier"
                   ? acc.observed.ask.map((a) => inline(a.item)).join(", ")
@@ -482,15 +489,8 @@ export function ApproveAccreditationView({ id }: { id: string }) {
                 : `Once accepted, ${acc.orgName} is added to NDI's public list of trusted organisations.`}
             </p>
             {bicma && acc.door === "RECOGNITION" && (proposedHere || acc.state === "PENDING_ACCEPTANCE") ? (
-              <p className="m-0 max-w-[66ch] text-[13px] leading-[1.6] text-muted">{OWNER_ACCEPTS(acc.orgName)}</p>
+              <p className="m-0 text-[13px] leading-[1.6] text-muted">{OWNER_ACCEPTS(acc.orgName)}</p>
             ) : null}
-          </div>
-        </Panel>
-
-        <Panel>
-          <div className="relative z-[4] flex flex-col gap-3">
-            <h2 className="m-0 font-display text-[15px] font-semibold text-strong">What NDI checks</h2>
-            <Criteria acc={acc} org={org} overlaps={overlaps} />
           </div>
         </Panel>
 
@@ -527,7 +527,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
               </div>
             ) : face === "recommended_decline" ? (
               <>
-                <p className="m-0 max-w-[66ch] text-[13.5px] leading-[1.6] text-body">
+                <p className="m-0 text-[13.5px] leading-[1.6] text-body">
                   {reviewer} recommends declining: {asSentence(acc.recommendation?.reason)} Confirm the decline, or talk to {reviewer}{" "}
                   if you disagree.
                 </p>
@@ -625,7 +625,7 @@ export function ApproveAccreditationView({ id }: { id: string }) {
             />
           </label>
         </Dialog>
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

@@ -25,11 +25,11 @@ export function SampleNote({ children }: { children?: ReactNode }) {
 /** A term and its value, the way the designation screens list facts. */
 export function Facts({ rows }: { rows: { term: string; value: ReactNode }[] }) {
   return (
-    <dl className="m-0 flex flex-col">
+    <dl className="@container m-0 flex flex-col">
       {rows.map((r, i) => (
         <div
           key={r.term}
-          className={`grid gap-0.5 py-2.5 min-[561px]:grid-cols-[minmax(0,170px)_minmax(0,1fr)] min-[561px]:items-baseline min-[561px]:gap-5 ${
+          className={`grid gap-0.5 py-2.5 @min-[440px]:grid-cols-[minmax(0,170px)_minmax(0,1fr)] @min-[440px]:items-baseline @min-[440px]:gap-5 ${
             i > 0 ? "border-t border-subtle" : ""
           }`}
         >

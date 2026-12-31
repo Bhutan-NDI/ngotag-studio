@@ -81,14 +81,14 @@ export function Criteria({
     );
   }
   return (
-    <dl className="m-0 flex flex-col gap-3">
+    <dl className="@container m-0 flex flex-col gap-3">
       {rows.filter((r) => !r.hidden).map((r) => (
-        <div key={r.criterion} className="flex flex-col gap-0.5 min-[761px]:grid min-[761px]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] min-[761px]:gap-4">
+        <div key={r.criterion} className="flex flex-col gap-0.5 @min-[620px]:grid @min-[620px]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] @min-[620px]:gap-4">
           <dt className="flex items-start gap-2 text-[13.5px] leading-[1.55] text-body">
             <Icon name="info" size={14} strokeWidth={2} className="mt-[4px] flex-none text-faint" />
             {r.criterion}
           </dt>
-          <dd className="m-0 pl-[22px] text-[13px] leading-[1.55] text-muted min-[761px]:pl-0">{r.evidence}</dd>
+          <dd className="m-0 pl-[22px] text-[13px] leading-[1.55] text-muted @min-[620px]:pl-0">{r.evidence}</dd>
         </div>
       ))}
     </dl>

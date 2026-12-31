@@ -13,7 +13,9 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Dialog } from "@/components/ui/Dialog";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel, SideText } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { FIELD_BLOCK_CLASS, FIELD_CLASS, LABEL_CLASS } from "@/components/ui/formStyles";
 import { Icon } from "@/components/ui/icons";
@@ -142,7 +144,7 @@ export function ActivationResultView({ id }: { id: string }) {
   if (!admin && !owner) {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[900px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel>
             <p role="status" className="relative z-[4] m-0 text-[14px] text-body">
@@ -203,12 +205,21 @@ export function ActivationResultView({ id }: { id: string }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[900px] flex-col gap-5">
-        {header}
-        <p className="m-0 max-w-[70ch] text-[13.5px] leading-[1.65] text-muted">
-          {d.orgName} · {kindsInWords(d.entityTypes)}. Before it switches on, NDI checks the organisation
-          can actually do this. Each check says who resolves it if it fails.
-        </p>
+      <DetailLayout
+        header={header}
+        side={
+          <SidePanel title="What NDI checks">
+            <SideText>
+              {d.orgName} · {kindsInWords(d.entityTypes)}. Before it switches on, NDI checks the organisation
+              can actually do this. Each check says who resolves it if it fails.
+            </SideText>
+            {checks && face !== "loading" ? <CheckList checks={checks} /> : null}
+            {d.checkedAt && face !== "loading" ? (
+              <p className="m-0 text-[12.5px] text-faint">Last run {formatDate(d.checkedAt)}.</p>
+            ) : null}
+          </SidePanel>
+        }
+      >
 
         {offline ? (
           <p role="status" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
@@ -263,8 +274,6 @@ export function ActivationResultView({ id }: { id: string }) {
                 </p>
               </section>
             ) : null}
-            {checks && face !== "loading" ? <CheckList checks={checks} /> : null}
-
             {failing.map((c) => (
               <div key={c.id} role="alert" className="flex flex-col gap-1.5 rounded-[12px] border px-4 py-3" style={{ borderColor: "var(--ndi-danger)" }}>
                 <p className="m-0 text-[13.5px] leading-[1.6] text-body">{message(c)}</p>
@@ -297,10 +306,6 @@ export function ActivationResultView({ id }: { id: string }) {
                 ) : null}
               </div>
             ))}
-
-            {d.checkedAt && face !== "loading" ? (
-              <p className="m-0 text-[12.5px] text-faint">Last run {formatDate(d.checkedAt)}.</p>
-            ) : null}
 
             <div className="flex flex-wrap gap-2.5 border-t border-subtle pt-4">
               {face === "success" ? (
@@ -347,7 +352,7 @@ export function ActivationResultView({ id }: { id: string }) {
             <textarea className={`${FIELD_CLASS} resize-y py-3`} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
         </Dialog>
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

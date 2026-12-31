@@ -11,7 +11,9 @@ import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { FIELD_BLOCK_CLASS, FIELD_CLASS, LABEL_CLASS } from "@/components/ui/formStyles";
@@ -181,7 +183,7 @@ export function ApproveDesignationView({ id }: { id: string }) {
   if (face === "empty" || !d) {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[900px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel padded={false}>
             <EmptyState icon="userCheck" title="Nothing is waiting for your approval." message="Designations a colleague proposes come here for a second administrator." />
@@ -272,9 +274,24 @@ export function ApproveDesignationView({ id }: { id: string }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[900px] flex-col gap-5">
-        {header}
-
+      <DetailLayout
+        header={header}
+        side={
+          <SidePanel title="Who decided, and when">
+            <DetailList
+              items={[
+                {
+                  label: "Proposed by",
+                  value: d.proposedBy ? `${personById(d.proposedBy).name}${d.proposedAt ? `, ${formatDate(d.proposedAt)}` : ""}` : "Before this platform's administrators",
+                },
+                ...(d.approvedBy ? [{ label: "Approved by", value: `${personById(d.approvedBy).name}${d.approvedAt ? `, ${formatDate(d.approvedAt)}` : ""}` }] : []),
+                ...(d.acceptedAt ? [{ label: "Accepted", value: `${d.acceptedBy ? `${personById(d.acceptedBy).name}, ` : ""}${formatDate(d.acceptedAt)}` }] : []),
+                ...(d.activatedAt ? [{ label: "Switched on", value: formatDate(d.activatedAt) }] : []),
+              ]}
+            />
+          </SidePanel>
+        }
+      >
         {face === "success" ? (
           <p role="status" className="m-0 flex items-center gap-2 rounded-[12px] border border-grid px-4 py-3 text-[13.5px] text-body">
             <Icon name="check" size={14} strokeWidth={2.4} style={{ color: "var(--ndi-success)" }} />
@@ -301,7 +318,7 @@ export function ApproveDesignationView({ id }: { id: string }) {
               </div>
               <StatusPill status={pill.status} label={pill.label} />
             </div>
-            <p className="m-0 max-w-[66ch] text-[14px] leading-[1.6] text-body">
+            <p className="m-0 text-[14px] leading-[1.6] text-body">
               {d.orgName} would become the authority that confirms {kindsInWords(d.entityTypes)} on the
               platform: when a business says it is registered with them, they answer.
             </p>
@@ -311,13 +328,6 @@ export function ApproveDesignationView({ id }: { id: string }) {
                 { label: "Will confirm", value: scopePairs(d.entityTypes) },
                 { label: "Legal basis", value: d.legalBasis },
                 ...(d.legalRef ? [{ label: "Reference", value: d.legalRef, mono: true }] : []),
-                {
-                  label: "Proposed by",
-                  value: d.proposedBy ? `${personById(d.proposedBy).name}${d.proposedAt ? `, ${formatDate(d.proposedAt)}` : ""}` : "Before this platform's administrators",
-                },
-                ...(d.approvedBy ? [{ label: "Approved by", value: `${personById(d.approvedBy).name}${d.approvedAt ? `, ${formatDate(d.approvedAt)}` : ""}` }] : []),
-                ...(d.acceptedAt ? [{ label: "Accepted", value: `${d.acceptedBy ? `${personById(d.acceptedBy).name}, ` : ""}${formatDate(d.acceptedAt)}` }] : []),
-                ...(d.activatedAt ? [{ label: "Switched on", value: formatDate(d.activatedAt) }] : []),
               ]}
             />
             {proposedHere ? (
@@ -493,7 +503,7 @@ export function ApproveDesignationView({ id }: { id: string }) {
         >
           {reasonField("Reason")}
         </Dialog>
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

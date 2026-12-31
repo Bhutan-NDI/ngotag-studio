@@ -10,7 +10,9 @@ import { AppShell } from "@/components/layout/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel, SideText } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { Icon } from "@/components/ui/icons";
@@ -105,22 +107,30 @@ export function AccreditationsAdminView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
-        <PageHeader
-          crumbs={[{ label: "NDI administration" }, { label: "Accreditations" }]}
-          title="Accreditations"
-          actions={
-            <GradientButton onClick={() => router.push("/admin/accreditations/new")} disabled={forced === "offline"}>
-              <Icon name="plus" size={15} strokeWidth={2.2} />
-              Propose an accreditation
-            </GradientButton>
-          }
-        />
-        <p className="max-w-[70ch] text-[13.5px] leading-[1.65] text-muted">
-          Which organisations are approved to verify or issue, and what each may ask for or issue.
-          Every accreditation needs two administrators, and an approved organisation is added to
-          NDI&rsquo;s public list of trusted organisations.
-        </p>
+      <DetailLayout
+        split="list"
+        header={
+          <PageHeader
+            crumbs={[{ label: "NDI administration" }, { label: "Accreditations" }]}
+            title="Accreditations"
+            actions={
+              <GradientButton onClick={() => router.push("/admin/accreditations/new")} disabled={forced === "offline"}>
+                <Icon name="plus" size={15} strokeWidth={2.2} />
+                Propose an accreditation
+              </GradientButton>
+            }
+          />
+        }
+        side={
+          <SidePanel title="How accreditation works">
+            <SideText>
+              This page lists the organisations approved to verify or issue, and what each may ask for or issue.
+              Every accreditation needs two administrators, and an approved organisation is added to
+              NDI&rsquo;s public list of trusted organisations.
+            </SideText>
+          </SidePanel>
+        }
+      >
         {forced === "offline" ? (
           <p role="status" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
             You&rsquo;re offline. This is what was here when you were last connected; deciding is
@@ -195,7 +205,7 @@ export function AccreditationsAdminView() {
           <h2 id="acc-recognise" className="m-0 font-display text-[16px] font-semibold text-strong">
             Operating without approval
           </h2>
-          <p className="m-0 max-w-[70ch] text-[13px] leading-[1.6] text-muted">
+          <p className="m-0 text-[13px] leading-[1.6] text-muted">
             {bicma ? (
               <>
                 Organisations seen verifying or issuing with no approval. Nothing they do is refused in the first release; approving
@@ -272,7 +282,7 @@ export function AccreditationsAdminView() {
             </Panel>
           </section>
         ) : null}
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

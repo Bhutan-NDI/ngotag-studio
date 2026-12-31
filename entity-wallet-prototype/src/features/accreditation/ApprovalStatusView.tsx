@@ -347,7 +347,7 @@ export function ApprovalStatusView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[920px] flex-col gap-5">
+      <div className="flex w-full flex-col gap-5">
         <PageHeader crumbs={[{ label: name }, { label: "Verify or issue" }]} title="Verify or issue" />
         {forced === "offline" ? (
           <p role="status" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
@@ -380,7 +380,7 @@ export function ApprovalStatusView() {
                     </h2>
                     <StatusPill status={pill.status} label={pill.label} />
                   </div>
-                  <p role="status" className="m-0 max-w-[66ch] text-[14px] leading-[1.6] text-body">
+                  <p role="status" className="m-0 text-[14px] leading-[1.6] text-body">
                     {s.text}
                   </p>
                   {sibling ? (
@@ -412,7 +412,7 @@ export function ApprovalStatusView() {
                     </p>
                   ) : null}
                   {a.state === "ACTIVE" && a.refusals?.count ? (
-                    <p className="m-0 max-w-[66ch] text-[13px] leading-[1.6] text-body">
+                    <p className="m-0 text-[13px] leading-[1.6] text-body">
                       Refused in the last 30 days: {a.refusals.count} request{a.refusals.count === 1 ? "" : "s"} asked for
                       things you&rsquo;re not approved to ask for — {a.refusals.items.map(inline).join(", ")}.
                     </p>

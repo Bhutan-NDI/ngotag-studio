@@ -15,6 +15,7 @@ import { Panel } from "@/components/ui/Panel";
 import { ScopeSummary } from "@/components/ui/ScopeSummary";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { Icon } from "@/components/ui/icons";
+import { inOrg } from "@/lib/demoData";
 import { useDemo } from "@/lib/demoStore";
 
 import { formatDate, legalBasisLabel } from "./scopeModel";
@@ -36,7 +37,7 @@ import { formatDate, legalBasisLabel } from "./scopeModel";
  */
 export function MyAuthorityView() {
   const router = useRouter();
-  const { relations, auditEntries, currentPerson, harness } = useDemo();
+  const { relations, auditEntries, currentPerson, harness, organizations, activeOrgId } = useDemo();
 
   const screenState = useScreenState("B2", [
     "active",
@@ -48,9 +49,10 @@ export function MyAuthorityView() {
 
   const [requested, setRequested] = useState(false);
 
-  const relation = relations.find(
-    (r) => r.personId === harness.persona && r.state !== "TERMINATED",
-  );
+  /* The authority for the organisation being worked in, if they hold one there. */
+  const mine = relations.filter((r) => r.personId === harness.persona && r.state !== "TERMINATED");
+  const relation = mine.find(inOrg(activeOrgId)) ?? mine[0];
+  const actingFor = relation ? organizations.find((o) => inOrg(o.id)(relation)) : undefined;
 
   /* Pema holds no controllership at all — she acts on credentials in her own
      wallet. Landing here should explain that rather than look broken, which
@@ -146,7 +148,7 @@ export function MyAuthorityView() {
             <div className="relative z-[4] flex flex-wrap items-center gap-4">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="font-display text-[14.5px] font-semibold text-strong">
-                  You&rsquo;ve been appointed to act for Pelden Trading Pvt. Ltd.
+                  You&rsquo;ve been appointed to act for {actingFor?.legalName ?? actingFor?.name ?? "this organisation"}
                 </p>
                 <p className="max-w-[62ch] text-[13px] leading-[1.6] text-muted">
                   Nothing below is in force until you accept it. Read what it lets you do, then accept or decline.
@@ -209,7 +211,7 @@ export function MyAuthorityView() {
         <Panel>
           <div className="relative z-[4] flex flex-col gap-1">
             <h2 className="font-display text-[15px] font-semibold text-strong">
-              Acting for Pelden Trading Pvt. Ltd.
+              Acting for {actingFor?.legalName ?? actingFor?.name ?? "your organisation"}
             </h2>
             <p className="text-[12.5px] leading-[1.5] text-faint">
               Not as it. Everything you do is recorded as the entity&rsquo;s

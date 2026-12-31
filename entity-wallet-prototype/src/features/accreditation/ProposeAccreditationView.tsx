@@ -310,7 +310,7 @@ export function ProposeAccreditationView() {
   if (face === "no_permission") {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel>
             <p role="status" className="relative z-[4] m-0 text-[14px] text-body">
@@ -327,7 +327,7 @@ export function ProposeAccreditationView() {
   if (face === "empty") {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel>
             <div className="relative z-[4] flex flex-col gap-3" role="status">
@@ -345,7 +345,7 @@ export function ProposeAccreditationView() {
   if (face === "success") {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel>
             <div className="relative z-[4] flex flex-col gap-3" role="status">
@@ -353,7 +353,7 @@ export function ProposeAccreditationView() {
                 <Icon name="check" size={16} strokeWidth={2.4} className="text-accent" />
                 Proposed
               </p>
-              <p className="m-0 max-w-[62ch] text-[14px] leading-[1.6] text-body">
+              <p className="m-0 text-[14px] leading-[1.6] text-body">
                 A different administrator has to approve this before anything happens.
                 {otherAdmins.length ? ` ${otherAdmins.map((p) => p.name).join(" or ")} can.` : ""} It lapses if
                 nobody decides within 30 days.
@@ -370,7 +370,7 @@ export function ProposeAccreditationView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5">
+      <div className="flex w-full flex-col gap-5">
         {header}
         {saved === "resumed" ? (
           <p role="status" className="m-0 text-[13px] text-muted">
@@ -380,7 +380,7 @@ export function ProposeAccreditationView() {
 
         {isRecognition && observed && !(asksHidden && observed.capability === "verifier") ? (
           <p
-            className="m-0 max-w-[80ch] rounded-[12px] border border-grid px-4 py-3 text-[13.5px] leading-[1.6] text-body"
+            className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13.5px] leading-[1.6] text-body"
             style={{ background: "rgb(var(--tint) / 0.04)" }}
           >
             Seen since {formatDate(observed.since)}:{" "}
@@ -392,7 +392,7 @@ export function ProposeAccreditationView() {
           </p>
         ) : null}
 
-        <div className="grid items-start gap-5 min-[1001px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 @min-[860px]/page:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]">
           <Panel>
             <form
               className="relative z-[4] flex flex-col gap-5"

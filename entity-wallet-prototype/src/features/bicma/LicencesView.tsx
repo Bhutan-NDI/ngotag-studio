@@ -5,7 +5,9 @@ import { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Dialog } from "@/components/ui/Dialog";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel, SideText } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { FIELD_BLOCK_CLASS, FIELD_CLASS, LABEL_CLASS } from "@/components/ui/formStyles";
@@ -149,16 +151,48 @@ export function LicencesView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
-        <PageHeader crumbs={[{ label: org?.name ?? "BICMA" }, { label: "Licences" }]} title="Licences" actions={<Release2Tag />} />
-        <p className="m-0 max-w-[70ch] text-[13.5px] leading-[1.65] text-muted">
-          Your own licence records decide everything here. When a licence changes, its credential changes with it and nobody at NDI
-          is involved.
-        </p>
-        <SampleNote>
-          Prototype: this page stands in for your licensing system, which would tell the platform about a change itself. The
-          licensees and the licence fields are samples.
-        </SampleNote>
+      <DetailLayout
+        header={<PageHeader crumbs={[{ label: org?.name ?? "BICMA" }, { label: "Licences" }]} title="Licences" actions={<Release2Tag />} />}
+        side={
+          <>
+            <SidePanel title="How this works">
+              <SideText>
+                Your own licence records decide everything here. When a licence changes, its credential changes with it and nobody at
+                NDI is involved.
+              </SideText>
+              <SampleNote>
+                Prototype: this page stands in for your licensing system, which would tell the platform about a change itself. The
+                licensees and the licence fields are samples.
+              </SampleNote>
+            </SidePanel>
+            {notYet.length ? (
+              <section aria-labelledby="lic-other" className="flex flex-col gap-3">
+                <h2 id="lic-other" className="m-0 font-display text-[16px] font-semibold text-strong">
+                  In your records, not on the platform yet
+                </h2>
+                <Panel padded={false}>
+                  <ul className="relative z-[4] m-0 list-none p-0">
+                    {notYet.map((r, i) => {
+                      const p = pill(r);
+                      return (
+                        <li key={r.id} className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${i > 0 ? "border-t border-subtle" : ""}`}>
+                          <span className="flex min-w-0 flex-col gap-0.5">
+                            <span className="text-[14px] font-medium text-body">{r.establishment}</span>
+                            <span className="text-[12.5px] text-faint">
+                              <span className="font-mono">{r.number}</span> · {r.licenceType}
+                            </span>
+                          </span>
+                          <StatusPill status={p.status} label={p.label} />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Panel>
+              </section>
+            ) : null}
+          </>
+        }
+      >
         {!owner ? (
           <p role="status" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
             Only BICMA&rsquo;s owner on the platform can change a licence here.
@@ -184,31 +218,6 @@ export function LicencesView() {
             </Panel>
           )}
         </section>
-        {notYet.length ? (
-          <section aria-labelledby="lic-other" className="flex flex-col gap-3">
-            <h2 id="lic-other" className="m-0 font-display text-[16px] font-semibold text-strong">
-              In your records, not on the platform yet
-            </h2>
-            <Panel padded={false}>
-              <ul className="relative z-[4] m-0 list-none p-0">
-                {notYet.map((r, i) => {
-                  const p = pill(r);
-                  return (
-                    <li key={r.id} className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${i > 0 ? "border-t border-subtle" : ""}`}>
-                      <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="text-[14px] font-medium text-body">{r.establishment}</span>
-                        <span className="text-[12.5px] text-faint">
-                          <span className="font-mono">{r.number}</span> · {r.licenceType}
-                        </span>
-                      </span>
-                      <StatusPill status={p.status} label={p.label} />
-                    </li>
-                  );
-                })}
-              </ul>
-            </Panel>
-          </section>
-        ) : null}
 
         <Dialog
           open={asking !== null}
@@ -234,7 +243,7 @@ export function LicencesView() {
             </label>
           ) : null}
         </Dialog>
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

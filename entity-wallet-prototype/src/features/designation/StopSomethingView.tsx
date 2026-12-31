@@ -9,7 +9,9 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Dialog } from "@/components/ui/Dialog";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel, SideText } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { Select } from "@/components/ui/Select";
 import { Icon } from "@/components/ui/icons";
@@ -117,7 +119,7 @@ export function StopSomethingView() {
   if (face === "success") {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel>
             <div className="relative z-[4] flex flex-col gap-3">
@@ -158,13 +160,14 @@ export function StopSomethingView() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
-        {header}
-
-        <p className="m-0 flex items-start gap-2 rounded-[12px] border border-grid px-4 py-3 text-[13.5px] leading-[1.6] text-body" style={{ background: "rgb(var(--tint) / 0.04)" }}>
-          <Icon name="info" size={14} strokeWidth={2} className="mt-[3px] flex-none" />
-          {NOTHING_UNVERIFIED}
-        </p>
+      <DetailLayout
+        header={header}
+        side={
+          <SidePanel title="Before you stop anything">
+            <SideText>{NOTHING_UNVERIFIED}</SideText>
+          </SidePanel>
+        }
+      >
         {offline ? (
           <p role="status" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
             You&rsquo;re offline, so nothing can be stopped. Nothing is ever stopped halfway.
@@ -253,7 +256,7 @@ export function StopSomethingView() {
           confirmLabel={choice === "pause" ? "Pause NDI's access" : "Stop it"}
           onConfirm={apply}
         />
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

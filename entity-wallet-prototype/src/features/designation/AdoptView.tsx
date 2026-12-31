@@ -12,7 +12,9 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Dialog } from "@/components/ui/Dialog";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SidePanel, SideText } from "@/components/ui/SidePanel";
 import { Panel } from "@/components/ui/Panel";
 import { LABEL_CLASS } from "@/components/ui/formStyles";
 import { Icon } from "@/components/ui/icons";
@@ -96,7 +98,7 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
   if (face === "ndi_admin") {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel>
             <p role="status" className="relative z-[4] m-0 text-[14px] leading-[1.6] text-body">
@@ -114,7 +116,7 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
     const accessRemoved = d?.ndiAccess !== "ACTIVE" && Boolean(d);
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel>
             <div className="relative z-[4] flex flex-col gap-3">
@@ -132,7 +134,7 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
                   nothing goes live while that access is removed: NDI can't
                   send the request in its name, so Flow 2 keeps the type closed.
                   Saying "now live" then would be untrue. */}
-              <p className="m-0 max-w-[64ch] text-[13.5px] leading-[1.6] text-muted">
+              <p className="m-0 text-[13.5px] leading-[1.6] text-muted">
                 {accessRemoved
                   ? `It isn't live yet: you've removed NDI's access, so NDI can't ask people in your name. ${cap(aKind(kind))} can verify with ${name} once you restore it, from your authority console.`
                   : bicma
@@ -186,8 +188,20 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
-        {header}
+      <DetailLayout
+        header={header}
+        side={
+          <SidePanel title="After you adopt">
+            <SideText>These three things go together. You can stop any of them afterwards, separately.</SideText>
+            <SideText>
+              {licence
+                ? "What you adopt can't be edited afterwards. A change is a new version, adopted in its place; people already verified stay verified under the version in force at the time."
+                : "If you change what people are asked, that's a new version. People already verified stay verified, under the version that was in force at the time."}
+            </SideText>
+            {licence ? <SampleNote /> : null}
+          </SidePanel>
+        }
+      >
         {face === "offline" || error === "offline" ? (
           <p role="alert" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
             Nothing was adopted — it&rsquo;s all three or none. Try again when you&rsquo;re back.
@@ -222,7 +236,7 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
 
         <Panel>
           <div className="relative z-[4] flex flex-col gap-5">
-            <p className="m-0 max-w-[66ch] text-[14px] leading-[1.6] text-body">
+            <p className="m-0 text-[14px] leading-[1.6] text-body">
               {changing ? "A new version of what people are asked, for " : "Three things, adopted together, for "}
               {kindPlural(kind)}:
             </p>
@@ -250,15 +264,6 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
                 </span>
               </li>
             </ol>
-            <p className="m-0 text-[13.5px] leading-[1.6] text-body">
-              These three things go together. You can stop any of them afterwards, separately.
-            </p>
-            <p className="m-0 text-[13px] leading-[1.6] text-muted">
-              {licence
-                ? "What you adopt can't be edited afterwards. A change is a new version, adopted in its place; people already verified stay verified under the version in force at the time."
-                : "If you change what people are asked, that's a new version. People already verified stay verified, under the version that was in force at the time."}
-            </p>
-            {licence ? <SampleNote /> : null}
             <div className="flex flex-wrap gap-2.5 border-t border-subtle pt-4">
               <GradientButton onClick={() => setConfirming(true)} disabled={!owner || busy || !d || held || ["e1", "e2", "e3", "e4", "e7"].includes(face)}>
                 {busy ? "Adopting…" : "Adopt"}
@@ -281,7 +286,7 @@ export function AdoptView({ kind }: { kind: OrgKind }) {
           confirmLabel="Adopt"
           onConfirm={adopt}
         />
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }

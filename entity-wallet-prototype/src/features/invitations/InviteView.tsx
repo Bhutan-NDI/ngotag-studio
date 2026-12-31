@@ -215,7 +215,7 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5">
+      <div className="flex w-full flex-col gap-5">
         <PageHeader
           crumbs={[{ label: kind === "M" ? "Members" : "Invitations", href: back }, { label: "Invite" }]}
           title={kind === "M" ? `Invite someone to ${orgName}` : bicma ? "Propose a foundational issuer" : "Bring an organisation onto the platform"}
@@ -230,7 +230,7 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
                   ? "Waiting for a second administrator"
                   : `Invitation sent to ${shownSent.email}`}
               </p>
-              <p className="max-w-[62ch] text-[13px] leading-[1.6] text-muted">
+              <p className="text-[13px] leading-[1.6] text-muted">
                 {shownSent.kind === "queued"
                   ? `Nothing has been sent to ${shownSent.email}. A different administrator has to approve this before it goes out — it's in their approvals queue now.`
                   : kind === "M"
@@ -275,7 +275,7 @@ export function InviteView({ kind }: { kind: "M" | "O" }) {
             </div>
           </Panel>
         ) : (
-          <div className="grid gap-5 @min-[880px]/page:grid-cols-[minmax(0,1fr)_380px] @min-[880px]/page:items-start">
+          <div className="grid gap-5 @min-[880px]/page:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)] @min-[880px]/page:items-start">
             <Panel>
               <div className="relative z-[4] flex flex-col gap-5">
                 {forced === "offline" ? (

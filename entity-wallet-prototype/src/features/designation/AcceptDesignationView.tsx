@@ -12,8 +12,10 @@ import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HairlineButton } from "@/components/ui/HairlineButton";
+import { DetailLayout } from "@/components/ui/DetailLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
+import { SidePanel } from "@/components/ui/SidePanel";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { Icon } from "@/components/ui/icons";
 import { formatDate } from "@/features/controllership/scopeModel";
@@ -39,6 +41,11 @@ import { BICMA_SAMPLE_DESIGNATION, SAMPLE_DESIGNATION, daysLeft, dsgPill, kindsI
  * position later, having been given a stronger impression at the moment of
  * consent, is a governance failure. So the paragraph is the spec's, word
  * for word, and nothing here softens it.
+ *
+ * The `grant` face says the same four facts as a short list, because by then
+ * the officer has already accepted and "when you accept, you add it" is no
+ * longer true. Its last point, on who hosts the keys, is still the spec's
+ * sentence word for word.
  *
  * DECLINING IS A REAL ALTERNATIVE
  *
@@ -151,7 +158,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
       const pill = dsgPill(d, "authority");
       return (
         <AppShell>
-          <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+          <div className="flex w-full flex-col gap-5">
             {header}
             <Panel>
               <div className="relative z-[4] flex flex-col gap-3">
@@ -183,7 +190,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
   if (face === "empty") {
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel padded={false}>
             <EmptyState icon="fileText" title="Nothing to review" message="NDI hasn't proposed anything for your organisation." />
@@ -234,7 +241,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
     const declined = outcome === "declined";
     return (
       <AppShell>
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           {header}
           <Panel>
             <div className="relative z-[4] flex flex-col gap-3">
@@ -247,7 +254,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
                     : `${name} has accepted, and granted NDI's access.`}
               </p>
               {declined ? null : (
-                <p className="m-0 max-w-[64ch] text-[13.5px] leading-[1.6] text-muted">
+                <p className="m-0 text-[13.5px] leading-[1.6] text-muted">
                   Nothing is live yet. {bicma ? "NDI has checked that your organisation can do this" : "NDI finishes switching this on"} — its service account {bicma ? "is now" : "then appears"} in
                   your members list — and {bicma ? "next" : "then"} you agree what people will be asked, for each {bicma ? "type of licence" : "kind of business"}.
                   Until you do, nobody can verify with you.
@@ -278,38 +285,13 @@ export function AcceptDesignationView({ id }: { id: string }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
-        {header}
-        {failed || face === "error" ? (
-          <p role="alert" className="m-0 rounded-[12px] border px-4 py-3 text-[13px]" style={{ borderColor: "var(--text-danger)", color: "var(--text-danger)" }}>
-            Your decision wasn&rsquo;t recorded. Nothing has changed — try again.
-          </p>
-        ) : null}
-        {offline ? (
-          <p role="status" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
-            You&rsquo;re offline, so this is read-only. You can still print it.
-          </p>
-        ) : null}
-
-        <Panel>
-          <div className="relative z-[4] flex flex-col gap-5">
-            {granting ? (
-              <p className="m-0 max-w-[66ch] text-[14px] leading-[1.6] text-body">
-                You&rsquo;ve accepted this designation, and {name} is set up. One thing is left that only you can
-                do: let NDI&rsquo;s service account ask in your name.
-              </p>
-            ) : null}
-            <div className="flex flex-col gap-2">
-              <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">What this means</p>
-              <p className="m-0 max-w-[66ch] text-[15px] leading-[1.65] text-body">
-                NDI is asking {name} to be the authority that confirms {types} on the platform. When a
-                business says it is {bicma ? "licensed by" : "registered with"} you, you are the one who answers.
-              </p>
-            </div>
-
+      <DetailLayout
+        header={header}
+        side={
+          <SidePanel title={granting ? "What you accepted" : "The proposal"}>
             <DetailList
               items={[
-                { label: "You would confirm", value: scopePairs(shown.entityTypes) },
+                { label: granting ? "You confirm" : "You would confirm", value: scopePairs(shown.entityTypes) },
                 { label: "Legal basis", value: shown.legalBasis },
                 ...(shown.legalRef ? [{ label: "Reference", value: shown.legalRef, mono: true }] : []),
                 { label: "Proposed by", value: shown.proposedBy ? `${personById(shown.proposedBy).name}, NDI` : "NDI" },
@@ -332,26 +314,83 @@ export function AcceptDesignationView({ id }: { id: string }) {
                     ]),
               ]}
             />
+          </SidePanel>
+        }
+      >
+        {failed || face === "error" ? (
+          <p role="alert" className="m-0 rounded-[12px] border px-4 py-3 text-[13px]" style={{ borderColor: "var(--text-danger)", color: "var(--text-danger)" }}>
+            Your decision wasn&rsquo;t recorded. Nothing has changed — try again.
+          </p>
+        ) : null}
+        {offline ? (
+          <p role="status" className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13px] text-body">
+            You&rsquo;re offline, so this is read-only. You can still print it.
+          </p>
+        ) : null}
 
-            <div className="flex flex-col gap-2 rounded-[12px] border border-grid px-4 py-3" style={{ background: "rgb(var(--tint) / 0.04)" }}>
-              <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">NDI&rsquo;s access</p>
-              <p className="m-0 max-w-[68ch] text-[13.5px] leading-[1.65] text-body">
-                To ask a person for their identity on your behalf, NDI&rsquo;s service account needs to be a
-                member of your organisation. When you accept, you add it. You can see it in your members list
-                and remove it at any time, without asking us. That account can only send the request you
-                approve. NDI hosts your organisation&rsquo;s keys, as it does for every organisation on the
-                platform — so this is a permission you control, not a technical barrier.
-              </p>
-            </div>
+        <Panel>
+          <div className="relative z-[4] flex flex-col gap-5">
+            {granting ? (
+              <>
+                <div className="flex flex-col gap-2">
+                  <h2 className="m-0 font-display text-[18px] font-semibold leading-[1.35] text-strong">
+                    You&rsquo;ve accepted. Now let NDI send requests for you
+                  </h2>
+                  <p className="m-0 text-[14.5px] leading-[1.65] text-body">
+                    When a business says it is {bicma ? "licensed by" : "registered with"} you, someone has to ask the person behind it who they are.
+                    NDI&rsquo;s service account does that in your name, but only if you grant it access.
+                  </p>
+                </div>
+                <div className="flex flex-col gap-3">
+                  <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">What granting access does</p>
+                  <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                    {[
+                      "NDI’s service account becomes a member of your organisation.",
+                      "It can only send the request you approve. You agree what people are asked in the next step.",
+                      "You can see it in your members list, and remove it at any time without asking us.",
+                      "NDI hosts your organisation’s keys, as it does for every organisation on the platform — so this is a permission you control, not a technical barrier.",
+                    ].map((t) => (
+                      <li key={t} className="flex items-start gap-3 text-[14px] leading-[1.6] text-body">
+                        <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 flex-none rounded-full" style={{ background: "var(--accent)" }} />
+                        {t}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <p className="m-0 rounded-[12px] border border-grid px-4 py-3 text-[13.5px] leading-[1.6] text-body" style={{ background: "rgb(var(--tint) / 0.04)" }}>
+                  Granting access doesn&rsquo;t switch anything on. Nothing happens in your name until you agree what people
+                  will be asked.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-col gap-2">
+                  <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">What this means</p>
+                  <p className="m-0 text-[15px] leading-[1.65] text-body">
+                    NDI is asking {name} to be the authority that confirms {types} on the platform. When a
+                    business says it is {bicma ? "licensed by" : "registered with"} you, you are the one who answers.
+                  </p>
+                </div>
 
-            <p className="m-0 max-w-[66ch] text-[13.5px] leading-[1.6] text-body">
-              Accepting this doesn&rsquo;t switch anything on. Nothing happens in your name until you agree
-              what people will be asked.
-            </p>
-            {granting ? null : (
-              <p className="m-0 max-w-[66ch] text-[13.5px] leading-[1.6] text-muted">
-                You can decline. Nothing is created and NDI is told.
-              </p>
+                <div className="flex flex-col gap-2 rounded-[12px] border border-grid px-4 py-3" style={{ background: "rgb(var(--tint) / 0.04)" }}>
+                  <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">NDI&rsquo;s access</p>
+                  <p className="m-0 text-[13.5px] leading-[1.65] text-body">
+                    To ask a person for their identity on your behalf, NDI&rsquo;s service account needs to be a
+                    member of your organisation. When you accept, you add it. You can see it in your members list
+                    and remove it at any time, without asking us. That account can only send the request you
+                    approve. NDI hosts your organisation&rsquo;s keys, as it does for every organisation on the
+                    platform — so this is a permission you control, not a technical barrier.
+                  </p>
+                </div>
+
+                <p className="m-0 text-[13.5px] leading-[1.6] text-body">
+                  Accepting this doesn&rsquo;t switch anything on. Nothing happens in your name until you agree
+                  what people will be asked.
+                </p>
+                <p className="m-0 text-[13.5px] leading-[1.6] text-muted">
+                  You can decline. Nothing is created and NDI is told.
+                </p>
+              </>
             )}
 
             {face === "no_permission" ? (
@@ -372,7 +411,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
                   Decline
                 </HairlineButton>
               )}
-              <HairlineButton onClick={() => window.print()}>Print what is being proposed</HairlineButton>
+              <HairlineButton onClick={() => window.print()}>{granting ? "Print this page" : "Print what is being proposed"}</HairlineButton>
             </div>
           </div>
         </Panel>
@@ -390,7 +429,7 @@ export function AcceptDesignationView({ id }: { id: string }) {
             else setFailed(true);
           }}
         />
-      </div>
+      </DetailLayout>
     </AppShell>
   );
 }
